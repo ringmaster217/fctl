@@ -1,0 +1,22 @@
+{
+  "summary": {
+    "valid": false,
+    "strict": false,
+    "errors": 1,
+    "warnings": 0,
+    "files": 3
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "schema.unknown-key",
+      "file": "workers/builder/worker.md",
+      "line": 2,
+      "column": 1,
+      "pointer": "/workerRoel",
+      "message": "unknown key \"workerRoel\"",
+      "hint": "did you mean \"workerRole\"?"
+    }
+  ],
+  "explain": null
+}

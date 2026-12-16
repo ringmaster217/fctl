@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"runtime/debug"
@@ -76,8 +77,13 @@ Exit codes: 0 valid, 1 invalid factory, 2 usage or internal error.`,
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	cmd, _ := newRootCmd(stdin, stdout, stderr)
 	cmd.SetArgs(args)
-	err := cmd.Execute()
-	if err != nil {
+	return finish(cmd.Execute(), stderr)
+}
+
+// finish prints err to stderr unless its details were already reported on
+// stdout, and returns the exit code.
+func finish(err error, stderr io.Writer) int {
+	if err != nil && !errors.Is(err, errReported) {
 		printError(stderr, err)
 	}
 	return exitCode(err)

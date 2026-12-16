@@ -1,0 +1,4 @@
+factory.yaml: error[tree.factory-missing]: factory.yaml not found at the factory root
+  hint: found factory.yml; rename it to factory.yaml
+
+invalid: 1 error, 0 warnings in 1 file

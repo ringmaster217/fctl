@@ -308,7 +308,7 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | Command | What it does | Milestone |
 | --- | --- | --- |
 | `fctl init` | Scaffold a minimal factory: `factory.yaml`, a foreman, one Linux runner | M0 |
-| `fctl validate [--explain]` | Schema and invariant checks; `--explain` prints effective configs and their sources | M0 |
+| `fctl validate [--strict] [--explain]` | Schema and invariant checks; `--strict` fails on warnings; `--explain` prints effective configs and their sources ([docs/validate.md](docs/validate.md)) | M0 |
 | `fctl graph [--format mermaid\|dot]` | Print the blueprint as a diagram | M0 |
 | `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images | M1 |
 | `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or the blueprint; `--worker`, `--stage`, `--start-at`, `--skip` | M1–M2 |
@@ -343,7 +343,7 @@ The container is the security boundary, because agents run with permission promp
 - **Untrusted input.** Task text, repository files and, later, issue and webhook payloads reach agents as context. They should be clearly marked as data in prompts, and routing decisions should never be driven by instructions found inside them.
 - **Hooks and shared components.** Both are rejected in v1, as the spec requires when a runtime cannot enforce them.
 - **Claude Code token.** The token acts as the user's seat for a year. Keep it only in the secrets provider and mask it in every log and transcript. If it leaks, sign out of all devices in Claude's account settings to revoke it, then create a new one.
-- **Factory repository.** Worker prompts and `setupCommands` decide what agents do and what runs in sandboxes, so the factory repo gets branch protection, required review, and a CI check that runs `fctl validate` on every pull request.
+- **Factory repository.** Worker prompts and `setupCommands` decide what agents do and what runs in sandboxes, so the factory repo gets branch protection, required review, and a CI check that runs `fctl validate --strict` on every pull request.
 
 ## Testing strategy
 

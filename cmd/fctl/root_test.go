@@ -53,6 +53,7 @@ func TestExitCode(t *testing.T) {
 		{"nil", nil, 0},
 		{"invalid factory", invalidFactory(plain), 1},
 		{"wrapped invalid factory", errors.Join(errors.New("ctx"), invalidFactory(plain)), 1},
+		{"invalid reported", invalidFactoryReported(), 1},
 		{"plain error", plain, 2},
 	}
 	for _, tt := range tests {
@@ -81,5 +82,16 @@ func TestSubcommandErrorsMapToExitCodes(t *testing.T) {
 				t.Errorf("exit code = %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestReportedErrorPrintsNothing(t *testing.T) {
+	var stderr bytes.Buffer
+	if code := finish(invalidFactoryReported(), &stderr); code != 1 || stderr.Len() != 0 {
+		t.Errorf("code=%d stderr=%q", code, stderr.String())
+	}
+	stderr.Reset()
+	if code := finish(invalidFactory(errors.New("bad")), &stderr); code != 1 || !strings.Contains(stderr.String(), "bad") {
+		t.Errorf("code=%d stderr=%q", code, stderr.String())
 	}
 }

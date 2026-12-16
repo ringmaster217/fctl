@@ -1,31 +1,43 @@
 package main
 
 import (
-	"fmt"
+	"encoding/json"
+	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/ringmaster217/fctl/pkg/diag"
-	"github.com/ringmaster217/fctl/pkg/spec"
+	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/validate"
 )
 
-// newValidateCmd builds `fctl validate`. For now it discovers the tree, parses
-// every file, validates each against its schema, and checks cross-file
-// invariants, the fctl v1 support policy and fctl's own x-fctl settings.
+type validateFlags struct{ strict, explain bool }
+
+// newValidateCmd builds `fctl validate`: validate.Run, a summary, and with
+// --explain the effective configuration of a factory that passes.
 func newValidateCmd(gf *globalFlags) *cobra.Command {
-	return &cobra.Command{
+	var vf validateFlags
+	cmd := &cobra.Command{
 		Use:   "validate",
 		Short: "Check a factory against the Open Factory Spec",
 		Long: `validate reads the factory tree and reports every problem it finds, each with
-a file, line and column. It exits 0 when the factory is valid and 1 when it is not.
+a file, line and column, then a summary such as "invalid: 3 errors, 2 warnings
+in 14 files". Stages run in order: discover, parse, schema, cross-file
+invariants, fctl v1 limits (docs/v1-support.md) and fctl's own x-fctl settings
+(docs/x-fctl.md). A file that fails parsing or its schema is left out of the
+later checks, so one mistake gives one diagnostic.
 
-It also reports features that are valid Open Factory Spec but that fctl v1 does
-not support (errors), and automations and webhooks, which v1 does not run
-(warnings). Warnings alone do not fail validation.
+Errors fail validation. Warnings (automations and webhooks, which v1 does not
+run) do not, unless you pass --strict.
 
-It checks fctl's own settings under the x-fctl key too (see docs/x-fctl.md).`,
+--explain prints each worker's, automation's and scorer's effective
+configuration and where every value came from (rules: docs/resolution.md). It
+only runs when validation passes.
+
+--output json prints one object with summary, diagnostics and, with --explain,
+explain. Exit codes: 0 valid, 1 invalid (or warnings with --strict), 2 usage or
+internal error. See docs/validate.md.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cwd, err := os.Getwd()
@@ -36,45 +48,75 @@ It checks fctl's own settings under the x-fctl key too (see docs/x-fctl.md).`,
 			if err != nil {
 				return err
 			}
-			var c diag.Collector
-			inv, err := spec.Discover(dir, &c)
+			r, err := validate.Run(dir)
 			if err != nil {
 				return err
 			}
-			docs, err := spec.ParseAll(inv, &c)
-			if err != nil {
-				return err
+			pass := r.Summary.Passes(vf.strict)
+			var res *resolve.Resolution
+			if vf.explain && pass {
+				res = resolve.Resolve(r.Factory)
 			}
-			passed, err := validate.Schemas(docs, &c)
-			if err != nil {
-				return err
-			}
-			// Decoding cannot fail on schema-valid input; an error here is an
-			// fctl bug (exit 2).
-			f, err := spec.Assemble(inv, passed)
-			if err != nil {
-				return err
-			}
-			validate.Invariants(f, &c)
-			validate.Policy(f, &c)
-			if err := validate.XFctl(f, &c); err != nil {
-				return err
-			}
-
-			ds := c.Sorted()
 			out := cmd.OutOrStdout()
 			if gf.output == outputJSON {
-				err = diag.WriteJSON(out, ds)
+				err = writeValidateJSON(out, r, vf, pass, res)
 			} else {
-				err = diag.WriteText(out, ds)
+				err = writeValidateText(out, r, vf, res)
 			}
 			if err != nil {
 				return err
 			}
-			if n, _ := c.Counts(); n > 0 {
-				return invalidFactory(fmt.Errorf("%d errors", n))
+			if !pass {
+				return invalidFactoryReported()
 			}
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&vf.strict, "strict", false, "fail on warnings too (exit 1), for CI")
+	cmd.Flags().BoolVar(&vf.explain, "explain", false, "print each worker's, automation's and scorer's effective configuration and where every value came from (only when validation passes)")
+	return cmd
+}
+
+// writeValidateText writes the explain block (if any), the report and, when
+// explain was asked for but validation failed, the skip line, in one write.
+func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res *resolve.Resolution) error {
+	var b strings.Builder
+	if res != nil {
+		if err := writeExplainText(&b, res); err != nil {
+			return err
+		}
+		b.WriteString("\n")
+	}
+	if err := writeReportText(&b, r, vf.strict); err != nil {
+		return err
+	}
+	if vf.explain && res == nil {
+		b.WriteString("explain: skipped because validation failed\n")
+	}
+	_, err := io.WriteString(out, b.String())
+	return err
+}
+
+func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass bool, res *resolve.Resolution) error {
+	rep := jsonReport{
+		Summary: jsonSummary{
+			Valid:    pass,
+			Strict:   vf.strict,
+			Errors:   r.Summary.Errors,
+			Warnings: r.Summary.Warnings,
+			Files:    r.Summary.Files,
+		},
+		Diagnostics: r.Diagnostics,
+	}
+	if vf.explain {
+		rep.Explain = json.RawMessage("null")
+		if res != nil {
+			raw, err := json.Marshal(res)
+			if err != nil {
+				return err
+			}
+			rep.Explain = raw
+		}
+	}
+	return writeReportJSON(out, rep)
 }

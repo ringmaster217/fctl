@@ -105,10 +105,14 @@ func pipelineInvariants(t *testing.T, dir string) []diag.Diagnostic {
 	return pipelineWith(t, dir, Invariants)
 }
 
-// pipelineChecks is the full check pipeline: Invariants, Policy and XFctl.
+// pipelineChecks is the full pipeline, exactly what fctl validate runs.
 func pipelineChecks(t *testing.T, dir string) []diag.Diagnostic {
 	t.Helper()
-	return pipelineWith(t, dir, Invariants, Policy, xfctlCheck(t))
+	r, err := Run(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r.Diagnostics
 }
 
 // xfctlCheck adapts XFctl, which can fail internally, to pipelineWith.

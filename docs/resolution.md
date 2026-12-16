@@ -1,6 +1,6 @@
 # How fctl resolves configuration
 
-`fctl validate --explain` shows the effective configuration of every worker, automation and scorer, and for each value the file, line and cascade level it came from. This page lists the rules (SPEC §4 and `common.schema.json`) and the places where fctl had to choose a reading.
+`fctl validate --explain` shows the effective configuration of every worker, automation and scorer, and for each value the file, line and cascade level it came from (output format: [validate.md](validate.md#explain)). This page lists the rules (SPEC §4 and `common.schema.json`) and the places where fctl had to choose a reading.
 
 ## The three cascades
 

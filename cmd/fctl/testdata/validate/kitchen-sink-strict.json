@@ -1,0 +1,30 @@
+{
+  "summary": {
+    "valid": false,
+    "strict": true,
+    "errors": 0,
+    "warnings": 2,
+    "files": 11
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "policy.automation-will-not-fire",
+      "file": "automations/nightly/automation.md",
+      "line": 14,
+      "column": 1,
+      "pointer": "/triggers",
+      "message": "automation \"nightly\" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated",
+      "hint": "start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks"
+    },
+    {
+      "severity": "warning",
+      "code": "policy.webhook-will-not-fire",
+      "file": "webhooks/sentry.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "webhook \"sentry\" is valid Open Factory Spec but will not receive deliveries in fctl v1: v1 runs no webhook server",
+      "hint": "set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks"
+    }
+  ]
+}

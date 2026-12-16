@@ -362,13 +362,24 @@ Keep these checks apart from the spec invariants. They describe what this runtim
 
 ### T13. `fctl validate [--explain]` (1½ days)
 
-**Depends on:** T6, T8–T12 · **Package:** `cmd/fctl`
+**Depends on:** T6, T8–T12 · **Package:** `cmd/fctl`, `pkg/validate` (`Run`)
 
 - Run the full pipeline: discover, parse, schema-validate, decode, invariants, policy, `x-fctl` checks.
 - Collect diagnostics from every stage that can still run. A file that fails schema validation is left out of the later checks, so one mistake doesn't cascade into dozens of errors.
 - Print a summary line, for example `3 errors, 2 warnings in 14 files`.
 - Support `--strict` and `--output json`.
 - `--explain` prints each worker's effective configuration (and each automation's and scorer's) with the source of every value, plus resolved repositories and skills. It is only available when validation passes.
+
+- Decisions made while building:
+  - The pipeline is `validate.Run(root) (*Result, error)` in `pkg/validate/run.go` (discover, parse, schema, Assemble, Invariants, Policy, XFctl), so T14, T15, T16 and M1 share it. `Result` holds the partial `Factory`, sorted diagnostics and a `Summary{Errors, Warnings, Files}`. `pipelineChecks` in the validate tests now calls it; `pipelineWith` stays for partial pipelines.
+  - No cascades, checked rather than built: parse and schema failures were already excluded (`ParseAll`, `Schemas`, inventory-based `Exists`, `Complete`, `needsManifest`). `TestRunNoCascade` locks it in, and `TestRunInvalidCorpus` checks that `Run` reproduces every `expected.txt` (read-only, since the per-domain tests write them). When `Schemas` returns nil the later checks still run; they are no-ops on an empty Factory. Accepted: a resource directory without its definition file (`tree.definition-missing`) is absent from the inventory, so references to it also report not-found.
+  - Files in the summary are definition files discovered (schema kinds), including ones that failed; skills, stage prompts and symlinks are not counted.
+  - Text: explain (if any), diagnostics, a blank line, then `valid:|invalid: N errors, M warnings in F files`, all on stdout; exit 1 prints nothing to stderr (`errReported`, `invalidFactoryReported()`; `run` now goes through `finish`). `--strict` adds `(--strict: warnings fail validation)` when only warnings failed. JSON: `{summary{valid, strict, errors, warnings, files}, diagnostics, explain?}`, documented in `docs/validate.md`. `diag.WriteJSON` is no longer used by the CLI but is kept and tested.
+  - `--strict` changes only pass/fail, never severities. `--explain` runs `resolve.Resolve` only when the factory passes (warnings allowed unless `--strict`); otherwise text prints `explain: skipped because validation failed` and JSON has `"explain": null`. Without `--explain` the key is absent.
+  - Explain text: one block per worker, automation and scorer, label/value/source columns aligned over the whole output (values over 40 runes do not widen the column); settings from `Settings()`, then repositories (with `required by` rows) and skills (with `shadows` rows); `requiredRepos` and MCP env and headers only in JSON. `formatValue` panics on an unknown value type, and `TestFormatValueCoversSettings` makes that a test failure.
+  - New fixtures: `valid/explain` (shadowing, model shorthand, default automation target, cleared values, deferred repo required by two workers and an automation, scorer defaults); `cmd/fctl/testdata/trees/mixed` (one error from each stage plus a warning, outside the corpus because it has several codes). Goldens are in `cmd/fctl/testdata/validate/`. Deviation from the plan: the foreman in `valid/explain` also has `requiredRepos` for `acme/docs`, so the automation's `acme/docs` shows two `required by` rows (the automation targets the foreman).
+  - T13 adds no diagnostic codes. `--strict` is documented for CI in `plan.md` (the factory repo check is now `fctl validate --strict`).
+  - For T14: call `validate.Run`, refuse unless `r.Summary.Passes(false)` (or `--force`), print the report with `writeReportText(stderr, r, false)` (stdout carries the diagram) and return `invalidFactoryReported()`; with `--force` build the graph from `r.Factory`. For T15: assert `validate.Run(dir)` gives `Summary{Errors: 0, Warnings: 0}` (or run `validate --strict`). For T16: build the corpus runner on `validate.Run`; `TestRunInvalidCorpus` is its seed.
 
 **Done when:** golden tests cover text and JSON output on valid and invalid fixtures, and `--explain` output has golden files for the README example.
 

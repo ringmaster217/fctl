@@ -66,6 +66,6 @@ Instead: use `github` everywhere. The plan names no milestone for other forges.
 
 - Codes: `policy.automation-will-not-fire` (warning), `policy.webhook-will-not-fire` (warning)
 
-fctl v1 parses and validates automations and webhooks but does not run them. It has no trigger runtime and no `fctl serve`, so an enabled automation never fires and an enabled webhook never receives a delivery. Both are warnings, and warnings alone do not fail validation. A file with `enabled: false` is not reported.
+fctl v1 parses and validates automations and webhooks but does not run them. It has no trigger runtime and no `fctl serve`, so an enabled automation never fires and an enabled webhook never receives a delivery. Both are warnings, and warnings alone do not fail validation unless you pass `--strict`. A file with `enabled: false` is not reported.
 
 Instead: start the work from the terminal. Set `enabled: false` to silence the warning. Event, cron and webhook triggers, and `fctl serve`, are deferred.

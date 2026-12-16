@@ -1,0 +1,158 @@
+{
+  "summary": {
+    "valid": true,
+    "strict": false,
+    "errors": 0,
+    "warnings": 0,
+    "files": 3
+  },
+  "diagnostics": [],
+  "explain": {
+    "workers": [
+      {
+        "name": "foreman",
+        "path": "workers/foreman/worker.md",
+        "role": "foreman",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      },
+      {
+        "name": "task-worker",
+        "path": "workers/task-worker/worker.md",
+        "role": "implement",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      }
+    ],
+    "automations": [],
+    "scorers": []
+  }
+}

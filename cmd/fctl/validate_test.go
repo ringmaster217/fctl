@@ -41,6 +41,10 @@ func TestValidateValidCorpus(t *testing.T) {
 					t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 				}
 				var got struct {
+					Summary struct {
+						Valid  bool `json:"valid"`
+						Errors int  `json:"errors"`
+					} `json:"summary"`
 					Diagnostics []struct {
 						Code     string `json:"code"`
 						Severity string `json:"severity"`
@@ -48,6 +52,9 @@ func TestValidateValidCorpus(t *testing.T) {
 				}
 				if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 					t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+				}
+				if !got.Summary.Valid || got.Summary.Errors != 0 {
+					t.Errorf("summary = %+v", got.Summary)
 				}
 				var codes []diag.Code
 				for _, d := range got.Diagnostics {
@@ -116,8 +123,11 @@ func TestValidateInvalidFactory(t *testing.T) {
 	if code != 1 || !strings.Contains(stdout, "error[schema.unknown-key]") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
-	if !strings.Contains(stderr, "1 errors") {
-		t.Errorf("stderr %q does not give the error count", stderr)
+	if stderr != "" {
+		t.Errorf("stderr = %q, want empty", stderr)
+	}
+	if !strings.Contains(stdout, "invalid: 1 error, 0 warnings in ") {
+		t.Errorf("stdout %q lacks the summary line", stdout)
 	}
 }
 
@@ -128,6 +138,10 @@ func TestValidateJSON(t *testing.T) {
 		t.Fatalf("code = %d", code)
 	}
 	var got struct {
+		Summary struct {
+			Valid  bool `json:"valid"`
+			Errors int  `json:"errors"`
+		} `json:"summary"`
 		Diagnostics []struct {
 			Code string `json:"code"`
 		} `json:"diagnostics"`
@@ -135,14 +149,24 @@ func TestValidateJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
+	if got.Summary.Valid || got.Summary.Errors != 1 {
+		t.Errorf("summary = %+v", got.Summary)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(stdout), &keys); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := keys["explain"]; ok {
+		t.Error("explain key present without --explain")
+	}
 	if len(got.Diagnostics) != 1 || got.Diagnostics[0].Code != "schema.unknown-key" {
 		t.Errorf("diagnostics = %+v", got.Diagnostics)
 	}
 }
 
 func TestValidateMissingDirectory(t *testing.T) {
-	code, _, stderr := runValidate(t, "validate", "--factory", filepath.Join(t.TempDir(), "nope"))
-	if code != 2 {
-		t.Fatalf("code = %d, stderr %q", code, stderr)
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(t.TempDir(), "nope"))
+	if code != 2 || stdout != "" || stderr == "" {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }

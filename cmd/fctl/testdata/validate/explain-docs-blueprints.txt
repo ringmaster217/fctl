@@ -1,0 +1,31 @@
+worker foreman (workers/foreman/worker.md)
+  role                    foreman
+  harness.type            claude-code        factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5  factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app           factory.yaml:4:5 (factory)
+  skills                  (none)
+
+worker task-worker (workers/task-worker/worker.md)
+  role                    implement
+  harness.type            claude-code        factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5  factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app           factory.yaml:4:5 (factory)
+  skills                  (none)
+
+valid: 0 errors, 0 warnings in 3 files

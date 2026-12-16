@@ -23,6 +23,15 @@ func invalidFactory(err error) error {
 	return fmt.Errorf("%w: %w", errInvalidFactory, err)
 }
 
+// errReported marks an error whose details are already written to stdout;
+// run prints nothing more for it.
+var errReported = errors.New("already reported")
+
+// invalidFactoryReported returns an error that exits 1 and prints nothing.
+func invalidFactoryReported() error {
+	return fmt.Errorf("%w (%w)", errInvalidFactory, errReported)
+}
+
 // exitCode maps the error returned by command execution to a process exit code.
 func exitCode(err error) int {
 	switch {
