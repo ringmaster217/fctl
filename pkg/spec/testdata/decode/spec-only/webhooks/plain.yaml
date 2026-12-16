@@ -1,0 +1,3 @@
+authMode: url-token
+secretName: PLAIN_SECRET
+enabled: false

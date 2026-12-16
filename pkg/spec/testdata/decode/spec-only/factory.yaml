@@ -1,0 +1,80 @@
+schemaVersion: "0.2.0"
+name: spec-only
+description: null
+codeForges: [github, gitlab]
+repositories:
+  - owner: acme
+    name: app
+    codeForge: github
+  - owner: acme
+    name: app
+    codeForge: gitlab
+    deferred: false
+secrets: []
+mcpServers:
+  x-internal:
+    command: internal-mcp
+    x-acme: 1
+hooks:
+  - format: cursor
+    path: /etc/hooks
+  - format: cursor
+    path: .cursor
+    repository:
+      owner: acme
+      name: app
+      codeForge: github
+      x-acme: true
+    strict: true
+    onAsk: fail_run
+    allowDeferred: true
+    x-acme: null
+networkPolicy: {}
+workerDefaults:
+  model: claude-sonnet-4-5
+  runner: null
+  secrets: [A]
+  mcpServers: {}
+  hooks: []
+  x-acme: {}
+scorerDefaults:
+  runner: mac
+  x-acme: sd
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: x-review
+        when: Always.
+        x-acme: edge
+    x-acme: start
+  stages:
+    x-review:
+      displayName: null
+      description: null
+      worker: reviewer
+      prompt:
+        file: stages/review.md
+        x-acme: file
+      to: engineering
+    engineering:
+      extends: warp/core@^1
+      params:
+        triage:
+          mode: fast
+          additional_instructions: {text: Be brief.}
+          notes: {text: ""}
+      staffing:
+        foreman: reviewer
+        implement: builder
+      workers:
+        warp/core/task-worker: builder
+      gateOverrides:
+        spec:
+          signoff: null
+          extra:
+            when: ""
+            prompt: Approve?
+            outputs: yes or no
+      to: end
+  x-acme: bp

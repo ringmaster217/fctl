@@ -38,7 +38,13 @@ a file, line and column. It exits 0 when the factory is valid and 1 when it is n
 			if err != nil {
 				return err
 			}
-			if _, err := validate.Schemas(docs, &c); err != nil {
+			passed, err := validate.Schemas(docs, &c)
+			if err != nil {
+				return err
+			}
+			// Decoding cannot fail on schema-valid input; an error here is an
+			// fctl bug (exit 2). Later checks will read the Factory.
+			if _, err := spec.Assemble(inv, passed); err != nil {
 				return err
 			}
 

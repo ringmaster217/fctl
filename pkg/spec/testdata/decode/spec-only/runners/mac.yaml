@@ -1,0 +1,17 @@
+description: null
+setupCommands: [brew update, null]
+instanceShape:
+  vcpus: 4.0
+  memoryGb: 0x10
+  x-acme: big
+capabilities:
+  computerUse: true
+  x-acme: gui
+platform:
+  os: macos
+  arch: aarch64
+  mac:
+    version: "15.1"
+    x-acme: mac
+  x-acme: p
+x-acme: r

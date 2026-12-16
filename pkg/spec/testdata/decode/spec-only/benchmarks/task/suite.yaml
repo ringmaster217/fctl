@@ -1,0 +1,17 @@
+name: Task bench
+description: null
+scopeMode: task
+correctnessScorer: {x-acme: c}
+configurations:
+  - name: only
+    x-acme: cfg
+    workers:
+      - worker: builder
+        harness:
+          type: codex
+          model: gpt-5
+          auth: null
+          x-acme: hv
+        x-acme: wo
+tasks: [one]
+x-acme: suite

@@ -1,0 +1,22 @@
+name: Build bench
+description: Compares models on the build stage.
+stage: build
+correctnessScorer:
+  runner: linux
+  model: claude-haiku-4-5
+configurations:
+  - name: opus
+    workers:
+      - worker: builder
+        harness:
+          type: claude-code
+          model: claude-opus-4-1
+          auth:
+            source: environment
+  - name: sonnet
+    workers:
+      - worker: builder
+        model: claude-sonnet-4-5
+tasks:
+  - fix-retry
+  - add-flag

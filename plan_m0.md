@@ -174,6 +174,20 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
 - Keep `x-*` keys as raw maps on each object for T11.
 - Assemble one immutable `Factory` value that holds all resources, the inventory from T4, and source positions. Every later step reads only this value.
 
+- Decisions made while building:
+  - Every schema key is a `Field[T]` (absent, null or set, with key and value positions and the JSON pointer), not only the overridable ones, so null is never lost and every value has a position. Scalar list items are Fields too (`runner.setupCommands` items may be null). T12's provenance is `Field.Pos()`.
+  - Decoding is hand-written over `yaml.Node`: one decoder per schema object, keys in schema order. Each object decoder ends with `done()`, which fails on any key nothing took, so a decoder typo or a schema refresh fails loudly (`TestDecodeFixturesCoverSchemaProperties` also checks every schema property is written by some fixture). Decoding has no diagnostics: `Assemble` only takes documents that passed `validate.Schemas`, and any mismatch is an internal error (exit 2). T7 adds no codes.
+  - The generic map entry is `MapEntry[V]`, not `Entry[V]`, because `Entry` is already the T4 inventory type. There is no `Stages` alias: `type Stages = Map[*Stage]` where `Stage` has a `Field[Stages]` makes Go 1.27 panic with an incomplete-alias internal compiler error (go.dev/issue/78296), so the field type is written `Field[Map[*Stage]]`.
+  - Free-form values (trigger `filter`, `x-*` values) are kept as T5's JSON value, built by the same converter, so they are byte-for-byte what the schema saw.
+  - `x-*` keys are kept (as `Ext`) only on objects whose schema allows `^x-`. Keys of data maps (`mcpServers`, `stages`, `gates`, import maps, `env`, `headers`, `filter`) are never extensions, so a server named `x-internal` is a server. The `{text: ...}` prompt param and the gate override have no `Ext`.
+  - Mappings keep document order (`Map[V]`), because stage and gate order is meaningful.
+  - Unions carry explicit kinds: `Prompt` (inline/file), `Edges` (single/conditional), `Stage` (import, leaf, scope, decided in that order), `PromptParam` (string/text), `RepoPin` (shorthand parsed into host/owner/repo/ref, or object), `Harness.Role` (default/override/variant), and `TargetKind` for scorers and suites.
+  - Integers go through `big.Rat` because JSON Schema accepts `4.0` as an integer and T5 turns `0x10` into `16`; values beyond int64 saturate. Floats accept underflow (`1e-400` is 0).
+  - `Factory` keeps the parsed documents so `Factory.Pos(file, pointer)` works for any pointer (T11 maps `x-fctl` errors with it). `Exists` answers from the inventory so a resource that failed schema validation is not also reported missing; `Complete(kind)` tells counting checks (one foreman) to skip; `Missing()` lists what failed. `Assemble(inv, nil)` gives an empty Factory with everything missing.
+  - `fctl validate` now calls `Assemble` after schema validation, so decoder bugs show up before T13.
+  - Decode-only fixtures live in `pkg/spec/testdata/decode/` (schema-valid but rejected by fctl v1 policy); `valid/kitchen-sink` is the v1-valid tree that sets nearly every key. All hand-written fixtures were schema-valid as planned. `TestAssembleRoundTrip` re-encodes every decoded resource through the `key` struct tags and compares with the document's JSON value; `TestAssemblePositions` checks every Field, object and map key position against the T5 index.
+  - Tests that call `validate.Schemas` are in `package spec_test` (`pkg/validate` imports `pkg/spec`).
+
 **Done when:** each valid fixture round-trips into a `Factory`, and tests show `Field[T]` keeps absent, null and set apart for every overridable field.
 
 ### T8. Cross-file invariants for resources (2 days)

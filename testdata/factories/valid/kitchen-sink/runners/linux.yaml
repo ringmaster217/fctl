@@ -1,0 +1,13 @@
+description: Standard Linux sandbox.
+setupCommands:
+  - export PAGER=cat
+  - corepack enable
+instanceShape:
+  vcpus: 4
+  memoryGb: 8
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: node:22-bookworm
+    registryCredentialSecretName: REGISTRY_TOKEN

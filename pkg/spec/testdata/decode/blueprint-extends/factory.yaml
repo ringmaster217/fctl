@@ -1,0 +1,20 @@
+schemaVersion: "0.2.0"
+name: extends
+repositories: [{owner: acme, name: app}]
+workerDefaults:
+  harness: {type: claude-code, model: "", reasoningLevel: null}
+blueprint:
+  extends: warp/core@^1
+  params:
+    implement:
+      style: {text: Small diffs.}
+  staffing:
+    foreman: foreman
+  workers:
+    warp/core/task-worker: foreman
+  gateOverrides:
+    spec:
+      signoff:
+        prompt: Approve the spec?
+        outputs: approved or revise
+  x-acme: root
