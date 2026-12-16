@@ -71,10 +71,10 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
 
 **Depends on:** T1 · **Package:** `pkg/diag`
 
-- `Diagnostic{Severity, Code, File, Line, Column, Pointer, Message, Hint}`, where `Code` is a stable ID such as `blueprint.end-unreachable` or `policy.hooks-unsupported`.
-- A collector that records every problem instead of stopping at the first. It sorts by file, then line, then code, so output is deterministic.
-- Text rendering (`path:line:col: error[code]: message`, followed by an optional hint) and JSON rendering for `--output json`.
-- A central registry of codes, so T16 can check that every code has a fixture.
+- `Diagnostic{Severity, Code, Pos{File, Line, Column, Pointer}, Message, Hint}`, where `Code` is a stable ID such as `blueprint.end-unreachable` or `policy.hooks-unsupported`. `File` is slash-separated and relative to the factory root; line and column are 1-based, 0 meaning unknown.
+- A collector that records every problem instead of stopping at the first. It sorts by file, line, column, code, then message, so output is deterministic. It is safe for concurrent use.
+- Text rendering (`path:line:col: error[code]: message`, followed by an optional hint) and JSON rendering (`{"diagnostics": [...]}`) for `--output json`.
+- A central registry of codes in `pkg/diag/codes.go`, so T16 can check that every code has a fixture. Each code is declared once with a fixed severity, and the collector fills the severity in from the registry. Each task adds its codes there, in the same change as the check that emits them. The collector panics on an unregistered code.
 
 **Done when:** rendering has golden tests in both formats.
 

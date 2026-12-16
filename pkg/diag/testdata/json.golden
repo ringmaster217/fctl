@@ -1,0 +1,48 @@
+{
+  "diagnostics": [
+    {
+      "severity": "error",
+      "code": "test.error-b",
+      "message": "the factory has no foreman"
+    },
+    {
+      "severity": "error",
+      "code": "test.error-b",
+      "file": "factory.yaml",
+      "pointer": "/blueprint/stages/triage",
+      "message": "stage is unreachable"
+    },
+    {
+      "severity": "warning",
+      "code": "test.warning-a",
+      "file": "factory.yaml",
+      "line": 12,
+      "message": "automations do not fire in fctl v1"
+    },
+    {
+      "severity": "error",
+      "code": "test.error-a",
+      "file": "runners",
+      "message": "directory is empty"
+    },
+    {
+      "severity": "error",
+      "code": "test.error-a",
+      "file": "workers/build/worker.md",
+      "line": 3,
+      "column": 5,
+      "pointer": "/runner",
+      "message": "runner \"gpu\" does not exist",
+      "hint": "declared runners: linux"
+    },
+    {
+      "severity": "error",
+      "code": "test.error-a",
+      "file": "workers/x/worker.md",
+      "line": 1,
+      "column": 1,
+      "message": "expected one of:\n- model\n- harness",
+      "hint": "set either model or harness,\nnot both"
+    }
+  ]
+}
