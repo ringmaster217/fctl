@@ -1,0 +1,400 @@
+# Open Factory CLI development plan
+
+Dec 15, 2026 · @Someone
+
+## Summary
+
+We will build `fctl` (working name), a Go command line tool that validates and executes factories written to the [Open Factory Spec v0.2.0](https://github.com/warpdotdev/open-factory-spec). It runs on a developer's machine first, with an engine designed to move behind a hosted service later without a rewrite.
+
+The spec defines files, not a runtime. `fctl` supplies the runtime: it loads a factory tree, resolves inheritance, starts sandboxes from runner definitions, drives agent harnesses for each worker, walks blueprints, pauses at human gates, and records everything needed to score and benchmark runs.
+
+**Goals**
+
+- Validate any factory tree against the published JSON schemas and the cross-file rules in SPEC.md §4–§5, with clear error messages.
+- Execute a task end to end on one repository: from a task typed at the terminal to an opened pull request.
+- Run blueprints faithfully, including inline stages, child runs, natural-language transitions and human gates.
+- Make every run inspectable and resumable from its saved state.
+- Keep the execution engine a library with swappable sandbox, harness, store and secrets backends, so a Kubernetes-hosted service can reuse it and new agent harnesses arrive as adapters.
+- Fail loudly on anything the spec says a runtime MUST reject, rather than silently ignoring it.
+
+## Scope
+
+Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Everything else is either deferred or rejected with a clear error.
+
+| Area | In v1 | Deferred | Rejected in v1 with an error |
+| --- | --- | --- | --- |
+| Spec loading | All resource types parsed and validated | — | `schemaVersion` other than `0.2.0` |
+| Task intake | Task typed, piped or read from a file at the terminal | GitHub issues, Slack, Linear, Jira | — |
+| Workers | Local workers, `workerRole`, model or harness, per-worker overrides | — | `extends` on shared components (spec requires an error when a reference cannot resolve) |
+| Harnesses | Claude Code | Other harnesses as adapters behind the same interface | Unknown `harness.type` |
+| Runners | Linux via local Docker, `setupCommands`, `instanceShape` as container limits | Kubernetes backend, macOS, Windows, `computerUse` | Non-Linux runners |
+| Blueprints | Leaf stages, nested scopes, gates, conditional edges | Imported scopes (`extends`) | Blueprint `extends` |
+| Human gates | Answered at a terminal prompt | Slack, GitHub comments, web UI | — |
+| Automations and webhooks | Parsed and validated, not executed | Event, cron and webhook triggers; `fctl serve` | — |
+| Hooks | — | Cursor hook format | Any `hooks` declaration (spec requires rejection when unenforceable) |
+| Network policy | Full egress only; any networkPolicy is rejected with a clear error | Deny-all and domain allowlists through an egress proxy in M4 | — |
+| Scorers and benchmarks | Both, run from the CLI | Self-improvement loops | — |
+| Task delivery | report, local, draft-pr, pr and update-pr modes; fctl-owned push and PR creation | — | Unknown delivery modes |
+
+**Non-goals for v1:** a web UI, multi-tenant isolation, compatibility with Warp's runtime schema (the public spec is the only target), and automatic edits to the factory itself.
+
+## Decisions and assumptions
+
+Twelve decisions are confirmed and no questions remain open. The assumption at the bottom of the table should be checked before Milestone 1.
+
+| Topic | Decision | Status |
+| --- | --- | --- |
+| Agent harness | Claude Code only in v1; other harnesses added later as adapters | Confirmed |
+| Sandboxes | Local Docker | Confirmed |
+| Task intake | Terminal prompt; integrations later | Confirmed |
+| Human gates | Terminal prompt | Confirmed |
+| Warp runtime schema | Not a target; public spec only | Confirmed |
+| Hosting target | Kubernetes | Confirmed |
+| Claude Code authentication | `claude setup-token` login from the user's Enterprise seat; confirmed allowed for our organization | Confirmed |
+| Model calls for router and judges | Through Claude Code in v1; Anthropic API backend once keys exist | Confirmed |
+| Factory location | Its own repository, separate from the target repositories | Confirmed |
+| Code forge | GitHub only, for checkout and pull requests | Confirmed |
+| Task delivery | Configurable delivery modes under `x-fctl.delivery`, default `draft-pr`; `fctl` pushes and opens PRs, not the agent | Confirmed |
+| Go version | 1.27 (`go 1.27` in `go.mod`) | Confirmed |
+| Team and timeline | One to two engineers, about 12 weeks to v1 | Assumed |
+
+## Architecture
+
+The CLI process is the controller: it loads the factory, walks the workflow and records state, while each worker run happens in its own container. Intake, routing, storage and scoring all sit on the host; only the agent and the code it edits live in the sandbox.
+
+*Diagram: The CLI drives every run; agents only run inside sandboxes (fctl architecture · host components and per-run sandbox)*
+
+The engine is the only component that talks to every other part, which is what lets a hosted service later replace the store, sandbox and secrets backends without touching it.
+
+## Module and package layout
+
+One Go module with a thin `cmd/fctl` and the engine under `pkg/`, so a hosted service can import the same packages. Terminal formatting and other CLI-only code stays in `cmd/fctl`.
+
+```text
+fctl/
+├── cmd/fctl/              # cobra commands, flag parsing, terminal output
+├── pkg/spec/              # Go types for every resource, YAML + frontmatter parsing
+├── pkg/spec/schemas/      # vendored JSON schemas, embedded with go:embed
+├── pkg/validate/          # schema validation + cross-file invariants (SPEC §5)
+├── pkg/resolve/           # inheritance cascade → effective worker/automation/scorer configs
+├── pkg/blueprint/         # graph model, static checks, stage state machine
+├── pkg/engine/            # run orchestration: tasks, stages, child runs, gates
+├── pkg/llm/              # Completer interface; claudecode/ and anthropic/ backends
+├── pkg/router/            # LLM-backed transition and gate decisions
+├── pkg/sandbox/           # Sandbox interface; docker/ implementation
+├── pkg/harness/           # Harness interface + registry; claudecode/; fake/; harnesstest/ conformance suite
+├── pkg/deliver/          # delivery modes: checks, push, PR creation, patch export
+├── pkg/forge/             # GitHub: checkout auth, branches, PRs
+├── pkg/secrets/           # Provider interface; env and file providers; log redaction
+├── pkg/store/             # run state + event log; sqlite/ implementation
+├── pkg/events/            # typed event bus consumed by CLI output and the store
+├── pkg/triggers/          # post-v1: automation matching, cron, webhooks
+├── pkg/score/             # LLM-as-judge scoring
+├── pkg/bench/             # benchmark suites, pinned checkouts, comparison reports
+└── testdata/factories/    # valid and invalid factory trees for tests
+```
+
+**Proposed dependencies**
+
+| Need | Library |
+| --- | --- |
+| CLI framework | `github.com/spf13/cobra` |
+| YAML with duplicate-key rejection and node access | `gopkg.in/yaml.v3` |
+| JSON Schema 2020-12 | `github.com/santhosh-tekuri/jsonschema/v6` |
+| Docker | `github.com/docker/docker/client` |
+| GitHub API | `github.com/google/go-github` |
+| Anthropic API backend for model calls (once keys exist) | `github.com/anthropics/anthropic-sdk-go` |
+| Embedded database | `modernc.org/sqlite` (pure Go, no cgo) |
+| Cron (after v1) | `github.com/robfig/cron/v3` |
+
+Verify each library's current version and license during Milestone 0.
+
+## Loading, resolving and validating a factory
+
+Loading is a four-step pipeline that produces one immutable `Factory` value. Every later step works only on that value, never on raw files. The factory lives in its own repository, checked out on the developer's machine; the target repositories it lists are cloned fresh into each sandbox rather than read from local working copies.
+
+1. **Discover.** Walk the tree from the directory holding `factory.yaml`, without following symlinks. Map each path to its resource type and derive names from paths (SPEC §2).
+2. **Parse.** Decode YAML files with `yaml.v3`, which rejects duplicate keys. Split `worker.md`, `automation.md` and `scorer.md` at the `---` fences, normalize line endings, and keep the Markdown body as raw text.
+3. **Schema-validate.** Convert each document to JSON and check it against the embedded schema for its type. Report errors with file path, line and JSON pointer.
+4. **Check invariants.** Run the cross-file rules JSON Schema cannot express. Collect all errors before failing so one run shows everything.
+
+**Cross-file invariants to implement (from SPEC §5)**
+
+- Exactly one effective foreman; at least one worker.
+- Every `runner`, `requiredRepos`, `spawnableBy`, scorer `workers` and benchmark worker reference points to something that exists.
+- `spawnableBy` is absent when a blueprint exists.
+- `codeForge`, when set on a repository, is github, and codeForges lists only github. GitHub is the only supported forge, so any other value is rejected.
+- Blueprint: root worker is the foreman, stage names are globally unique and not reserved, `start.to` targets siblings, `end` is reachable in every scope, worker containment is acyclic.
+- Automations targeting a `stage` declare no per-run overrides.
+- Scorer labels straddle `passingScore`; scorer names are unique.
+- Benchmark task files and the suite's `tasks` list match exactly; SHAs are 40 hex characters.
+
+**Resolution.** `pkg/resolve` computes effective settings along the two cascades: `workerDefaults` → worker → automation, and `scorerDefaults` → scorer. The tricky part is that the spec treats an omitted field, an explicit `null` and an empty list differently. Omitted inherits. `null` inherits on `model`, `runner`, `networkPolicy` and `harness.type`, but clears on `harness.reasoningLevel` and `harness.auth`. Lists and maps such as `secrets` and `mcpServers` replace rather than merge. To keep these apart, decode overridable fields into a small `Field[T]` type that records whether a value was absent, null or set. Table-driven tests should cover every row of SPEC §4.
+
+The output of `fctl validate --explain` prints each worker's effective configuration and where each value came from, which doubles as a debugging tool.
+
+## Execution model
+
+The CLI is the controller on the host; agents only ever run inside sandboxes. Each worker run gets its own container built from its effective runner, with the target repositories mounted into a workspace.
+
+**Sandbox lifecycle (per worker run)**
+
+1. Pull or reuse the runner's `dockerImage`; apply `instanceShape` as CPU and memory limits.
+2. Create a workspace volume, then run a short-lived clone container that receives the GitHub token, clones the worker's effective repositories into the volume (from GitHub for a task's first run, or from the previous run's git bundle after that), and exits before the agent container starts. Those are the factory's eager repos plus `requiredRepos` from the worker and automation; deferred repos are cloned only when listed or requested.
+3. Run `setupCommands` in order, once per workspace volume rather than on every container start; any non-zero exit fails the run before the agent starts.
+4. Inject secrets the worker is allowed as environment variables, never written to disk.
+5. Leave the container on Docker's default bridge network with full egress, which Claude Code needs to reach Anthropic's API. v1 rejects any `networkPolicy`, including deny-all `{}` and domain allowlists, with a clear validation error until the egress proxy lands in M4.
+6. Start the harness, stream its events, collect its result, and stop the container. Containers are disposable; everything a later stage needs lives in volumes, as described under State between stages.
+
+**Cloning without leaking the token.** The clone container passes the token per command, for example with `git -c http.extraHeader=...`, so it never lands in `.git/config`, a credential store or a remote URL. Before it exits, it sets each `origin` to the plain HTTPS URL and checks that no credential remains anywhere in the volume. The agent container mounts the volume only after the clone container has exited and receives no GitHub credentials, so it cannot fetch from or push to private repositories. Delivery works the same way: a short-lived push container gets the token, pushes the branch, and exits. On Kubernetes, the clone step becomes an init container on the worker's pod.
+
+**State between stages.** Containers are thrown away after every stage, so state moves between stages in exactly two ways, one for code and one for the agent's conversation.
+
+| State | Where it lives | How it moves to the next stage |
+| --- | --- | --- |
+| Code | A workspace volume per worker run | The engine commits all changes to an internal ref and saves a git bundle in the run store. The next run's clone container starts from that bundle. |
+| Agent session | A harness-state volume per worker scope, mounted at `~/.claude` | Inline stages resume the saved session ID. If resume fails, the stage starts a fresh session with a handoff. |
+| Build output | The workspace volume only | Not passed on. Each runner's `setupCommands` rebuild it, so every stage starts from a clean, reproducible tree. |
+
+**Child runs get their own volume.** A child run never mounts its parent's workspace. It clones from the parent's latest bundle, runs its own runner's `setupCommands`, and returns its changes as a new bundle that the parent continues from. This avoids file-ownership clashes between runner images, stale build output from another image, and edits by workers meant to be read-only, whose bundles are simply discarded. Blueprints run one stage at a time, so there is no merge step. The same bundles back delivery (the final commit is what gets pushed) and crash recovery.
+
+**Inline stages resume the session.** Stages run inline by the same worker share that scope's harness-state volume, and the engine passes the stored session ID to Claude Code on restart. This survives human gates, crashes and Ctrl-C without keeping a container idle. Claude Code appears to key sessions by working directory, so the workspace path must stay identical across restarts; confirm this against the installed version in M2. The OAuth token stays in an environment variable, so no credentials are written to this volume.
+
+**The fallback is a fresh session with a handoff.** When resume fails, or a future harness cannot resume, the stage starts a new session given the task, the previous stage's `result.json`, the stage outputs so far and the diff since the task began. This costs more tokens but keeps every stage runnable.
+
+**Harness interface.** Every agent harness sits behind one Go interface, so adding one later does not touch the engine:
+
+```go
+type Harness interface {
+    // Start runs one agent session inside the sandbox and streams events.
+    Start(ctx context.Context, sb sandbox.Sandbox, req SessionRequest) (Session, error)
+}
+
+type SessionRequest struct {
+    SystemPrompt string            // worker.md body
+    Prompt       string            // task, stage prompt, inputs
+    Model        string
+    Reasoning    string            // harness.reasoningLevel, if set
+    MCPServers   map[string]MCPServer
+    Skills       []SkillDir        // worker skills shadow factory skills on name collision
+    ResumeID     string            // continue an inline stage in the same session
+}
+
+type Session interface {
+    Events() <-chan Event          // tool calls, messages, token usage
+    Wait() (Result, error)         // final message, structured outputs, cost
+}
+```
+
+**Claude Code adapter.** The first adapter runs Claude Code in headless print mode inside the container with streaming JSON output, passes the worker prompt as an appended system prompt, writes an MCP config file for the effective `mcpServers`, and copies skills into the session's skills directory. It saves the session ID so an inline stage can resume the same conversation. Permission prompts are skipped because the container is the security boundary. Confirm exact flag names against the installed Claude Code version when building the adapter.
+
+**Authentication.** v1 signs Claude Code in with the user's own Enterprise seat, not an API key. The user runs `claude setup-token` once in a browser, which goes through the normal SSO sign-in, and stores the one-year token with `fctl`'s secrets provider. The engine then:
+
+- injects the token into Claude Code containers as `CLAUDE_CODE_OAUTH_TOKEN`, and into no other container;
+- removes `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and similar variables from those containers, because they take priority over the token;
+- never passes `--bare`, which ignores the token;
+- never reads the token itself or uses it for its own API calls;
+- runs a preflight check before each run (also available as `fctl auth check`), so an expired or revoked token fails in seconds rather than mid-stage, and warns 30 days before the one-year expiry using the date recorded when the token was stored.
+
+All factory usage counts against that seat, and headless usage on subscription plans may draw from a separate monthly allowance. Run records track turns and tokens per run, so heavy factories show up early.
+
+**Model calls outside agents.** The router and scorers need short, single-turn model calls. They go through a `Completer` interface in `pkg/llm`, so the same code runs on either backend:
+
+| Backend | When | How |
+| --- | --- | --- |
+| Claude Code | v1 | Claude Code in headless mode with JSON output, inside a minimal utility container with no workspace, no tools and the same token |
+| Anthropic API | Once API keys or a cloud provider exist | Direct calls through the Go SDK |
+
+The Claude Code backend starts a process per call, so it is slower. The utility container stays up for the length of a run, and router prompts are kept small.
+
+**`model` versus `harness`.** A worker with only `model` runs on the default harness, which v1 defines as Claude Code. A worker with `harness.type` selects an adapter by name; an unknown type fails at validation time, not mid-run.
+
+**Adding harnesses.** Claude Code is the only adapter in v1, but nothing outside `pkg/harness/claudecode` may depend on it. Three rules keep the path to more harnesses open:
+
+- Adapters register under their `harness.type` name, and the engine looks them up in the registry rather than importing one directly.
+- Each adapter declares its capabilities: session resume, MCP servers, skills, reasoning levels. Validation rejects a worker that needs a capability its harness lacks, and the engine falls back where it safely can, for example starting a fresh session with a summary when resume is unsupported.
+- A shared conformance suite in `pkg/harness/harnesstest` runs every adapter through the same scripted tasks. A new adapter is done when it passes the suite.
+
+**Stage outputs.** Each stage declares `outputs` in plain language, which agents do not reliably produce in a fixed shape. The engine appends an instruction to every stage prompt to finish by writing a JSON object to `/factory/out/result.json` with a `summary`, any named artifacts, and a PR title and body when the stage changed code. If the file is missing, the engine falls back to the final assistant message. This is the contract child runs use to hand results back.
+
+## Blueprint engine
+
+v1 uses a deterministic state machine that calls a model only at decision points. The foreman's judgment is applied at those points, but the engine, not an agent, owns the graph walk.
+
+**Why not let the foreman agent drive.** The spec allows the foreman to steer work through the blueprint itself. Giving an agent a "dispatch stage" tool is the most faithful option, but it is hard to test, hard to resume after a crash, and hard to explain when it goes wrong. A state machine gives us saved state at every step, replayable tests with a fake router, and a clear audit trail. We can revisit an agent-driven foreman after v1, using the same stage executor underneath.
+
+**Stage step.** For each stage the engine does the following:
+
+1. Build the stage prompt from the stage `prompt` (inline or `{file: ...}`), the declared `inputs`, and outputs collected so far.
+2. If the stage's worker equals the scope's worker, run it **inline**: resume that worker's existing harness session. Otherwise start a **child run**: a new sandbox and session for the stage's worker, with its own model, secrets and runner.
+3. Collect the stage result using the output contract from the execution model.
+4. Check the stage's `gates` in order. A gate opens when its `when` holds, or always when `when` is omitted. An open gate saves the run as `awaiting_gate` and stops until a human answers.
+5. Choose the next edge. A single `to` is taken directly. A conditional list is sent to the router, which returns one stage name or `end`.
+6. Save state and emit events, then continue. Reaching `end` completes the current scope and hands control back to the parent scope's `to`.
+
+**Router.** `pkg/router` makes two kinds of decisions: whether a gate's `when` holds, and which conditional edge to take. Each is a single call through the model client using the foreman's model and system prompt, given the stage outputs, the task, any gate answers, and the candidate edges in order. The model must answer with structured JSON such as `{"next": "implement", "reason": "..."}`. The engine rejects any answer that is not a listed target, retries once, and then fails the run rather than guessing. Every decision and its reason is stored, so `fctl runs show` can explain the path a task took.
+
+**User overrides.** The spec lets a requester ask to skip or reorder steps. v1 supports this explicitly with `fctl run --start-at <stage>` and `--skip <stage>`, rather than letting free text change routing.
+
+**Gates.** An open gate prints the gate's `prompt` and expected `outputs` in the terminal and waits for an answer. If the terminal closes or the user presses Ctrl-C, the run is saved as `awaiting_gate`, and `fctl runs resume <id>` asks the question again. Gate answers are available to later edge conditions by gate name. Other answer channels, such as Slack or GitHub comments, plug in later behind a `GateResponder` interface.
+
+**Loops.** Edges may point back to earlier stages, such as spec → spec on "revise". A per-run limit on stage visits (default 5, configurable under an `x-fctl` extension key) prevents runaway loops.
+
+## Task delivery
+
+Not every task should end in a pull request, so each task ends in one of five delivery modes. The mode is a policy `fctl` enforces, set in the factory and overridable per run.
+
+| Mode | Result | Pushes to GitHub |
+| --- | --- | --- |
+| `report` | A written answer or document in the run record; code changes are discarded | No |
+| `local` | Commits on a branch in the workspace, exported to the host as a patch or git bundle | No |
+| `draft-pr` | Branch pushed and a draft PR opened | Yes |
+| `pr` | Branch pushed and a PR opened for review | Yes |
+| `update-pr` | Commits pushed to an existing PR's branch, named with `--pr` | Yes |
+
+**Typical uses.** Questions, investigations and triage use `report`. Spec stages use `report` so the document is reviewed before code. Prompt tuning and experiments use `local`. Review follow-ups use `update-pr`. Risky changes use `draft-pr`, optionally behind a human gate.
+
+**Configuration.** Modes live under an `x-fctl.delivery` extension key. The spec lets core objects carry keys prefixed with `x-` and recommends namespacing runtime settings this way; a test factory with `x-fctl` on the top level and on a blueprint stage passes schema validation. The mode resolves from most to least specific: the `fctl run --deliver <mode>` flag, the blueprint stage, the worker, then the factory default. The v1 default is `draft-pr`. Benchmarks always run as `report` or `local`, whatever the factory says.
+
+```yaml
+# factory.yaml
+x-fctl:
+  delivery: { default: draft-pr }
+blueprint:
+  stages:
+    triage:
+      worker: foreman
+      x-fctl: { delivery: report }
+```
+
+**Intent stays in standard spec fields.** Prompts, `outputs` and blueprint routing still describe what each stage produces, so the factory reads correctly to tools that ignore `x-fctl`. The delivery mode is the enforcement layer on top.
+
+**`fctl`, not the agent, pushes and opens PRs.** The agent commits in the workspace and writes the PR title and body to `result.json`. After the stage, the engine checks the result against the mode, pushes the branch, and opens the PR through the GitHub API. Agent containers never receive GitHub credentials, so `report` and `local` runs cannot push by accident.
+
+**Edge cases.** If a PR mode is set but the workspace has no changes, the run ends with a report explaining why rather than an empty PR. A task that changes several repositories gets one PR per repository, each linking to the others. `update-pr` needs a target PR, so validation accepts it only as a run flag, not as a factory or worker default.
+
+## Automations and triggers
+
+v1 has no automation runtime: every task starts from the terminal. Automation and webhook files are still parsed and validated, so a factory written now keeps working when triggers arrive, and `fctl validate` notes that they will not fire.
+
+**Terminal intake.** `fctl run` takes the task as an argument, from `--file`, or from standard input, and targets the foreman, a named worker, or a blueprint stage.
+
+**Post-v1 design.** Triggers will live in `pkg/triggers` and produce the same `TaskRequest` the terminal path produces, so the engine never knows where a task came from. The likely order is a manual `fctl automation fire` command for testing, then `fctl serve` with cron, custom webhooks and GitHub events. On Kubernetes, `fctl serve` becomes the intake deployment.
+
+**Matching rules for later.** Filter keys combine with AND, and missing keys match everything (SPEC §5.4). Provider event names and filter keys are left to the runtime, so `fctl` must publish its supported list when triggers ship.
+
+## Scorers and benchmarks
+
+Both reuse the engine and the store: scorers read saved transcripts, and benchmarks are ordinary runs started from pinned commits.
+
+**Scorers.** After a run, stage or task finishes, `pkg/score` picks the scorers that target it and samples by `samplingRate`. Each judge call uses the effective scorer model from `scorerDefaults`, receives the rubric and the saved transcript, and must return one of the declared label values with a reason. The engine maps the label to its score and records pass or fail against `passingScore`. v1 calls the judge through the same model client as the router; a scorer that sets a runner, for judges that need to inspect the repo, runs in a sandbox in a later milestone. `fctl score <run-id>` re-scores any saved run, which is how rubric changes get tested.
+
+**Benchmarks.** `fctl bench run <suite>` runs every task in a suite once per configuration:
+
+1. Clone each repository at the task's pinned SHA from `startingRepoRefs`.
+2. Apply the configuration's `model` or `harness` overrides for the named workers, leaving everything else unchanged.
+3. Run the suite's target: a worker, a blueprint stage, or the whole task.
+4. Judge the result against the task's `successCriteria`, then apply any scorers that target the same worker or stage.
+5. Record quality, duration, token use and cost per task and configuration.
+
+`fctl bench report <suite>` prints a comparison table per configuration. `--trials N` repeats each task to measure variance, since single agent runs are noisy. A helper, `fctl bench add --from-run <run-id>`, turns a finished production run into a task file pinned to its starting SHA, which is the cheapest way to grow a suite from real work.
+
+## CLI commands
+
+Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at the top level. Every command takes `--factory <dir>` (default: the nearest parent directory holding `factory.yaml`) and `--output json` for scripting.
+
+| Command | What it does | Milestone |
+| --- | --- | --- |
+| `fctl init` | Scaffold a minimal factory: `factory.yaml`, a foreman, one Linux runner | M0 |
+| `fctl validate [--explain]` | Schema and invariant checks; `--explain` prints effective configs and their sources | M0 |
+| `fctl graph [--format mermaid\|dot]` | Print the blueprint as a diagram | M0 |
+| `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images | M1 |
+| `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or the blueprint; `--worker`, `--stage`, `--start-at`, `--skip` | M1–M2 |
+| `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons and transcripts | M1 |
+| `fctl runs resume <id>` / `cancel <id>` | Continue a stopped run from its last saved step, re-asking any open gate, or stop one | M2 |
+| `fctl score <run-id>` | Score or re-score a finished run | M3 |
+| `fctl bench run` / `report` / `add --from-run` | Run and compare benchmark suites; grow suites from real runs | M3 |
+| `fctl automation fire`, `fctl serve` | Trigger-based intake | After v1 |
+
+**Interactive output.** `fctl run` shows a live view of the current stage, the active tool call, elapsed time and cost so far. Ctrl-C stops the run cleanly and saves state, so it can be resumed.
+
+## Run state and observability
+
+Every run is an append-only event log plus a small summary row, stored under `~/.fctl/` (or `--state-dir`). The engine never writes to the terminal directly; it publishes events, and the CLI view and the store both subscribe.
+
+- **Run record.** Run ID, factory name and git commit of the factory tree, task, status (`running`, `awaiting_gate`, `succeeded`, `failed`, `cancelled`), current stage, start and end times, total cost.
+- **Event log.** Typed events in order: stage started and finished, child run started, harness messages and tool calls, router decisions with reasons, gate opened and answered, scores. Stored in SQLite so `runs list` and filtering are fast.
+- **Artifacts.** Full harness transcripts, `result.json` per stage, and setup command output, saved as files next to the database.
+- **Resumability.** State is saved after every step of the stage step. Resuming replays the log to rebuild the state machine, then continues from the last completed step. A stage that was mid-flight is restarted from its starting git bundle, not resumed, because a harness session cannot be trusted after a crash.
+- **Reproducibility.** Each run records the factory tree's commit SHA and whether the tree had uncommitted changes, so scores and benchmarks always tie back to an exact factory version.
+
+OpenTelemetry export is deferred to the hosted service, but event types should map cleanly to spans: a run, a stage and a harness session each become one span.
+
+## Security
+
+The container is the security boundary, because agents run with permission prompts turned off. Everything below protects the host, the credentials and the repositories from an agent that does something unexpected.
+
+- **Containers.** Run as a non-root user, drop Linux capabilities, never mount the Docker socket or the host home directory, and set CPU, memory and process limits from `instanceShape`.
+- **Secrets.** Values come from a provider (environment variables or a local file in v1) and are injected only into the containers of workers that list them. The event log and transcripts pass through a redactor that masks every injected value.
+- **GitHub access.** Use a fine-grained token or GitHub App limited to the factory's repositories, with contents and pull request write only. Only fctl holds this token. It pushes branches and opens PRs after a stage, never to the default branch, and agent containers receive no GitHub credentials.
+- **Network.** v1 runs every container with full egress and rejects any `networkPolicy` until the egress proxy lands in M4, rather than enforce a policy that would cut Claude Code off from Anthropic's API. Once the proxy exists, deny-all will mean no egress except the model API, and allowlists add to that.
+- **Untrusted input.** Task text, repository files and, later, issue and webhook payloads reach agents as context. They should be clearly marked as data in prompts, and routing decisions should never be driven by instructions found inside them.
+- **Hooks and shared components.** Both are rejected in v1, as the spec requires when a runtime cannot enforce them.
+- **Claude Code token.** The token acts as the user's seat for a year. Keep it only in the secrets provider and mask it in every log and transcript. If it leaks, sign out of all devices in Claude's account settings to revoke it, then create a new one.
+- **Factory repository.** Worker prompts and `setupCommands` decide what agents do and what runs in sandboxes, so the factory repo gets branch protection, required review, and a CI check that runs `fctl validate` on every pull request.
+
+## Testing strategy
+
+Most tests run without Docker, the network or a model, by putting fakes behind the sandbox, harness and router interfaces. Real end-to-end runs are a separate, slower suite.
+
+| Layer | Approach | Runs in CI |
+| --- | --- | --- |
+| Parsing and schema validation | Golden tests over `testdata/factories/`: one valid tree per resource type, one invalid tree per rule, each with its expected error | Every push |
+| Invariants and resolution | Table-driven tests covering every SPEC §4 override rule and §5 invariant | Every push |
+| Blueprint engine | Scripted fake harness and fake router; assert the stage path, saved state and events for branches, loops, gates and resume after a simulated crash | Every push |
+| Docker sandbox | Integration tests with a tiny image: setup commands, limits, secrets injection, clone container leaves no credentials in the volume | Every push, behind a build tag |
+| Claude Code adapter | Contract tests against recorded stream output; live smoke tests for a headless run and for resuming a session after a container restart | Nightly |
+| End to end | A sample repo with a known bug; `fctl run` must open a PR whose tests pass | Nightly |
+
+The README and docs examples from the spec repo should also be loaded as fixtures, so the parser stays in step with the published format. All tests run with `go test -race`.
+
+## Milestones
+
+Five milestones take `fctl` from a validator to a hardened runner in about 14 weeks, with a usable v1 at the end of week 12. Each milestone ends with something the team can use on a real repository.
+
+*Chart: A usable v1 lands at the end of week 12 (fctl milestones · 5 phases over 14 weeks)*
+
+The blueprint engine is the longest and riskiest phase, so it gets four weeks. If routing or resume runs long, scoring work can start alongside it, because scoring depends only on the run store from M1.
+
+| Milestone | Delivers | Done when |
+| --- | --- | --- |
+| M0 Foundations | Module, spec types, parser, schema and invariant validation, `init`, `validate --explain`, `graph` | `fctl validate` passes every valid fixture and reports the expected error for every invalid one |
+| M1 Single-worker runs | Docker sandbox, harness interface and registry, Claude Code adapter with setup-token auth and preflight, Claude Code backend for model calls, delivery modes with fctl-owned push and PR creation, secrets, repo checkout, run store, `run`, `runs`, `runner shell` | A foreman-only factory turns a task typed at the terminal into an opened PR on the target repo |
+| M2 Blueprint engine | State machine, inline stages with session resume, child runs with git-bundle handoff, router, terminal gates, loop limits, `resume` | The README's triage → spec → implement → handoff blueprint runs end to end, including a gate and a crash-and-resume |
+| M3 Scoring and benchmarks | Scorers, `score`, `bench run`, `bench report`, `bench add --from-run` | A three-task suite compares two model configurations and prints a quality and cost table |
+| M4 Hardening | Egress proxy with deny-all and allowlist policies, redaction audit, harness conformance suite, error messages, docs, release builds | Another team can install `fctl` and run their own factory from the docs alone |
+
+**After v1**, in likely order: a Kubernetes sandbox backend, trigger-based intake (`automation fire`, then `fctl serve`), a second harness adapter, and the API backend for model calls, which the hosted service needs. Each builds on interfaces defined in M1, so none of them needs engine changes.
+
+## Path to a hosted service
+
+The hosted version runs on Kubernetes: a control-plane deployment built from the same engine packages, with each worker run in its own pod. If the interfaces in this plan hold, the engine, blueprint, router, scoring and benchmark code move over unchanged.
+
+| Concern | CLI backend (v1) | Kubernetes backend |
+| --- | --- | --- |
+| Sandbox | Docker container per worker run | Pod per worker run, created as a Job for cleanup; a gVisor or Kata runtime class for stronger isolation |
+| Workspace | Docker volume | A PersistentVolumeClaim per worker run, plus a harness-state claim per worker scope; git bundles in object storage hand code between runs |
+| `instanceShape` | Container CPU and memory limits | Pod resource requests and limits |
+| Network policy | Full egress; policies rejected until M4 | Kubernetes NetworkPolicy, plus an egress proxy for allowlists |
+| Secrets | Environment variables, local file | Kubernetes Secrets synced from a cloud secret manager or Vault |
+| Store | SQLite and local files | Postgres and object storage |
+| Run queue | In-process channel | Durable queue, so runs survive control-plane restarts |
+| Intake and gates | Terminal prompt | API, web UI, Slack and GitHub integrations |
+| Events | CLI view | Streaming API and OpenTelemetry |
+| Model authentication | The user's own setup-token, for individual use | API keys or a cloud provider such as Bedrock or Vertex; each end user authenticates with their own credentials |
+
+Three decisions made now keep this path open: the engine never touches the terminal, all state goes through the `store` interface, and the CLI talks to the engine only through the same Go API a server would expose. A later `fctl --remote <url>` mode can then send the same commands to the hosted service.
+
+**Keeping the sandbox interface Kubernetes-ready.** The Docker backend should use only operations a pod also offers: create, run a one-shot container before the main one, exec with streamed output, copy files in and out, and delete. Avoid host bind mounts and Docker-only networking, and run the harness as a process the engine attaches to through exec. The Kubernetes backend, built on `k8s.io/client-go`, then becomes a second implementation rather than a redesign.
+
+**Model authentication changes when hosted.** A seat's login token covers one person running `fctl` on their own work. Anthropic's terms for running Claude Code in hosted sandboxes require each end user to authenticate with their own credentials and rule out paying for or routing usage on their behalf. Before the hosted phase, plan for API keys or a cloud provider, switch `pkg/llm` to its API backend, and re-check [Anthropic's legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance), since these rules changed several times in 2026.

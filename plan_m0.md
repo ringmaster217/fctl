@@ -1,0 +1,333 @@
+# M0 Foundations: task plan
+
+Dec 15, 2026 · Companion to [plan.md](plan.md)
+
+## Goal
+
+M0 turns `fctl` into a working validator. It loads a factory tree, checks it against the Open Factory Spec v0.2.0 and fctl's own v1 limits, prints what each worker will run with, draws the blueprint, and creates a new factory. M0 builds no sandboxes, harnesses, run store or model calls.
+
+**Delivers:** the Go module, spec types, parser, schema validation, invariant validation, `fctl init`, `fctl validate [--explain]` and `fctl graph`.
+
+**Done when:** `fctl validate` passes every valid fixture and reports the expected error for every invalid one (from plan.md). This plan adds three conditions that make that check meaningful:
+
+- Every diagnostic code fctl can emit has at least one invalid fixture, and a test enforces it.
+- The YAML examples in the spec's README and `docs/` load as valid fixtures.
+- `fctl init` output passes `fctl validate`, and `fctl graph` output matches golden files for every blueprint fixture.
+
+## What the spec repo tells us
+
+These facts come from reading `warpdotdev/open-factory-spec` at commit `b1eb020dfc8de1c475c6bfdc8d2a9b6274370785` (Dec 14, 2026). They shape the tasks below.
+
+- **Nine schemas, no `$id`.** The files are `factory`, `worker`, `automation`, `runner`, `webhook`, `scorer`, `benchmark-suite`, `benchmark-task` and `common`. None declares an `$id`. They reference each other with relative refs such as `common.schema.json#/$defs/...` (115 such refs). The compiler must register every file under one synthetic base URL so these refs resolve.
+- **`harness.type` is a free string.** The schema lists examples (`oz`, `claude-code`, `codex`, `gemini`, `pi`) but no enum. Rejecting unknown types is fctl policy, not schema validation.
+- **Extension keys are everywhere.** Core objects, including blueprint stages and `harness`, allow `^x-` keys, so `x-fctl` can sit on the factory, workers and stages without schema changes.
+- **The spec is small.** SPEC.md is 218 lines, and §4–§5 hold every rule M0 has to implement. The license is MIT, so vendoring the schemas is fine.
+
+## Decisions to confirm before starting
+
+The plan follows each recommendation below unless someone objects at kickoff.
+
+| Topic | Recommendation | Why |
+| --- | --- | --- |
+| Module path | `github.com/ringmaster217/fctl` (confirmed) | Matches the GitHub remote |
+| `go` directive | `go 1.27` (confirmed) | Matches the local toolchain (1.27.5); supersedes plan.md's 1.23 assumption |
+| Diagnostics package | Add `pkg/diag`, which plan.md's layout does not include | The parser, schema validator, invariant checks and policy checks all produce the same diagnostic type, and none of them should import the others for it |
+| Schema pin | Vendor the commit above and record it in `pkg/spec/schemas/UPSTREAM` | Refreshing the schemas becomes a deliberate diff |
+| Name of the Claude Code harness | `claude-code`, matching the schema's example | M1's harness registry registers the adapter under this name |
+| Warnings | Warnings exit 0. `--strict` makes them fail, for the factory repo's CI check | Automations and webhooks should warn that they won't fire, without failing validation |
+| Symlinks | Never follow them. Report each one as a warning that names the path | The spec says SHOULD NOT follow. A warning is friendlier than an error |
+| Files outside the layout | Ignore READMEs and other files at the root. Warn on unexpected files inside `workers/`, `runners/` and the other resource directories | Catches typos such as `runners/linux.yml` |
+
+## Tasks
+
+Sizes are in engineer-days. They are estimates made for this plan; plan.md does not size M0. The total is about 24 engineer-days, roughly 2½ weeks for two engineers working in parallel.
+
+### T1. Bootstrap the repository (1 day)
+
+**Depends on:** nothing
+
+- Create `go.mod` for `github.com/ringmaster217/fctl` with `go 1.27` (the git repository already exists), and add the skeleton directories from plan.md (only those M0 needs: `cmd/fctl`, `pkg/spec`, `pkg/spec/schemas`, `pkg/diag`, `pkg/validate`, `pkg/resolve`, `pkg/blueprint`, `testdata/factories`).
+- Add a Cobra root command with the global flags `--factory <dir>` and `--output text|json`. Factory discovery walks up from the working directory to the nearest `factory.yaml`.
+- Set exit codes: 0 for valid, 1 for an invalid factory, 2 for usage or internal errors.
+- Add a Makefile or task runner with `build`, `test` (`go test -race ./...`), `lint` (`go vet` plus golangci-lint) and `update-golden`, and a CI workflow that runs them.
+- Check the current version and license of every library in plan.md's dependency table. Record the results in `docs/dependencies.md`. M0 only adds `cobra`, `yaml.v3` and `jsonschema/v6`.
+
+**Done when:** `fctl --help` works, CI is green on an empty test suite, and the dependency check is recorded.
+
+### T2. Vendor and compile the schemas (1 day)
+
+**Depends on:** T1 · **Package:** `pkg/spec/schemas`
+
+- Copy the nine schemas into `pkg/spec/schemas/` along with `UPSTREAM` (repo URL and commit) and the spec's MIT license notice.
+- Add `scripts/sync-schemas.sh <commit>` to refresh them.
+- Embed the schemas with `go:embed`. Register each file with `santhosh-tekuri/jsonschema/v6` under one base URL, such as `https://fctl.local/schemas/0.2.0/`, so that relative `common.schema.json#...` refs resolve.
+- Expose `Schema(kind ResourceKind) *jsonschema.Schema`, compiled once.
+- Key the schema set by `schemaVersion`, so a future spec version adds a directory instead of replacing this one.
+
+**Done when:** a test compiles all nine schemas and validates one minimal document against each.
+
+### T3. Diagnostics (½ day)
+
+**Depends on:** T1 · **Package:** `pkg/diag`
+
+- `Diagnostic{Severity, Code, File, Line, Column, Pointer, Message, Hint}`, where `Code` is a stable ID such as `blueprint.end-unreachable` or `policy.hooks-unsupported`.
+- A collector that records every problem instead of stopping at the first. It sorts by file, then line, then code, so output is deterministic.
+- Text rendering (`path:line:col: error[code]: message`, followed by an optional hint) and JSON rendering for `--output json`.
+- A central registry of codes, so T16 can check that every code has a fixture.
+
+**Done when:** rendering has golden tests in both formats.
+
+### T4. Discover the tree (1 day)
+
+**Depends on:** T3 · **Package:** `pkg/spec`
+
+- Walk the tree from the factory root with `filepath.WalkDir`. Detect symlinks with `Lstat` and skip them with a warning.
+- Map each path to a `ResourceKind` and its identity from SPEC §2:
+  - path-derived names for workers, automations, runners and webhooks;
+  - slugs for scorers, suites and benchmark tasks.
+- Record skill directories (`skills/**/SKILL.md` and `workers/<name>/skills/**/SKILL.md`) and stage prompt files.
+- Error if `factory.yaml` is missing. Warn on unexpected files inside resource directories, as decided above.
+- Output: an inventory of `(kind, identity, path)` entries with no file contents read yet.
+
+**Done when:** fixtures cover every resource kind, a misnamed file (`runner.yml`), a symlink, and a worker directory without `worker.md`.
+
+### T5. Parse files and keep positions (2 days)
+
+**Depends on:** T4 · **Package:** `pkg/spec`
+
+- Decode YAML files into a `yaml.Node` tree. Reject:
+  - documents that are not a single mapping, and multi-document files;
+  - duplicate keys. Confirm whether `yaml.v3` reports them when decoding into `yaml.Node`; if it does not, walk the node tree and check mappings directly.
+- Split `worker.md`, `automation.md` and `scorer.md` frontmatter:
+  - normalize CRLF and CR to LF first;
+  - require an opening `---` on line 1 and a closing fence;
+  - treat empty frontmatter as `{}`;
+  - keep the body as raw text and remember the frontmatter's line offset so positions point into the original file.
+- Convert each node tree to a JSON value for schema validation. The conversion has to:
+  - keep explicit `null` distinct from a missing key;
+  - keep YAML scalar types faithful, so `0.2.0` stays a string, while a bare `0.2` reaches the schema as a number and is reported;
+  - build a JSON-pointer → (line, column) index so later diagnostics can point at source lines.
+
+**Done when:** table tests cover each fence error, CRLF input, duplicate keys at nested levels, null versus absent, and pointer-to-line lookups inside lists and nested maps.
+
+### T6. Schema validation with readable errors (2 days)
+
+**Depends on:** T2, T5 · **Package:** `pkg/validate`
+
+- Read `schemaVersion` from `factory.yaml` before anything else. Any value other than `"0.2.0"` stops with one clear error naming the supported version.
+- Validate every parsed document against the schema for its kind.
+- Turn jsonschema's nested error tree into diagnostics. This is the hard part: `oneOf`, `allOf` and the `modelXorHarness*` helpers produce a tree of branch failures that is unreadable as-is. Rules:
+  - report the deepest relevant error;
+  - collapse a `oneOf` into "expected one of: …" when no branch comes close;
+  - name the offending key for `additionalProperties`, with a typo suggestion when a known key is within edit distance 2.
+- Attach file, line and pointer through the T5 index.
+
+**Done when:** a golden test exists for at least one invalid fixture per schema, and a reviewer agrees each message says what to fix without needing to read the schema.
+
+**Checkpoint A:** `fctl validate` performs schema validation end to end. This is usable on a real factory repo before any later task lands.
+
+### T7. Spec types and the `Factory` value (2 days)
+
+**Depends on:** T5 (can start alongside T6) · **Package:** `pkg/spec`
+
+- Define Go types for every resource. Decode them from the `yaml.Node` tree only after the document passes schema validation, so decoding never needs its own error handling for shape problems.
+- Define `Field[T]` with three states (absent, null, set) for every overridable field: `model`, `runner`, `networkPolicy`, `harness.*`, `secrets`, `mcpServers`, `requiredRepos` and `hooks`.
+- Model the union types explicitly:
+  - prompt: inline text or `{file}`;
+  - edges: a single target or an ordered conditional list;
+  - stage: leaf, inline nested scope, or imported scope;
+  - harness: default or override.
+- Keep `x-*` keys as raw maps on each object for T11.
+- Assemble one immutable `Factory` value that holds all resources, the inventory from T4, and source positions. Every later step reads only this value.
+
+**Done when:** each valid fixture round-trips into a `Factory`, and tests show `Field[T]` keeps absent, null and set apart for every overridable field.
+
+### T8. Cross-file invariants for resources (2 days)
+
+**Depends on:** T7 · **Package:** `pkg/validate`
+
+Implement one check function per rule, each emitting its own code. Blueprint rules are in T9.
+
+- **Factory (§5.1).**
+  - With more than one entry in `codeForges`, every repository declares `codeForge`.
+  - Every `requiredRepos` entry on a worker or automation matches a declared repository, with `codeForge` when `owner/name` is ambiguous.
+- **Workers (§5.2).**
+  - At least one worker and exactly one foreman.
+  - `spawnableBy` names exist, and `spawnableBy` is absent when a blueprint exists.
+  - `runner` references point to an existing runner file.
+- **Automations (§5.4).**
+  - At least one trigger.
+  - `worker` and `stage` are mutually exclusive; `stage` requires a blueprint, names an existing stage, and comes with no per-run overrides.
+  - Schedule triggers have `schedule.cron`, at most one schedule omits its name, and non-schedule triggers have no `schedule`.
+  - Check whatever of these the schema doesn't already enforce, and record which rules the schema covers so none is checked twice.
+- **Runners (§5.5).** OS-specific platform blocks match `platform.os`, with `linux` as the default.
+- **Webhooks (§5.6).**
+  - `signatureScheme` appears only with `authMode: signature`.
+  - `deliveryIdHeader` is a valid header name and not a credential header.
+- **Scorers (§5.7).**
+  - The rubric body is non-empty.
+  - Exactly one target type, and its targets exist.
+  - Names are unique.
+  - Labels have at least 2 entries, unique values, and scores on both sides of `passingScore`.
+- **Benchmarks (§5.8).**
+  - Exactly one target, and it exists.
+  - Suite names are unique.
+  - The `tasks` list and the task files match exactly once each.
+  - Configuration names are unique and their workers exist.
+  - SHAs are 40 hex characters.
+
+**Done when:** each rule has a passing fixture and at least one invalid fixture, and the output lists every violation in a tree at once.
+
+### T9. Blueprint graph model and static checks (2 days)
+
+**Depends on:** T7 · **Package:** `pkg/blueprint`
+
+Build the graph model that `fctl graph` (T14) and M2's state machine will both use, then run §5.3 checks on it.
+
+- Scopes, stages, edges (in order) and gates, with each stage's parent scope and effective worker.
+- Root scope worker is the foreman.
+- Stage names are globally unique, non-empty, contain no `/`, and are not `start`, `end` or `foreman`.
+- `start.to` targets sibling stages and never `end`. Stage `to` targets siblings or `end`.
+- `end` is reachable from `start` in every scope. Disconnected stages are allowed.
+- Worker containment is acyclic, and the root foreman is not staffed inside a nested scope.
+- Leaf `{file}` prompts point to an existing file inside the factory root. Reject absolute paths and paths that use `..` to leave the root.
+- Expose `StageByName` and `IsInline(stage)` so T8's automation and scorer checks and M2 can use them.
+- Imported scopes and blueprint `extends` are parsed but left to T10 to reject. The model must not crash on them.
+
+**Done when:** an invalid fixture exists for each rule, and the README's triage → spec → implement → handoff blueprint loads as valid.
+
+### T10. fctl v1 support policy (1 day)
+
+**Depends on:** T7, T9 · **Package:** `pkg/validate` (a separate `Policy` set)
+
+Keep these checks apart from the spec invariants. They describe what this runtime supports, not what the spec allows, and the hosted service may relax them later. Every message says the feature is valid spec but unsupported in fctl v1.
+
+- **Errors:**
+  - any `hooks` declaration;
+  - worker `extends`, blueprint `extends` and imported scopes;
+  - non-Linux runners and `computerUse`;
+  - any `networkPolicy`, including `{}`;
+  - a `harness.type` outside the known set (`claude-code` in v1). Keep this set in one place so M1's harness registry replaces it;
+  - a `codeForge` or `codeForges` entry other than `github`.
+- **Warnings:** automations and webhooks are valid but will not fire in v1.
+
+**Done when:** each policy code has a fixture, and every policy message points to the plan's deferred-feature note.
+
+### T11. The `x-fctl` extension (1 day)
+
+**Depends on:** T7 · **Packages:** `pkg/spec`, `pkg/validate`
+
+- Write a small JSON schema for `x-fctl`, embedded next to the vendored schemas but kept separate from them:
+  - `delivery.default` on the factory;
+  - `delivery` on workers and blueprint stages;
+  - `maxStageVisits` (default 5) on the factory.
+- Validate it wherever it appears. Unknown keys under `x-fctl` are errors. Other `x-*` keys are left alone.
+- Reject unknown delivery modes. Reject `update-pr` anywhere in the factory, because it is only valid as a run flag.
+- Expose typed accessors for M1 and M2. M0 doesn't resolve delivery modes.
+
+**Done when:** fixtures cover a valid `x-fctl` at each level, an unknown mode, `update-pr` in the factory, and a typo'd key.
+
+### T12. Resolution with provenance (3 days)
+
+**Depends on:** T7, T8 · **Package:** `pkg/resolve`
+
+- Resolve the worker cascade `workerDefaults` → worker, and the automation cascade on top of that, which only applies to automations that target a worker.
+- Resolve the scorer cascade `scorerDefaults` → scorer, which does not inherit `model` from `workerDefaults`.
+- Apply the §4 rules:
+  - an absent field inherits;
+  - `null` inherits on `model`, `runner`, `networkPolicy` and `harness.type`;
+  - `null` clears `harness.reasoningLevel` and `harness.auth`;
+  - lists and maps replace rather than merge, and `[]` or `{}` clears;
+  - automation `requiredRepos` add to the worker's;
+  - `model` and `harness` exclude each other, and `model: X` means the default harness (`claude-code`) running X.
+- Work out each worker's repository set: eager repositories, plus `requiredRepos` from the worker and automation, with deferred repositories excluded unless listed.
+- Resolve skill precedence: worker skills shadow factory skills on a name collision. Record what each shadowed.
+- Record provenance for every effective value: the file, line and cascade level it came from.
+
+**Done when:** a table-driven test has at least one row for every §4 rule, for both cascades, and every result carries provenance.
+
+### T13. `fctl validate [--explain]` (1½ days)
+
+**Depends on:** T6, T8–T12 · **Package:** `cmd/fctl`
+
+- Run the full pipeline: discover, parse, schema-validate, decode, invariants, policy, `x-fctl` checks.
+- Collect diagnostics from every stage that can still run. A file that fails schema validation is left out of the later checks, so one mistake doesn't cascade into dozens of errors.
+- Print a summary line, for example `3 errors, 2 warnings in 14 files`.
+- Support `--strict` and `--output json`.
+- `--explain` prints each worker's effective configuration (and each automation's and scorer's) with the source of every value, plus resolved repositories and skills. It is only available when validation passes.
+
+**Done when:** golden tests cover text and JSON output on valid and invalid fixtures, and `--explain` output has golden files for the README example.
+
+### T14. `fctl graph [--format mermaid|dot]` (1 day)
+
+**Depends on:** T9 · **Package:** `cmd/fctl`, rendering in `pkg/blueprint`
+
+- Render scopes as subgraphs labelled with their worker, and mark inline stages apart from child runs.
+- Label conditional edges with their condition, numbered in evaluation order. Show gates as annotations on their stage.
+- If the factory has no blueprint, exit 1 with a clear message.
+- Refuse to draw a factory that fails validation. With `--force`, draw it anyway when the graph itself can still be built.
+
+**Done when:** golden files cover every blueprint fixture in both formats, and the Mermaid output renders on GitHub (checked by hand once).
+
+### T15. `fctl init` (½ day)
+
+**Depends on:** T13 · **Package:** `cmd/fctl`
+
+- Scaffold three files:
+  - `factory.yaml` with `schemaVersion`, `name`, one repository from `--repo owner/name`, `workerDefaults` set to `harness: {type: claude-code, model: <default>}`, and `x-fctl.delivery.default: draft-pr`;
+  - `workers/foreman/worker.md` with `workerRole: foreman` and a starter prompt;
+  - `runners/linux.yaml` with a `dockerImage`.
+- Refuse to write into a directory that already holds `factory.yaml` unless given `--force`.
+- Choose the default model ID and Docker image here, and record why in the generated comments.
+
+**Done when:** a test runs `init` into a temporary directory and the result passes `validate` with no warnings.
+
+### T16. Fixture corpus and coverage gate (2 days, spread across the milestone)
+
+**Depends on:** T3, then grows with each task · **Location:** `testdata/factories/`
+
+- Layout:
+  - `valid/<name>/`: one tree per resource type, plus a kitchen-sink tree;
+  - `invalid/<code>/`: one tree per diagnostic code, each with an `expected.txt`;
+  - `spec-examples/`: the README and `docs/*.md` YAML snippets, transcribed into trees with a note giving the upstream file and section.
+- A golden runner walks the corpus and supports `go test ./... -update`.
+- **Coverage gate:** a test lists every code in the T3 registry and fails if any code lacks an `invalid/` fixture. This makes "every invalid fixture reports the expected error" checkable.
+- Each task above adds its own fixtures in the same change. T16's own time covers the runner, the gate and the spec-example transcription.
+
+**Done when:** the coverage gate passes, which is M0's exit condition.
+
+## Sequencing
+
+```text
+T1 ─┬─ T2 ─────────────┐
+    └─ T3 ─ T4 ─ T5 ─┬─ T6 ── (Checkpoint A)
+                     └─ T7 ─┬─ T8 ─── T12 ─┐
+                            ├─ T9 ─┬─ T10   ├─ T13 ─ T15
+                            │      └─ T14   │
+                            └─ T11 ─────────┘
+T16 starts after T3 and grows with every task
+```
+
+**Suggested split for two engineers:**
+
+| Week | Engineer A | Engineer B |
+| --- | --- | --- |
+| 1 | T1, T3, T4, T5 | T2, then T16's runner, the spec-example fixtures, and a draft of T7's types |
+| 2 | T6, T8 | T7, T9, T10 |
+| 3 | T12, T13 | T11, T14, T15, coverage gate |
+
+One engineer alone should follow the critical path T1 → T3 → T4 → T5 → T7 → T9 → T12 → T13, and fit T6, T8, T10, T11 and T14 in as each one's prerequisites land.
+
+## Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| jsonschema error trees for `oneOf` and `allOf` stay unreadable | T6 gets 2 days and a review of message quality. If it runs over, ship deepest-error-only messages and improve them in M4, which already includes "error messages" |
+| `yaml.v3` node decoding misses duplicate keys or changes scalar types | Tested in T5 before anything builds on it. Fall back to an explicit node-tree check |
+| The `Field[T]` absent/null/set distinction gets lost between the YAML and Go layers | T7 decodes from `yaml.Node`, never through `map[string]any`, and T12's table tests catch regressions |
+| The spec changes upstream during M0 | The schemas are pinned. Refresh deliberately with `sync-schemas.sh` and re-run the corpus |
+| T12 grows because provenance runs through every field | Provenance lives in `Field[T]` itself (it records the node's position), so resolution only copies it |
+
+## Out of scope for M0
+
+Docker, harnesses, `pkg/llm`, the run store, events, delivery execution, GitHub access, secrets values, and every command marked M1 or later in plan.md. M0 defines the `x-fctl` delivery schema and the known-harness set only so that M1 can build on them.
