@@ -1,0 +1,2 @@
+benchmarks/fixes/suite.yaml:3:1: error[benchmark.task-unlisted]: task file benchmarks/fixes/tasks/second.yaml is not listed in tasks
+  hint: add "second" to tasks, or delete the file

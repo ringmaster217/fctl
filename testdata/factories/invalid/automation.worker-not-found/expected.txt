@@ -1,0 +1,2 @@
+automations/intake/automation.md:2:9: error[automation.worker-not-found]: automation targets worker "biulder", which does not exist
+  hint: did you mean "builder"?

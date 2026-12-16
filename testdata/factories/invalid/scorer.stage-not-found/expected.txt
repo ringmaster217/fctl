@@ -1,0 +1,2 @@
+scorers/quality/scorer.md:3:10: error[scorer.stage-not-found]: scorer targets stage "triag", which is not in the blueprint
+  hint: did you mean "triage"?

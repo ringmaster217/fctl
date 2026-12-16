@@ -1,0 +1,2 @@
+benchmarks/fixes/suite.yaml:2:8: error[benchmark.no-blueprint]: suite targets stage "triage", but factory.yaml defines no blueprint
+  hint: add a blueprint to factory.yaml, or target a worker or scopeMode: task instead

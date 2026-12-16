@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,9 +18,34 @@ func runValidate(t *testing.T, args ...string) (code int, stdout, stderr string)
 	return code, out.String(), errb.String()
 }
 
-func TestValidateValidFactory(t *testing.T) {
-	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "valid", "tree-all-kinds"))
-	if code != 0 || stdout != "" {
+func TestValidateValidCorpus(t *testing.T) {
+	dirs, err := os.ReadDir(filepath.Join(corpus, "valid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		t.Run(d.Name(), func(t *testing.T) {
+			code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "valid", d.Name()))
+			if code != 0 || stdout != "" {
+				t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestValidateInvariant(t *testing.T) {
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "invalid", "runner.not-found"))
+	if code != 1 || !strings.Contains(stdout, "error[runner.not-found]") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+func TestValidateWarningOnly(t *testing.T) {
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "invalid", "automation.schedule-name-duplicate"))
+	if code != 0 || !strings.Contains(stdout, "warning[automation.schedule-name-duplicate]") {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }

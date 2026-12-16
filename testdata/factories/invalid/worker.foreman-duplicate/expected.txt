@@ -1,0 +1,4 @@
+workers/foreman/worker.md:2:13: error[worker.foreman-duplicate]: workerRole: foreman is declared by 2 workers ("foreman" and "lead"); the factory needs exactly one foreman
+  hint: keep workerRole: foreman on one worker and give the others another role
+workers/lead/worker.md:2:13: error[worker.foreman-duplicate]: workerRole: foreman is declared by 2 workers ("foreman" and "lead"); the factory needs exactly one foreman
+  hint: keep workerRole: foreman on one worker and give the others another role

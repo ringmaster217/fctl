@@ -1,0 +1,2 @@
+benchmarks/more/suite.yaml:1:7: error[benchmark.suite-name-duplicate]: suite name "Fixes" is already used by benchmarks/fixes/suite.yaml; suite names must be unique
+  hint: rename one of the suites

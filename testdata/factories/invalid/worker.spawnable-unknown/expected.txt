@@ -1,0 +1,2 @@
+workers/builder/worker.md:3:5: error[worker.spawnable-unknown]: spawnableBy names worker "foremen", which does not exist
+  hint: did you mean "foreman"?

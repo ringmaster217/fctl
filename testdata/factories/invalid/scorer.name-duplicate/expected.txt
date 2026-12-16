@@ -1,0 +1,2 @@
+scorers/style/scorer.md:2:7: error[scorer.name-duplicate]: scorer name "Quality" is already used by scorers/quality/scorer.md; scorer names must be unique
+  hint: rename one of the scorers

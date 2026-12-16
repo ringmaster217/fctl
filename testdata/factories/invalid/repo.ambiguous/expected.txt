@@ -1,0 +1,2 @@
+workers/builder/worker.md:3:5: error[repo.ambiguous]: requiredRepos entry "acme/app" is ambiguous: factory.yaml declares it on "github" and "gitlab"
+  hint: add codeForge: github or codeForge: gitlab

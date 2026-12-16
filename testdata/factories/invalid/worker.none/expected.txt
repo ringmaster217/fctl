@@ -1,0 +1,2 @@
+error[worker.none]: the factory has no workers; it needs at least one, and exactly one with workerRole: foreman
+  hint: create workers/foreman/worker.md with workerRole: foreman in its frontmatter

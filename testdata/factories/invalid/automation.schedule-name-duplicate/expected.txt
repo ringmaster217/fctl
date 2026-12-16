@@ -1,0 +1,2 @@
+automations/nightly/automation.md:11:13: warning[automation.schedule-name-duplicate]: schedule name "nightly" is already used at line 6; schedule names must be unique within the automation
+  hint: rename one of the schedules

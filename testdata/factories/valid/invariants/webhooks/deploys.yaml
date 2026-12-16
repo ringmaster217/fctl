@@ -1,0 +1,2 @@
+secretName: DEPLOY_SECRET
+deliveryIdHeader: Idempotency-Key

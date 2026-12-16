@@ -1,0 +1,2 @@
+scorers/quality/scorer.md:9:15: error[scorer.labels-one-sided]: no label scores below passingScore 0.5, so every result would pass
+  hint: add a label with a score below 0.5, or raise passingScore

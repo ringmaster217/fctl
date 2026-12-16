@@ -1,0 +1,2 @@
+webhooks/deploys.yaml:2:19: error[webhook.delivery-header-credential]: deliveryIdHeader "Authorization" names a header that carries credentials
+  hint: name the header that carries the sender's delivery or idempotency ID, such as X-GitHub-Delivery

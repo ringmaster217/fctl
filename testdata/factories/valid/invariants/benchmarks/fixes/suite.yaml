@@ -1,0 +1,16 @@
+name: Fixes
+worker: builder
+correctnessScorer:
+  runner: gpu
+configurations:
+  - name: opus
+    workers:
+      - worker: builder
+        model: claude-opus-4-1
+  - name: sonnet
+    workers:
+      - worker: builder
+        model: claude-sonnet-4-5
+      - worker: reviewer
+        model: claude-sonnet-4-5
+tasks: [first, second]

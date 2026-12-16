@@ -224,6 +224,20 @@ Implement one check function per rule, each emitting its own code. Blueprint rul
   - Configuration names are unique and their workers exist.
   - SHAs are 40 hex characters.
 
+- Decisions made while building:
+  - The schema already enforces, so T8 does not check: everything in T6's list, plus at least one trigger (`minItems`), 40-hex task SHAs in both forms, `samplingRate` bounds and webhook `secretName`. Spot-checked against the pinned schemas.
+  - T8 checks, one function and one code each (`pkg/validate/invariants*.go`, registered in `invariants`): codeForges >1 implies repo codeForge (`repo.forge-missing`); requiredRepos and hook repositories match a declared repository (`repo.not-declared`) and name codeForge when owner/name sits on several forges (`repo.ambiguous`; a repository whose forge is unknown matches any forge); `worker.none`, `worker.foreman-missing`, `worker.foreman-duplicate`; `worker.spawnable-unknown`, `worker.spawnable-with-blueprint`; `runner.not-found`; `automation.worker-not-found`, `automation.no-blueprint`, `automation.stage-not-found`, `automation.schedule-name-missing`, `automation.schedule-name-duplicate` (warning); `webhook.delivery-header-invalid`, `webhook.delivery-header-credential`; `scorer.rubric-empty`, `scorer.name-duplicate`, `scorer.worker-not-found`, `scorer.no-blueprint`, `scorer.stage-not-found`, `scorer.label-duplicate`, `scorer.labels-one-sided`; `benchmark.suite-name-duplicate`, `benchmark.worker-not-found`, `benchmark.no-blueprint`, `benchmark.stage-not-found`, `benchmark.task-file-missing`, `benchmark.task-unlisted`, `benchmark.configuration-name-duplicate`, `benchmark.configuration-worker-not-found` (31 codes).
+  - Beyond the literal §5 text: runner references are checked at every level (the schema's runnerRef says it names runners/<name>.yaml); an automation's `worker` must exist; hook `repository` follows §4's matching rule; schedule names must be unique (a warning, since the schema only calls the name the schedule's identity); a blank schedule name counts as omitted.
+  - Skipping: checks marked needsManifest do not run when factory.yaml did not decode. Existence uses `Factory.Exists` (inventory). `worker.foreman-missing` needs `Complete(KindWorker)` and no `extends` worker; duplicate foremen are always reported. Task files are matched against the inventory. A blueprint with `extends` or imported scopes skips stage-existence checks. With no blueprint only `*.no-blueprint` fires.
+  - Stage lookup lives in a minimal `pkg/blueprint.Graph` (`New`, `StageByName`, `Stages`, `HasImports`); T9 extends this type rather than adding another.
+  - Credential headers are a fixed list (Authorization, Proxy-Authorization, Cookie, Set-Cookie, X-Api-Key, X-Auth-Token), compared case-insensitively. No substring heuristics, so `Idempotency-Key` passes.
+  - Names are compared exactly, including repository owners.
+  - Not spec MUSTs, so not checked: repository forge missing from codeForges, worker secrets not listed in factory secrets, self-listing in spawnableBy.
+  - Fixture caveat for T10/T13/T16: `invalid/repo.forge-missing` and `invalid/repo.ambiguous` need a second forge, so T10's codeForge policy will also fire there, and the automation.* and webhook.* fixtures will gain T10's "will not fire in v1" warning. The full-pipeline corpus runner must allow those extra policy codes for these dirs.
+  - `valid/invariants` holds the edge cases that must pass. `TestInvariantsInvalidCorpus` also asserts that no tree/parse/schema fixture gains an invariant diagnostic.
+  - T16's spec-example transcriptions of `docs/factory.md` and `docs/workers.md` reference `runner: linux-standard`, so they must add `runners/linux-standard.yaml` or `runner.not-found` fires.
+  - `fctl validate` now runs `validate.Invariants` after `Assemble`; warnings (the schedule-name duplicate) print but keep exit 0.
+
 **Done when:** each rule has a passing fixture and at least one invalid fixture, and the output lists every violation in a tree at once.
 
 ### T9. Blueprint graph model and static checks (2 days)
@@ -239,7 +253,7 @@ Build the graph model that `fctl graph` (T14) and M2's state machine will both u
 - `end` is reachable from `start` in every scope. Disconnected stages are allowed.
 - Worker containment is acyclic, and the root foreman is not staffed inside a nested scope.
 - Leaf `{file}` prompts point to an existing file inside the factory root. Reject absolute paths and paths that use `..` to leave the root.
-- Expose `StageByName` and `IsInline(stage)` so T8's automation and scorer checks and M2 can use them.
+- Extend T8's `blueprint.Graph` (it already has `New`, `StageByName`, `Stages`, `HasImports`) with scopes, edges, gates, effective workers and `IsInline(stage)`; keep those methods and `*spec.Stage` as the stage handle.
 - Imported scopes and blueprint `extends` are parsed but left to T10 to reject. The model must not crash on them.
 
 **Done when:** an invalid fixture exists for each rule, and the README's triage → spec → implement → handoff blueprint loads as valid.

@@ -1,0 +1,2 @@
+automations/intake/automation.md:2:8: error[automation.no-blueprint]: automation targets stage "triage", but factory.yaml defines no blueprint
+  hint: add a blueprint to factory.yaml, or target a worker with worker: instead

@@ -1,0 +1,2 @@
+factory.yaml:8:5: error[repo.forge-missing]: repository "acme/web" must declare codeForge, because codeForges lists more than one forge
+  hint: add codeForge: github or codeForge: gitlab

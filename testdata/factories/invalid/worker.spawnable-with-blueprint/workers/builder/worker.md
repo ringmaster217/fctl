@@ -1,0 +1,4 @@
+---
+spawnableBy: [foreman]
+---
+You build.

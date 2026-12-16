@@ -12,7 +12,7 @@ import (
 )
 
 // newValidateCmd builds `fctl validate`. For now it discovers the tree, parses
-// every file and validates each against its schema; later stages join here.
+// every file and validates each against its schema and checks cross-file invariants.
 func newValidateCmd(gf *globalFlags) *cobra.Command {
 	return &cobra.Command{
 		Use:   "validate",
@@ -43,10 +43,12 @@ a file, line and column. It exits 0 when the factory is valid and 1 when it is n
 				return err
 			}
 			// Decoding cannot fail on schema-valid input; an error here is an
-			// fctl bug (exit 2). Later checks will read the Factory.
-			if _, err := spec.Assemble(inv, passed); err != nil {
+			// fctl bug (exit 2).
+			f, err := spec.Assemble(inv, passed)
+			if err != nil {
 				return err
 			}
+			validate.Invariants(f, &c)
 
 			ds := c.Sorted()
 			out := cmd.OutOrStdout()

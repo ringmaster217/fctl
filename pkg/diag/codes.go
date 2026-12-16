@@ -114,3 +114,69 @@ var (
 	// SchemaInvalidValue is reported when a value has the right type but is not allowed.
 	SchemaInvalidValue = define("schema.invalid-value", Error, "value not allowed by the schema")
 )
+
+// Codes for cross-file invariants (pkg/validate/invariants.go).
+var (
+	// RepoForgeMissing is reported for a repository without codeForge when codeForges lists more than one forge.
+	RepoForgeMissing = define("repo.forge-missing", Error, "repository has no codeForge though codeForges lists several forges")
+	// RepoNotDeclared is reported when a requiredRepos entry or hook repository matches no declared repository.
+	RepoNotDeclared = define("repo.not-declared", Error, "repository reference matches no repository in factory.yaml")
+	// RepoAmbiguous is reported when a repository reference omits codeForge but owner/name is declared on several forges.
+	RepoAmbiguous = define("repo.ambiguous", Error, "repository reference without codeForge matches repositories on several forges")
+	// WorkerNone is reported when the factory has no workers.
+	WorkerNone = define("worker.none", Error, "factory has no workers")
+	// WorkerForemanMissing is reported when no worker declares workerRole: foreman.
+	WorkerForemanMissing = define("worker.foreman-missing", Error, "no worker has workerRole: foreman")
+	// WorkerForemanDuplicate is reported on each worker when several workers declare workerRole: foreman.
+	WorkerForemanDuplicate = define("worker.foreman-duplicate", Error, "more than one worker has workerRole: foreman")
+	// WorkerSpawnableUnknown is reported for a spawnableBy entry that names no worker.
+	WorkerSpawnableUnknown = define("worker.spawnable-unknown", Error, "spawnableBy names a worker that does not exist")
+	// WorkerSpawnableWithBlueprint is reported when a worker sets spawnableBy and factory.yaml defines a blueprint.
+	WorkerSpawnableWithBlueprint = define("worker.spawnable-with-blueprint", Error, "spawnableBy declared while factory.yaml defines a blueprint")
+	// RunnerNotFound is reported when a runner reference names a runner with no file.
+	RunnerNotFound = define("runner.not-found", Error, "runner reference has no runners/<name>.yaml")
+	// AutomationWorkerNotFound is reported when an automation's worker does not exist.
+	AutomationWorkerNotFound = define("automation.worker-not-found", Error, "automation targets a worker that does not exist")
+	// AutomationNoBlueprint is reported when an automation targets a stage and factory.yaml has no blueprint.
+	AutomationNoBlueprint = define("automation.no-blueprint", Error, "automation targets a stage but factory.yaml has no blueprint")
+	// AutomationStageNotFound is reported when an automation's stage is not in the blueprint.
+	AutomationStageNotFound = define("automation.stage-not-found", Error, "automation targets a stage that is not in the blueprint")
+	// AutomationScheduleNameMissing is reported for each unnamed schedule after the first in an automation.
+	AutomationScheduleNameMissing = define("automation.schedule-name-missing", Error, "more than one schedule in an automation omits name")
+	// AutomationScheduleNameDuplicate is reported when two schedules in one automation share a name.
+	AutomationScheduleNameDuplicate = define("automation.schedule-name-duplicate", Warning, "two schedules in an automation share a name")
+	// WebhookDeliveryHeaderInvalid is reported when deliveryIdHeader is not a valid HTTP header name.
+	WebhookDeliveryHeaderInvalid = define("webhook.delivery-header-invalid", Error, "deliveryIdHeader is not a valid HTTP header name")
+	// WebhookDeliveryHeaderCredential is reported when deliveryIdHeader names a header that carries credentials.
+	WebhookDeliveryHeaderCredential = define("webhook.delivery-header-credential", Error, "deliveryIdHeader names a credential-bearing header")
+	// ScorerRubricEmpty is reported when scorer.md has no text after its frontmatter.
+	ScorerRubricEmpty = define("scorer.rubric-empty", Error, "scorer.md has an empty rubric")
+	// ScorerNameDuplicate is reported on each later scorer that reuses a scorer name.
+	ScorerNameDuplicate = define("scorer.name-duplicate", Error, "two scorers share a name")
+	// ScorerWorkerNotFound is reported when a scorer's workers entry names no worker.
+	ScorerWorkerNotFound = define("scorer.worker-not-found", Error, "scorer targets a worker that does not exist")
+	// ScorerNoBlueprint is reported when a scorer targets stages and factory.yaml has no blueprint.
+	ScorerNoBlueprint = define("scorer.no-blueprint", Error, "scorer targets stages but factory.yaml has no blueprint")
+	// ScorerStageNotFound is reported when a scorer's stages entry is not in the blueprint.
+	ScorerStageNotFound = define("scorer.stage-not-found", Error, "scorer targets a stage that is not in the blueprint")
+	// ScorerLabelDuplicate is reported when two labels of a scorer share a value.
+	ScorerLabelDuplicate = define("scorer.label-duplicate", Error, "two scorer labels share a value")
+	// ScorerLabelsOneSided is reported when every label passes, or every label fails, against passingScore.
+	ScorerLabelsOneSided = define("scorer.labels-one-sided", Error, "scorer labels do not score on both sides of passingScore")
+	// BenchmarkSuiteNameDuplicate is reported on each later suite that reuses a suite name.
+	BenchmarkSuiteNameDuplicate = define("benchmark.suite-name-duplicate", Error, "two benchmark suites share a name")
+	// BenchmarkWorkerNotFound is reported when a suite's worker does not exist.
+	BenchmarkWorkerNotFound = define("benchmark.worker-not-found", Error, "suite targets a worker that does not exist")
+	// BenchmarkNoBlueprint is reported when a suite targets a stage and factory.yaml has no blueprint.
+	BenchmarkNoBlueprint = define("benchmark.no-blueprint", Error, "suite targets a stage but factory.yaml has no blueprint")
+	// BenchmarkStageNotFound is reported when a suite's stage is not in the blueprint.
+	BenchmarkStageNotFound = define("benchmark.stage-not-found", Error, "suite targets a stage that is not in the blueprint")
+	// BenchmarkTaskFileMissing is reported when a suite's tasks entry has no task file.
+	BenchmarkTaskFileMissing = define("benchmark.task-file-missing", Error, "suite lists a task with no task file")
+	// BenchmarkTaskUnlisted is reported when a task file is not listed in its suite's tasks.
+	BenchmarkTaskUnlisted = define("benchmark.task-unlisted", Error, "task file is not listed in its suite's tasks")
+	// BenchmarkConfigurationNameDuplicate is reported when two configurations of a suite share a name.
+	BenchmarkConfigurationNameDuplicate = define("benchmark.configuration-name-duplicate", Error, "two configurations in a suite share a name")
+	// BenchmarkConfigurationWorkerNotFound is reported when a configuration overrides a worker that does not exist.
+	BenchmarkConfigurationWorkerNotFound = define("benchmark.configuration-worker-not-found", Error, "configuration overrides a worker that does not exist")
+)
