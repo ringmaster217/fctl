@@ -89,6 +89,12 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
 - Record skill directories (`skills/**/SKILL.md` and `workers/<name>/skills/**/SKILL.md`) and stage prompt files.
 - Error if `factory.yaml` is missing. Warn on unexpected files inside resource directories, as decided above.
 - Output: an inventory of `(kind, identity, path)` entries with no file contents read yet.
+- Decisions made while building:
+  - The walk uses `os.ReadDir` recursion rather than `filepath.WalkDir`, because the layout rules differ per directory.
+  - Dot entries and `README*` files are ignored everywhere, and root entries outside the layout are ignored without a warning.
+  - `stages/` is not checked for unexpected files, since a `{file}` prompt may point anywhere under the root (T9 checks references).
+  - I/O errors are returned from `Discover` (exit 2) rather than reported as a diagnostic code.
+  - Codes: `tree.factory-missing`, `tree.symlink-skipped`, `tree.unexpected-file`, `tree.definition-missing`.
 
 **Done when:** fixtures cover every resource kind, a misnamed file (`runner.yml`), a symlink, and a worker directory without `worker.md`.
 

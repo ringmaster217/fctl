@@ -1,0 +1,2 @@
+workers/reviewer: error[tree.definition-missing]: workers/reviewer has no worker.md, so it defines no resource
+  hint: add workers/reviewer/worker.md, or remove the directory
