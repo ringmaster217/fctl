@@ -1,0 +1,2 @@
+benchmark-suite/config-missing-name.yaml:4:5: error[schema.missing-key]: configurations[0] is missing required key "name"
+  hint: Variant name (unique within the suite).

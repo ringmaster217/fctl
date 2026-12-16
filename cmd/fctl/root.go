@@ -68,6 +68,7 @@ Exit codes: 0 valid, 1 invalid factory, 2 usage or internal error.`,
 	_ = cmd.RegisterFlagCompletionFunc("output", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return []string{outputText, outputJSON}, cobra.ShellCompDirectiveNoFileComp
 	})
+	cmd.AddCommand(newValidateCmd(gf))
 	return cmd, gf
 }
 

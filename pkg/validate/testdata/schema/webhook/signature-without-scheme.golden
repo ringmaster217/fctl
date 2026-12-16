@@ -1,0 +1,2 @@
+webhook/signature-without-scheme.yaml:1:1: error[schema.missing-key]: missing required key "signatureScheme"
+  hint: authMode: signature needs a signatureScheme

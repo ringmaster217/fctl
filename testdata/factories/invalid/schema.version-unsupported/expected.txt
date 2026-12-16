@@ -1,0 +1,2 @@
+factory.yaml:1:16: error[schema.version-unsupported]: schemaVersion "0.3.0" is not supported; fctl supports "0.2.0"
+  hint: set schemaVersion: "0.2.0", or use an fctl release that supports "0.3.0"

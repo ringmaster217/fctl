@@ -1,0 +1,2 @@
+automation/stage-with-worker.md:3:1: error[schema.conflicting-keys]: key "worker" is not allowed here
+  hint: an automation that targets a stage cannot also set worker or per-run overrides (model, harness, runner, secrets, mcpServers, requiredRepos)

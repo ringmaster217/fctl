@@ -1,0 +1,2 @@
+worker/model-and-harness.md:3:1: error[schema.conflicting-keys]: "model" and "harness" cannot be used together
+  hint: model: X is shorthand for the default harness running X; set harness.model instead, or remove harness

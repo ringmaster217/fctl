@@ -1,0 +1,2 @@
+scorer/no-target.md:2:1: error[schema.missing-key]: exactly one of "workers", "stages" or "scopeMode" is required
+  hint: a scorer targets workers, stages, or the whole task (scopeMode: task); pick exactly one

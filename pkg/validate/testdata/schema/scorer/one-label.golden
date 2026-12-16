@@ -1,0 +1,1 @@
+scorer/one-label.md:5:3: error[schema.invalid-value]: labels needs at least 2 entries, not 1

@@ -1,0 +1,4 @@
+factory/mcp-neither.yaml:11:5: error[schema.missing-key]: workerDefaults.mcpServers.gh needs exactly one of "command" or "url"
+  hint: an MCP server runs either a local command (stdio) or a remote url (HTTP)
+factory/mcp-neither.yaml:12:7: error[schema.conflicting-keys]: key "args" is not allowed in workerDefaults.mcpServers.gh
+  hint: args and env only apply to a command (stdio) server

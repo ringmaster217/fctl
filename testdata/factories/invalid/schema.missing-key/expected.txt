@@ -1,0 +1,2 @@
+webhooks/deploys.yaml:1:1: error[schema.missing-key]: missing required key "secretName"
+  hint: Name of the managed secret holding the signing secret or bearer token.

@@ -96,3 +96,21 @@ var (
 	// ParseUnsupportedYAML is reported for YAML features that have no faithful JSON form.
 	ParseUnsupportedYAML = define("parse.unsupported-yaml", Error, "YAML feature not supported in factory files")
 )
+
+// Codes for schema validation (pkg/validate/schema.go).
+var (
+	// SchemaVersionMissing is reported when factory.yaml has no schemaVersion key.
+	SchemaVersionMissing = define("schema.version-missing", Error, "factory.yaml does not declare schemaVersion")
+	// SchemaVersionUnsupported is reported when schemaVersion is not a version fctl supports.
+	SchemaVersionUnsupported = define("schema.version-unsupported", Error, "schemaVersion is not a version fctl supports")
+	// SchemaUnknownKey is reported for a key the schema does not define for that object.
+	SchemaUnknownKey = define("schema.unknown-key", Error, "key not defined by the schema")
+	// SchemaMissingKey is reported when a required key, or one of a required set of keys, is missing.
+	SchemaMissingKey = define("schema.missing-key", Error, "required key missing")
+	// SchemaConflictingKeys is reported for keys that cannot be used together or a key not allowed in this context.
+	SchemaConflictingKeys = define("schema.conflicting-keys", Error, "keys cannot be used together")
+	// SchemaWrongType is reported when a value has the wrong type.
+	SchemaWrongType = define("schema.wrong-type", Error, "value has the wrong type")
+	// SchemaInvalidValue is reported when a value has the right type but is not allowed.
+	SchemaInvalidValue = define("schema.invalid-value", Error, "value not allowed by the schema")
+)

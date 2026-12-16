@@ -1,0 +1,6 @@
+name: Fixes
+worker: builder
+configurations:
+  - workers:
+      - worker: builder
+        model: claude-sonnet-4-5

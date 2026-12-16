@@ -1,0 +1,7 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories: acme/app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5

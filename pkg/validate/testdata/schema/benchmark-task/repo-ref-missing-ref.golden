@@ -1,0 +1,2 @@
+benchmark-task/repo-ref-missing-ref.yaml:5:5: error[schema.missing-key]: startingRepoRefs[0] is missing required key "ref"
+  hint: Full 40-character hexadecimal commit SHA.

@@ -1,0 +1,1 @@
+benchmark-suite/duplicate-tasks.yaml:3:24: error[schema.invalid-value]: tasks[2] repeats tasks[0]; entries in tasks must be unique

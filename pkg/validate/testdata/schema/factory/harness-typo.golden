@@ -1,0 +1,2 @@
+factory/harness-typo.yaml:9:5: error[schema.unknown-key]: unknown key "modle" in workerDefaults.harness
+  hint: did you mean "model"?

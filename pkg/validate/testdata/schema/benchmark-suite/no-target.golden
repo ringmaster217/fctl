@@ -1,0 +1,2 @@
+benchmark-suite/no-target.yaml:1:1: error[schema.missing-key]: exactly one of "worker", "stage" or "scopeMode" is required
+  hint: a suite benchmarks one worker, one stage, or the whole task (scopeMode: task); pick exactly one

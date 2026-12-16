@@ -1,0 +1,2 @@
+factory.yaml:1:1: error[schema.version-missing]: factory.yaml does not declare schemaVersion; fctl supports "0.2.0"
+  hint: add schemaVersion: "0.2.0" as the first line of factory.yaml

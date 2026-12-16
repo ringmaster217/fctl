@@ -1,0 +1,2 @@
+worker/unknown-key-typo.md:2:1: error[schema.unknown-key]: unknown key "workerRoel"
+  hint: did you mean "workerRole"?

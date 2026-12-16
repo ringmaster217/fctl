@@ -1,0 +1,2 @@
+webhook/scheme-without-signature.yaml:3:1: error[schema.conflicting-keys]: key "signatureScheme" is not allowed here
+  hint: signatureScheme is only used with authMode: signature

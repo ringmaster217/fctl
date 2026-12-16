@@ -1,0 +1,1 @@
+factory/edge-wrong-type.yaml:18:11: error[schema.wrong-type]: blueprint.stages.triage.to must be a string or a list, not the number 5

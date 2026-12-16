@@ -1,0 +1,18 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: end
+  stages:
+    end:
+      worker: foreman
+      prompt: Done.
+      to: end

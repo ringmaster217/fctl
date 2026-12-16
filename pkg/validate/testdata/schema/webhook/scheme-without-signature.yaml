@@ -1,0 +1,3 @@
+secretName: HOOK_SECRET
+authMode: token
+signatureScheme: github

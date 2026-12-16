@@ -1,0 +1,7 @@
+title: First
+prompt: Fix it.
+successCriteria: Passes.
+startingRepoRefs:
+  - codeForge: github
+    owner: acme
+    repo: app

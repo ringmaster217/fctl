@@ -1,0 +1,2 @@
+scorer/two-targets.md:4:1: error[schema.conflicting-keys]: cannot set both "workers" and "stages"
+  hint: a scorer targets workers, stages, or the whole task (scopeMode: task); pick exactly one

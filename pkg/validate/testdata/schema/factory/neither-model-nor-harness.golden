@@ -1,0 +1,2 @@
+factory/neither-model-nor-harness.yaml:6:1: error[schema.missing-key]: workerDefaults needs exactly one of "model" or "harness"
+  hint: model: X is shorthand for the default harness running X; set model or harness, not both

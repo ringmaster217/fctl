@@ -1,0 +1,2 @@
+worker/runner-number.md:2:9: error[schema.wrong-type]: runner must be a string or null, not the number 5
+  hint: quote it to make it a string: "5"
