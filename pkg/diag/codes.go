@@ -237,3 +237,21 @@ var (
 	// PolicyWebhookWillNotFire is reported for each enabled webhook.
 	PolicyWebhookWillNotFire = define("policy.webhook-will-not-fire", Warning, "webhooks do not receive deliveries in fctl v1")
 )
+
+// Codes for fctl's own x-fctl extension key (pkg/validate/xfctl.go). The
+// spec leaves x-* keys to each runtime; these say what fctl accepts under
+// its key. See docs/x-fctl.md.
+var (
+	// XFctlUnknownKey is reported for a key that x-fctl does not define at that place (factory, worker or stage).
+	XFctlUnknownKey = define("xfctl.unknown-key", Error, "key not defined for x-fctl here")
+	// XFctlWrongType is reported when an x-fctl value has the wrong type, including x-fctl: null.
+	XFctlWrongType = define("xfctl.wrong-type", Error, "x-fctl value has the wrong type")
+	// XFctlInvalidValue is reported when an x-fctl value has the right type but is not allowed (maxStageVisits below 1).
+	XFctlInvalidValue = define("xfctl.invalid-value", Error, "x-fctl value not allowed")
+	// XFctlDeliveryUnknown is reported for a delivery mode fctl does not know.
+	XFctlDeliveryUnknown = define("xfctl.delivery-unknown", Error, "unknown delivery mode")
+	// XFctlDeliveryUpdatePR is reported for update-pr set anywhere in the factory; it is only a run flag.
+	XFctlDeliveryUpdatePR = define("xfctl.delivery-update-pr", Error, "update-pr is only accepted as a run flag")
+	// XFctlMisplaced is reported for x-fctl on an object fctl does not read it from.
+	XFctlMisplaced = define("xfctl.misplaced", Error, "x-fctl is not read on this object")
+)

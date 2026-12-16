@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fctl x-fctl extension",
+  "description": "Settings fctl reads from the x-fctl extension key. fctl owns this file; it is not one of the vendored Open Factory Spec schemas and is edited by hand. Each $defs entry except deliveryMode is compiled on its own for one place x-fctl may appear: factory (top of factory.yaml), worker (top of worker.md frontmatter) and stage (any blueprint stage, at any depth). Delivery mode values are checked in Go against spec.DeliveryModes, not here, because update-pr is a mode that may not be configured. Keep this schema free of required, oneOf, anyOf, if, not, propertyNames and enum: pkg/validate maps its errors assuming none of them occur.",
+  "$defs": {
+    "deliveryMode": {
+      "type": "string",
+      "description": "A delivery mode: report, local, draft-pr or pr. update-pr is only accepted as a run flag."
+    },
+    "factory": {
+      "type": "object",
+      "description": "x-fctl at the top of factory.yaml.",
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "type": "object",
+          "description": "Delivery settings for the whole factory.",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/deliveryMode",
+              "description": "The mode used when no run flag, stage or worker sets one. When omitted, fctl uses draft-pr."
+            }
+          }
+        },
+        "maxStageVisits": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "description": "How many times one blueprint stage may start within a single run before fctl stops the run. Guards against runaway loops."
+        }
+      }
+    },
+    "worker": {
+      "type": "object",
+      "description": "x-fctl at the top of a worker's frontmatter.",
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "$ref": "#/$defs/deliveryMode",
+          "description": "The mode for tasks this worker runs, unless a stage or a run flag sets one."
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "description": "x-fctl on a blueprint stage: a leaf, an inline nested scope or an imported scope, at any depth.",
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "$ref": "#/$defs/deliveryMode",
+          "description": "The mode for this stage, unless a run flag sets one."
+        }
+      }
+    }
+  }
+}

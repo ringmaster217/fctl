@@ -86,3 +86,14 @@ func TestDescribeAndLists(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitPointerRoundTrip(t *testing.T) {
+	for _, p := range []string{"", "/x-fctl", "/blueprint/stages/a~1b/x-fctl", "/a~0b", "/a~01b"} {
+		if got := pointer(splitPointer(p)); got != p {
+			t.Errorf("pointer(splitPointer(%q)) = %q", p, got)
+		}
+	}
+	if got := splitPointer(""); got != nil {
+		t.Errorf("splitPointer(\"\") = %v, want nil", got)
+	}
+}

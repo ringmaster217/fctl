@@ -23,6 +23,20 @@ func pointer(tokens []string) string {
 	return b.String()
 }
 
+// splitPointer is the inverse of pointer: it splits an RFC 6901 JSON pointer
+// into unescaped tokens. "" gives nil.
+func splitPointer(p string) []string {
+	if p == "" {
+		return nil
+	}
+	toks := strings.Split(strings.TrimPrefix(p, "/"), "/")
+	for i, t := range toks {
+		t = strings.ReplaceAll(t, "~1", "/")
+		toks[i] = strings.ReplaceAll(t, "~0", "~")
+	}
+	return toks
+}
+
 // child returns tokens plus one more, without sharing a backing array.
 func child(tokens []string, more ...string) []string {
 	out := make([]string, 0, len(tokens)+len(more))

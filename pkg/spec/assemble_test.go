@@ -273,3 +273,52 @@ func TestDecodeFixturesCoverSchemaProperties(t *testing.T) {
 		t.Errorf("no fixture writes these schema properties: %s", strings.Join(missing, ", "))
 	}
 }
+
+func TestExtensionKeysComplete(t *testing.T) {
+	for _, dir := range corpusDirs(t) {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			f, _ := load(t, dir)
+			want := map[string]bool{}
+			for path, v := range resources(f) {
+				enc := &encoder{onExt: func(obj string, ext spec.Extensions) {
+					for _, e := range ext {
+						want[path+" "+e.KeyPos.Pointer] = true
+						if e.KeyPos.Pointer != obj+"/"+escape(e.Key) {
+							t.Errorf("%s: %s is not under %q", path, e.KeyPos.Pointer, obj)
+						}
+					}
+				}}
+				enc.encode(v, "", false)
+			}
+			got := map[string]bool{}
+			uses := f.ExtensionKeys()
+			for i, u := range uses {
+				got[u.File+" "+u.KeyPos.Pointer] = true
+				i2 := strings.LastIndex(u.KeyPos.Pointer, "/")
+				if u.Object != u.KeyPos.Pointer[:i2] {
+					t.Errorf("%s: Object %q is not the parent of %q", u.File, u.Object, u.KeyPos.Pointer)
+				}
+				if i > 0 {
+					p := uses[i-1]
+					if p.File > u.File || (p.File == u.File && (p.KeyPos.Line > u.KeyPos.Line ||
+						(p.KeyPos.Line == u.KeyPos.Line && p.KeyPos.Column > u.KeyPos.Column))) {
+						t.Errorf("ExtensionKeys not sorted at %d", i)
+					}
+				}
+			}
+			if len(got) != len(uses) || !reflect.DeepEqual(got, want) {
+				t.Errorf("ExtensionKeys = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func TestFactoryDocument(t *testing.T) {
+	f, _ := load(t, filepath.Join(validDir, "x-fctl"))
+	if d, ok := f.Document("factory.yaml"); !ok || d.Path != "factory.yaml" {
+		t.Errorf("Document(factory.yaml) = %v, %v", d, ok)
+	}
+	if _, ok := f.Document("nope.yaml"); ok {
+		t.Error("Document(nope.yaml) reported true")
+	}
+}

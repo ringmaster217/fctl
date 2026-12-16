@@ -82,6 +82,20 @@ func TestValidatePolicyWarning(t *testing.T) {
 	}
 }
 
+func TestValidateXFctlError(t *testing.T) {
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "invalid", "xfctl.delivery-update-pr"))
+	if code != 1 || !strings.Contains(stdout, "error[xfctl.delivery-update-pr]") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+func TestValidateXFctlValid(t *testing.T) {
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "valid", "x-fctl"))
+	if code != 0 || strings.Contains(stdout, "xfctl.") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
 func TestValidateInvariant(t *testing.T) {
 	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "invalid", "runner.not-found"))
 	if code != 1 || !strings.Contains(stdout, "error[runner.not-found]") {

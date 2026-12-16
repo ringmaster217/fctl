@@ -1,0 +1,2 @@
+factory.yaml:20:19: error[xfctl.delivery-unknown]: unknown delivery mode "draft_pr" in blueprint.stages.triage.x-fctl.delivery; use "report", "local", "draft-pr" or "pr"
+  hint: did you mean "draft-pr"?

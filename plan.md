@@ -256,7 +256,7 @@ Not every task should end in a pull request, so each task ends in one of five de
 
 **Typical uses.** Questions, investigations and triage use `report`. Spec stages use `report` so the document is reviewed before code. Prompt tuning and experiments use `local`. Review follow-ups use `update-pr`. Risky changes use `draft-pr`, optionally behind a human gate.
 
-**Configuration.** Modes live under an `x-fctl.delivery` extension key. The spec lets core objects carry keys prefixed with `x-` and recommends namespacing runtime settings this way; a test factory with `x-fctl` on the top level and on a blueprint stage passes schema validation. The mode resolves from most to least specific: the `fctl run --deliver <mode>` flag, the blueprint stage, the worker, then the factory default. The v1 default is `draft-pr`. Benchmarks always run as `report` or `local`, whatever the factory says.
+**Configuration.** Modes live under an `x-fctl.delivery` extension key. The spec lets core objects carry keys prefixed with `x-` and recommends namespacing runtime settings this way; a test factory with `x-fctl` on the top level and on a blueprint stage passes schema validation. The mode resolves from most to least specific: the `fctl run --deliver <mode>` flag, the blueprint stage, the worker, then the factory default. The v1 default is `draft-pr`. Benchmarks always run as `report` or `local`, whatever the factory says. The settings, where they may appear and how `fctl validate` checks them are documented in [docs/x-fctl.md](docs/x-fctl.md).
 
 ```yaml
 # factory.yaml

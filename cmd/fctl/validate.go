@@ -13,7 +13,7 @@ import (
 
 // newValidateCmd builds `fctl validate`. For now it discovers the tree, parses
 // every file, validates each against its schema, and checks cross-file
-// invariants and the fctl v1 support policy.
+// invariants, the fctl v1 support policy and fctl's own x-fctl settings.
 func newValidateCmd(gf *globalFlags) *cobra.Command {
 	return &cobra.Command{
 		Use:   "validate",
@@ -23,7 +23,9 @@ a file, line and column. It exits 0 when the factory is valid and 1 when it is n
 
 It also reports features that are valid Open Factory Spec but that fctl v1 does
 not support (errors), and automations and webhooks, which v1 does not run
-(warnings). Warnings alone do not fail validation.`,
+(warnings). Warnings alone do not fail validation.
+
+It checks fctl's own settings under the x-fctl key too (see docs/x-fctl.md).`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cwd, err := os.Getwd()
@@ -55,6 +57,9 @@ not support (errors), and automations and webhooks, which v1 does not run
 			}
 			validate.Invariants(f, &c)
 			validate.Policy(f, &c)
+			if err := validate.XFctl(f, &c); err != nil {
+				return err
+			}
 
 			ds := c.Sorted()
 			out := cmd.OutOrStdout()

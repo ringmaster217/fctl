@@ -105,10 +105,19 @@ func pipelineInvariants(t *testing.T, dir string) []diag.Diagnostic {
 	return pipelineWith(t, dir, Invariants)
 }
 
-// pipelineChecks is the full check pipeline as of T10 (T11 adds Extensions here).
+// pipelineChecks is the full check pipeline: Invariants, Policy and XFctl.
 func pipelineChecks(t *testing.T, dir string) []diag.Diagnostic {
 	t.Helper()
-	return pipelineWith(t, dir, Invariants, Policy)
+	return pipelineWith(t, dir, Invariants, Policy, xfctlCheck(t))
+}
+
+// xfctlCheck adapts XFctl, which can fail internally, to pipelineWith.
+func xfctlCheck(t *testing.T) func(*spec.Factory, *diag.Collector) {
+	return func(f *spec.Factory, c *diag.Collector) {
+		if err := XFctl(f, c); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // runInvariants writes files under a temp dir and runs the whole pipeline.

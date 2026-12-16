@@ -315,6 +315,19 @@ Keep these checks apart from the spec invariants. They describe what this runtim
 
 **Done when:** fixtures cover a valid `x-fctl` at each level, an unknown mode, `update-pr` in the factory, and a typo'd key.
 
+- Decisions made while building:
+  - The schema is `pkg/spec/schemas/x-fctl/x-fctl.schema.json`, hand-written and fctl-owned, with its own embed, compiler and `schemas.XFctlSet` (`LoadXFctl`), so `Versions()`, `UPSTREAM` checksums and `sync-schemas.sh` never see it. `Set` and `XFctlSet` share an extracted `locIndex` (`Relative`, `Lookup`). One `$defs` entry per place (`factory`, `worker`, `stage`), each `additionalProperties: false`.
+  - Keys: factory `delivery: {default: <mode>}` and `maxStageVisits` (integer >= 1, no upper limit, default 5, meaning starts of one stage per run); worker and stage `delivery: <mode>`. `x-fctl: {}` and `delivery: {}` are valid; `x-fctl: null` is a wrong type.
+  - The delivery-mode list lives only in `pkg/spec/xfctl.go` (`DeliveryMode`, `DeliveryModes`, `ConfigurableDeliveryModes`, `ParseDeliveryMode`, `DefaultDeliveryMode`). The schema types a mode as a plain string; Go checks it, so `update-pr` gets its own code and nothing is reported twice. `TestXFctlSchemaConstants` ties the schema's maxStageVisits `default` and `minimum` to `spec.MaxStageVisits*` and checks there is no `maximum`.
+  - x-fctl is read at the top of factory.yaml, the top of a worker's frontmatter, and every blueprint stage at any depth (leaf, nested scope, imported scope). Anywhere else (workerDefaults, the blueprint root, start, gates, harness, automations, runners...) is `xfctl.misplaced`, because a silently ignored delivery mode could push a PR. Other x-* keys are left alone, including near-misses such as `x-fclt` (no misspelling warning).
+  - `validate.XFctl(f, c) error` runs after Policy, on the Factory: it walks `Factory.ExtensionKeys()` (new: every x-* key the decoder took, so data maps are never mistaken for extensions) and maps places by object pointer. Each block's error tree is rebased onto the document pointer and run through T6's converter, then `schema.*` codes map to `xfctl.*` and several hints are replaced. The schema bans required/oneOf/anyOf/allOf/if/not/propertyNames/enum (`TestXFctlSchemaShape`) so the mapping stays complete and jsonschema's propertyNames location bug cannot occur.
+  - Accessors for M1/M2: `Factory.XFctl()`, `WorkerXFctl(w)`, `StageXFctl(s)`, with `Field` values and positions; invalid values read as absent. They do not resolve the run -> stage -> worker -> factory cascade. `Factory.Document(file)` was added for the converter.
+  - Codes (6, all errors): `xfctl.unknown-key`, `xfctl.wrong-type`, `xfctl.invalid-value`, `xfctl.delivery-unknown`, `xfctl.delivery-update-pr`, `xfctl.misplaced`. The domain is `xfctl` because the code pattern forbids `-` in a domain.
+  - User reference: `docs/x-fctl.md`; plan.md links to it.
+  - For T13/T16: the full pipeline is Invariants, Policy, XFctl (`pipelineChecks` already is, and `fctl validate` calls it). `valid/x-fctl` holds every valid placement.
+  - For T15: write `x-fctl: {delivery: {default: <spec.DefaultDeliveryMode>}}` from the constant, not a literal.
+  - For M1: `pkg/deliver` imports `spec.DeliveryMode`; the `--deliver` flag must reject unknown modes with `spec.ParseDeliveryMode` and require `--pr` for `update-pr`. For M2: the loop guard is `f.XFctl().StageVisitLimit()`, counted per stage per run.
+
 ### T12. Resolution with provenance (3 days)
 
 **Depends on:** T7, T8 · **Package:** `pkg/resolve`

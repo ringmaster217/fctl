@@ -7,12 +7,19 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
+// locIndex maps schema locations, relative to base, to compiled schemas.
+// Set and XFctlSet embed it, so both satisfy pkg/validate's schemaIndex.
+type locIndex struct {
+	base  string
+	byLoc map[string]*jsonschema.Schema
+}
+
 // Relative returns location, an absolute schema location as found in
 // jsonschema.Schema.Location or jsonschema.ValidationError.SchemaURL, relative
-// to the set's base URL with each fragment token percent-decoded, for example
+// to the index's base URL with each fragment token percent-decoded, for example
 // "common.schema.json#/$defs/nonEmptyString" or "factory.schema.json#".
 // A location outside the set is returned unchanged.
-func (s *Set) Relative(location string) string {
+func (s *locIndex) Relative(location string) string {
 	rest, ok := strings.CutPrefix(location, s.base)
 	if !ok {
 		return location
@@ -35,14 +42,14 @@ func (s *Set) Relative(location string) string {
 
 // Lookup returns the compiled schema or subschema at rel, a location in the
 // form Relative returns.
-func (s *Set) Lookup(rel string) (*jsonschema.Schema, bool) {
+func (s *locIndex) Lookup(rel string) (*jsonschema.Schema, bool) {
 	sch, ok := s.byLoc[rel]
 	return sch, ok
 }
 
 // index records sch and every schema reachable from it under its relative
 // location.
-func (s *Set) index(sch *jsonschema.Schema) {
+func (s *locIndex) index(sch *jsonschema.Schema) {
 	if sch == nil {
 		return
 	}

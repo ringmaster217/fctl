@@ -24,6 +24,8 @@ type encoder struct {
 	onPos func(p diag.Pos, ptr string)
 	// onKey sees the KeyPos of every data-keyed map entry.
 	onKey func(p diag.Pos, ptr string)
+	// onExt sees the Extensions of every object, with the object's pointer.
+	onExt func(objPtr string, ext spec.Extensions)
 }
 
 func escape(tok string) string {
@@ -174,6 +176,9 @@ func (e *encoder) object(v reflect.Value, ptr string) map[string]any {
 				out[k] = val
 			}
 		case sf.Type == extensionsType:
+			if e.onExt != nil {
+				e.onExt(ptr, fv.Interface().(spec.Extensions))
+			}
 			for k, val := range e.mapping(fv, ptr) {
 				out[k] = val
 			}

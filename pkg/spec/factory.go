@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -25,6 +26,7 @@ type Factory struct {
 	suites      []*BenchmarkSuite
 	tasks       []*BenchmarkTask
 	missing     []Entry
+	exts        []ExtensionUse
 }
 
 func cloneInventory(inv *Inventory) Inventory {
@@ -92,7 +94,11 @@ func Assemble(inv *Inventory, docs []*Document) (*Factory, error) {
 			return nil, d.err
 		}
 		f.docs[doc.Path] = doc
+		f.exts = append(f.exts, d.exts...)
 	}
+	slices.SortFunc(f.exts, func(a, b ExtensionUse) int {
+		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.KeyPos.Line, b.KeyPos.Line), cmp.Compare(a.KeyPos.Column, b.KeyPos.Column))
+	})
 	sortByPath(f.workers, func(w *Worker) string { return w.Path })
 	sortByPath(f.automations, func(a *Automation) string { return a.Path })
 	sortByPath(f.runners, func(r *Runner) string { return r.Path })
@@ -245,4 +251,16 @@ func (f *Factory) Pos(file, ptr string) diag.Pos {
 		return doc.Pos(ptr)
 	}
 	return diag.Pos{File: file, Pointer: ptr}
+}
+
+// ExtensionKeys returns every x-* key in the decoded files, sorted by file
+// and position. Only objects whose schema allows ^x- keys are listed; keys of
+// data maps (env, headers, mcpServers, filter...) never are.
+func (f *Factory) ExtensionKeys() []ExtensionUse { return slices.Clone(f.exts) }
+
+// Document returns the parsed document for file when it was decoded.
+// Callers must not modify it.
+func (f *Factory) Document(file string) (*Document, bool) {
+	d, ok := f.docs[file]
+	return d, ok
 }

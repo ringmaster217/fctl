@@ -20,6 +20,7 @@ import (
 type decoder struct {
 	file string
 	err  error
+	exts []ExtensionUse // every x-* key taken by ext, in decoding order
 }
 
 func (d *decoder) failf(n *yaml.Node, ptr, format string, args ...any) {
@@ -91,11 +92,13 @@ func (o *object) ext() Extensions {
 		}
 		o.taken[i/2] = true
 		ptr := o.ptr + "/" + escapePointer(kn.Value)
-		out = append(out, MapEntry[Field[any]]{
+		entry := MapEntry[Field[any]]{
 			Key:    kn.Value,
 			KeyPos: o.d.pos(kn, ptr),
 			Value:  makeField(o.d, kn, vn, ptr, decAny),
-		})
+		}
+		out = append(out, entry)
+		o.d.exts = append(o.d.exts, ExtensionUse{File: o.d.file, Object: o.ptr, Key: entry.Key, KeyPos: entry.KeyPos, Value: entry.Value})
 	}
 	return out
 }

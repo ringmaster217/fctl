@@ -1,0 +1,2 @@
+factory.yaml:12:14: error[xfctl.delivery-update-pr]: x-fctl.delivery.default cannot be "update-pr": update-pr pushes to an existing pull request, which only a run can name
+  hint: pass it per run instead (fctl run --deliver update-pr --pr <number>); here use "report", "local", "draft-pr" or "pr"
