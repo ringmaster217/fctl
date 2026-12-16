@@ -62,7 +62,7 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
 - Copy the nine schemas into `pkg/spec/schemas/` along with `UPSTREAM` (repo URL and commit) and the spec's MIT license notice.
 - Add `scripts/sync-schemas.sh <commit>` to refresh them.
 - Embed the schemas with `go:embed`. Register each file with `santhosh-tekuri/jsonschema/v6` under one base URL, such as `https://fctl.local/schemas/0.2.0/`, so that relative `common.schema.json#...` refs resolve.
-- Expose `Schema(kind ResourceKind) *jsonschema.Schema`, compiled once.
+- Expose `Load(version).Schema(kind) *jsonschema.Schema`, compiled once per version. `Kind` is defined in this package, not in T4's `ResourceKind`, so `pkg/spec` can import it without a cycle.
 - Key the schema set by `schemaVersion`, so a future spec version adds a directory instead of replacing this one.
 
 **Done when:** a test compiles all nine schemas and validates one minimal document against each.
