@@ -1,0 +1,2 @@
+workers/builder/worker.md:1:1: error[parse.frontmatter-missing]: worker.md must start with a --- frontmatter fence on line 1
+  hint: put --- on the first line, the settings after it, then a closing ---; an empty frontmatter is fine

@@ -1,0 +1,2 @@
+runners/linux.yaml:4:5: error[parse.duplicate-key]: key "dockerImage" already defined at line 3
+  hint: remove or rename one of the two entries

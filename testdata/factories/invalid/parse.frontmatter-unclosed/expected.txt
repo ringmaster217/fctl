@@ -1,0 +1,2 @@
+workers/builder/worker.md:1:1: error[parse.frontmatter-unclosed]: the frontmatter in worker.md is never closed
+  hint: add a line holding only --- after the settings

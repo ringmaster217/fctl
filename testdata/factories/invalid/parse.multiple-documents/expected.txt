@@ -1,0 +1,2 @@
+webhooks/deploys.yaml:3:1: error[parse.multiple-documents]: the file holds more than one YAML document; only one is allowed
+  hint: remove the extra --- separator and the document after it
