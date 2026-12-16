@@ -1,0 +1,31 @@
+{
+  "dir": "$DIR",
+  "repository": {
+    "owner": "acme",
+    "name": "widgets"
+  },
+  "name": "widgets factory",
+  "force": false,
+  "files": [
+    {
+      "path": "factory.yaml",
+      "action": "created"
+    },
+    {
+      "path": "workers/foreman/worker.md",
+      "action": "created"
+    },
+    {
+      "path": "runners/linux.yaml",
+      "action": "created"
+    }
+  ],
+  "conflicts": [],
+  "summary": {
+    "valid": true,
+    "errors": 0,
+    "warnings": 0,
+    "files": 3
+  },
+  "diagnostics": []
+}

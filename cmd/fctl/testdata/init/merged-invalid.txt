@@ -1,0 +1,11 @@
+Initialized a factory in $DIR:
+  created factory.yaml
+  created workers/foreman/worker.md
+  created runners/linux.yaml
+
+workers/foreman/worker.md:6:13: error[worker.foreman-duplicate]: workerRole: foreman is declared by 2 workers ("foreman" and "second"); the factory needs exactly one foreman
+  hint: keep workerRole: foreman on one worker and give the others another role
+workers/second/worker.md:2:13: error[worker.foreman-duplicate]: workerRole: foreman is declared by 2 workers ("foreman" and "second"); the factory needs exactly one foreman
+  hint: keep workerRole: foreman on one worker and give the others another role
+
+invalid: 2 errors, 0 warnings in 4 files

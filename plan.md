@@ -307,7 +307,7 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 
 | Command | What it does | Milestone |
 | --- | --- | --- |
-| `fctl init` | Scaffold a minimal factory: `factory.yaml`, a foreman, one Linux runner | M0 |
+| `fctl init [dir] --repo owner/name [--force]` | Scaffold a minimal factory: `factory.yaml`, a foreman, one Linux runner ([docs/init.md](docs/init.md)) | M0 |
 | `fctl validate [--strict] [--explain]` | Schema and invariant checks; `--strict` fails on warnings; `--explain` prints effective configs and their sources ([docs/validate.md](docs/validate.md)) | M0 |
 | `fctl graph [--format mermaid\|dot] [--force]` | Print the blueprint as a diagram; `--force` draws an invalid factory ([docs/graph.md](docs/graph.md)) | M0 |
 | `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images | M1 |

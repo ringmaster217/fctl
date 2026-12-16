@@ -1,0 +1,1 @@
+fctl: not initializing $DIR: factory.yaml already exists; pass --force to overwrite it (fctl init writes only factory.yaml, workers/foreman/worker.md and runners/linux.yaml)

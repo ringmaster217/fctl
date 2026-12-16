@@ -20,6 +20,7 @@ func TestRun(t *testing.T) {
 		{"help", []string{"--help"}, 0, "--factory", ""},
 		{"help lists output flag", []string{"--help"}, 0, "--output", ""},
 		{"help lists graph", []string{"--help"}, 0, "graph", ""},
+		{"help lists init", []string{"--help"}, 0, "init", ""},
 		{"no args prints help", nil, 0, "Usage:", ""},
 		{"version", []string{"--version"}, 0, "fctl version", ""},
 		{"unknown flag", []string{"--bogus"}, 2, "", "unknown flag"},

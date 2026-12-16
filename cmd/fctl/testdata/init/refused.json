@@ -1,0 +1,19 @@
+{
+  "dir": "$DIR",
+  "repository": {
+    "owner": "acme",
+    "name": "widgets"
+  },
+  "name": "widgets factory",
+  "force": false,
+  "files": [],
+  "conflicts": [
+    {
+      "path": "factory.yaml",
+      "problem": "exists"
+    }
+  ],
+  "summary": null,
+  "diagnostics": [],
+  "reason": "not initializing $DIR: factory.yaml already exists; pass --force to overwrite it (fctl init writes only factory.yaml, workers/foreman/worker.md and runners/linux.yaml)"
+}

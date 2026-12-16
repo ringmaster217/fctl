@@ -421,6 +421,15 @@ Keep these checks apart from the spec invariants. They describe what this runtim
 - Refuse to write into a directory that already holds `factory.yaml` unless given `--force`.
 - Choose the default model ID and Docker image here, and record why in the generated comments.
 
+- Decisions made while building:
+  - Surface: `fctl init [dir] --repo owner/name [--name] [--force]`. The directory is the argument or `--factory` (both is a usage error), default `.`; it never walks up to a parent factory (`resolveFactoryDir` is only called with a non-empty value; `TestInitDoesNotWalkUp`). `--repo` is required and not guessed from `git remote`, because the factory lives in its own repository. `--name` defaults to `<repo> factory`.
+  - Defaults live in `cmd/fctl/scaffold.go`. Model `claude-opus-5-5`: the foreman does the coding and, later, the routing decisions, so capability matters most; `claude-sonnet-5-5` is named in the comment as the cheaper choice, and fctl does not check model IDs. Image `node:24-trixie` (the coordinator confirmed the tag exists; I did not run Docker): full Node image with git, curl, a toolchain and a non-root user. The harness comes from `harness.ClaudeCode` and the delivery mode from `spec.DefaultDeliveryMode`.
+  - Beyond the plan's list: `codeForges: [github]` (repositories inherit the forge only from a single-entry list) and `workerDefaults.runner: linux` so the runner is used.
+  - `--force` covers all three files, not only `factory.yaml`. Symlinks, directories and non-regular files are never written through or replaced, even with `--force`; nothing is ever deleted. Refusal is exit 1 through `failed` with one stderr line (JSON: `files: []`, `conflicts`, `summary: null`, `reason`). Init validates after writing; errors exit 1 and the files stay.
+  - Write order is worker, runner, then `factory.yaml` last. New files use `O_EXCL`; overwrites use `O_TRUNC`. Accepted race: a file swapped for a symlink between the check and an overwrite (no portable `O_NOFOLLOW`).
+  - Templates are `embed` + `text/template` in `cmd/fctl/templates/init/`; user-supplied values (owner, repo, name) go through yaml.v3 quoting, so `123`, `true` and `a: b # c` round-trip (`TestRenderInitValidates`).
+  - Outputs and goldens are in `cmd/fctl/testdata/init/`; `docs/init.md` holds the three files verbatim (`TestInitDocExamples`). No new diagnostic codes, no corpus trees; the package stayed `cmd/fctl`. The root `Long` text mentions init in the exit-code paragraph.
+
 **Done when:** a test runs `init` into a temporary directory and the result passes `validate` with no warnings.
 
 ### T16. Fixture corpus and coverage gate (2 days, spread across the milestone)

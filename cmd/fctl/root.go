@@ -43,8 +43,8 @@ func newRootCmd(stdin io.Reader, stdout, stderr io.Writer) (*cobra.Command, *glo
 (v0.2.0) and fctl's own v1 limits, shows what each worker will run with, and
 draws the blueprint as a diagram.
 
-Exit codes: 0 success, 1 invalid factory (or, for graph, nothing it can draw),
-2 usage or internal error.`,
+Exit codes: 0 success, 1 invalid factory (or, for graph, nothing it can draw;
+for init, files in the way), 2 usage or internal error.`,
 		Version:       buildVersion(),
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
@@ -71,6 +71,7 @@ Exit codes: 0 success, 1 invalid factory (or, for graph, nothing it can draw),
 	_ = cmd.RegisterFlagCompletionFunc("output", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return []string{outputText, outputJSON}, cobra.ShellCompDirectiveNoFileComp
 	})
+	cmd.AddCommand(newInitCmd(gf))
 	cmd.AddCommand(newValidateCmd(gf))
 	cmd.AddCommand(newGraphCmd(gf))
 	return cmd, gf
