@@ -29,3 +29,4 @@ All licenses below are permissive (MIT, BSD-3-Clause or Apache-2.0). None needs 
 
 - **T1:** `github.com/spf13/cobra`.
 - **T2:** `github.com/santhosh-tekuri/jsonschema/v6` (and transitively `golang.org/x/text`).
+- **T5:** `go.yaml.in/yaml/v3`.

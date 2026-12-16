@@ -115,6 +115,17 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
   - keep YAML scalar types faithful, so `0.2.0` stays a string, while a bare `0.2` reaches the schema as a number and is reported;
   - build a JSON-pointer → (line, column) index so later diagnostics can point at source lines.
 
+- Decisions made while building:
+  - `yaml/v3` does not report duplicate keys when decoding into a `yaml.Node`; its check lives in the map decoder (`decode.go`). The converter walks every mapping itself and reports `parse.duplicate-key` at the second key, comparing key text so `a` and `"a"` collide.
+  - A second YAML document is detected with a second `Decode` call, which also catches a trailing `---`.
+  - Anchors, aliases, `<<` merge keys, custom tags, `!!binary`, non-scalar keys, `.inf` and `.nan` are rejected (`parse.unsupported-yaml`). This keeps alias expansion out of T7's decoder and every value expressible as JSON.
+  - An empty, comment-only or bare `---` file is an empty mapping, so the schema reports the missing keys by name. A root that is a list, a scalar or an explicit `null` is `parse.not-mapping`.
+  - Numbers reach the schema as `json.Number` holding the exact literal (hex and underscores normalized, no float64 rounding). Timestamps stay strings.
+  - Every file is normalized first (BOM stripped, CRLF and CR to LF). Frontmatter nodes are shifted by one line in place, so `yaml.Node` positions are file lines for T7 as well as for the pointer index.
+  - `Document.Pos` and `KeyPos` fall back to the nearest ancestor that exists, so a missing required key points at its parent.
+  - `ParseAll` reads only kinds that have a schema, so `SKILL.md` and stage prompts are not parsed. A file with any parse diagnostic is left out of its result.
+  - Codes: `parse.yaml-syntax`, `parse.not-mapping`, `parse.multiple-documents`, `parse.duplicate-key`, `parse.frontmatter-missing`, `parse.frontmatter-unclosed`, `parse.unsupported-yaml`.
+
 **Done when:** table tests cover each fence error, CRLF input, duplicate keys at nested levels, null versus absent, and pointer-to-line lookups inside lists and nested maps.
 
 ### T6. Schema validation with readable errors (2 days)

@@ -1,0 +1,4 @@
+platform:
+  linux:
+    dockerImage: ubuntu:24.04
+    dockerImage: debian:12

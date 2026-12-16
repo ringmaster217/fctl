@@ -78,3 +78,21 @@ var (
 	// TreeDefinitionMissing is reported when a resource directory lacks its definition file.
 	TreeDefinitionMissing = define("tree.definition-missing", Error, "resource directory has no definition file")
 )
+
+// Codes for reading definition files (pkg/spec/parse.go).
+var (
+	// ParseYAMLSyntax is reported when a file or its frontmatter is not valid YAML.
+	ParseYAMLSyntax = define("parse.yaml-syntax", Error, "invalid YAML syntax")
+	// ParseNotMapping is reported when a document's root is not a mapping.
+	ParseNotMapping = define("parse.not-mapping", Error, "document root is not a mapping")
+	// ParseMultipleDocuments is reported when a YAML file holds more than one document.
+	ParseMultipleDocuments = define("parse.multiple-documents", Error, "file holds more than one YAML document")
+	// ParseDuplicateKey is reported when a mapping repeats a key.
+	ParseDuplicateKey = define("parse.duplicate-key", Error, "mapping repeats a key")
+	// ParseFrontmatterMissing is reported when a Markdown definition does not start with a --- fence.
+	ParseFrontmatterMissing = define("parse.frontmatter-missing", Error, "Markdown file has no frontmatter")
+	// ParseFrontmatterUnclosed is reported when the frontmatter has no closing --- fence.
+	ParseFrontmatterUnclosed = define("parse.frontmatter-unclosed", Error, "frontmatter has no closing fence")
+	// ParseUnsupportedYAML is reported for YAML features that have no faithful JSON form.
+	ParseUnsupportedYAML = define("parse.unsupported-yaml", Error, "YAML feature not supported in factory files")
+)
