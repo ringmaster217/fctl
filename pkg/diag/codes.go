@@ -66,5 +66,15 @@ func Lookup(c Code) (CodeInfo, bool) {
 //
 // Then add an invalid/<code>/ fixture with an expected.txt (T16). The
 // coverage gate fails until it exists.
-//
-// No real codes are defined yet: T4 adds the first ones (tree.*).
+
+// Codes for tree discovery (pkg/spec/tree.go).
+var (
+	// TreeFactoryMissing is reported when the root has no regular factory.yaml.
+	TreeFactoryMissing = define("tree.factory-missing", Error, "factory.yaml not found at the factory root")
+	// TreeSymlinkSkipped is reported for each symlink the walk skips.
+	TreeSymlinkSkipped = define("tree.symlink-skipped", Warning, "symlink not followed")
+	// TreeUnexpectedFile is reported for a file or directory that is not part of the factory layout.
+	TreeUnexpectedFile = define("tree.unexpected-file", Warning, "file or directory not part of the factory layout")
+	// TreeDefinitionMissing is reported when a resource directory lacks its definition file.
+	TreeDefinitionMissing = define("tree.definition-missing", Error, "resource directory has no definition file")
+)

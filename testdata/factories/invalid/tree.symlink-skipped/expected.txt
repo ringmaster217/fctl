@@ -1,0 +1,2 @@
+runners/alias.yaml: warning[tree.symlink-skipped]: symlink "runners/alias.yaml" is not followed
+  hint: replace the symlink with the real file or directory
