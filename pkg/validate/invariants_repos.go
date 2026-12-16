@@ -56,25 +56,17 @@ type repoLookup struct {
 }
 
 func lookupRepo(m *spec.Manifest, ref spec.RepoRef) repoLookup {
-	single := ""
-	if fs := m.CodeForges.Value(); len(fs) == 1 {
-		single = fs[0].Value()
-	}
-	want, hasForge := ref.CodeForge.Get()
 	var l repoLookup
 	for _, r := range m.Repositories.Value() {
 		if r.Owner.Value() != ref.Owner.Value() || r.Name.Value() != ref.Name.Value() {
 			continue
 		}
-		eff := r.CodeForge.Or(single) // effective forge
-		if !contains(l.forges, eff) {
+		if eff := m.EffectiveForge(r); !contains(l.forges, eff) {
 			l.forges = append(l.forges, eff)
-		}
-		if !hasForge || eff == want || eff == "" { // an unknown forge matches any
-			l.found = true
 		}
 	}
 	slices.Sort(l.forges)
+	l.found = len(m.MatchRepos(ref.Owner.Value(), ref.Name.Value(), ref.CodeForge.Value())) > 0
 	return l
 }
 
