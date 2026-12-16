@@ -1,0 +1,2 @@
+factory.yaml:10:1: error[policy.network-policy-unsupported]: networkPolicy {} denies all non-platform egress; network policies are valid Open Factory Spec but not supported by fctl v1: fctl v1 sandboxes always have full egress
+  hint: remove networkPolicy (omitting it gives full egress); see fctl docs/v1-support.md#network-policy

@@ -1,0 +1,2 @@
+workers/reviewer/worker.md:2:10: error[policy.worker-extends-unsupported]: worker "reviewer" extends shared worker "warp/core/task-worker@^1"; shared workers are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot resolve them
+  hint: remove extends and params, and write the worker's settings and prompt in this worker.md; see fctl docs/v1-support.md#shared-workers

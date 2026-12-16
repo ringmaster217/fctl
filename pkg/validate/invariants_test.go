@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	fixtures "github.com/ringmaster217/fctl/internal/corpus"
 	"github.com/ringmaster217/fctl/pkg/diag"
 	"github.com/ringmaster217/fctl/pkg/spec"
 )
@@ -71,8 +72,9 @@ func writeTree(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// pipelineInvariants runs every stage through Invariants on dir.
-func pipelineInvariants(t *testing.T, dir string) []diag.Diagnostic {
+// pipelineWith runs discover, parse, schema validation and Assemble on dir,
+// then each check in order, and returns every diagnostic sorted.
+func pipelineWith(t *testing.T, dir string, checks ...func(*spec.Factory, *diag.Collector)) []diag.Diagnostic {
 	t.Helper()
 	var c diag.Collector
 	inv, err := spec.Discover(dir, &c)
@@ -91,8 +93,22 @@ func pipelineInvariants(t *testing.T, dir string) []diag.Diagnostic {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Invariants(f, &c)
+	for _, check := range checks {
+		check(f, &c)
+	}
 	return c.Sorted()
+}
+
+// pipelineInvariants runs every stage through Invariants on dir.
+func pipelineInvariants(t *testing.T, dir string) []diag.Diagnostic {
+	t.Helper()
+	return pipelineWith(t, dir, Invariants)
+}
+
+// pipelineChecks is the full check pipeline as of T10 (T11 adds Extensions here).
+func pipelineChecks(t *testing.T, dir string) []diag.Diagnostic {
+	t.Helper()
+	return pipelineWith(t, dir, Invariants, Policy)
 }
 
 // runInvariants writes files under a temp dir and runs the whole pipeline.
@@ -193,23 +209,22 @@ func TestInvariantsInvalidCorpus(t *testing.T) {
 	for _, name := range subdirs(t, corpus+"/invalid") {
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join(corpus, "invalid", name)
-			ds := pipelineInvariants(t, dir)
+			ds := pipelineChecks(t, dir)
+			extras, err := fixtures.ExtraCodes(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if !isInvariantCode(name) {
 				for _, d := range ds {
-					if isInvariantCode(string(d.Code)) {
+					if isInvariantCode(string(d.Code)) && !slices.Contains(extras, d.Code) {
 						t.Errorf("fixture for %s gained invariant diagnostic %s", name, d.Code)
 					}
 				}
 				return
 			}
 			n++
-			if len(ds) == 0 {
-				t.Fatalf("no diagnostics")
-			}
-			for _, d := range ds {
-				if string(d.Code) != name {
-					t.Errorf("unexpected diagnostic %s: %s", d.Code, d.Message)
-				}
+			for _, p := range fixtures.Check(diag.Code(name), extras, fixtures.Codes(ds)) {
+				t.Error(p)
 			}
 			goldenAssert(t, filepath.Join(dir, "expected.txt"), renderDiags(t, ds))
 		})

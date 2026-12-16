@@ -208,3 +208,32 @@ var (
 	// BlueprintEndUnreachable is reported when no path leads from a scope's start to end.
 	BlueprintEndUnreachable = define("blueprint.end-unreachable", Error, "no path from a scope's start reaches end")
 )
+
+// Codes for the fctl v1 support policy (pkg/validate/policy.go). These are not
+// spec rules: they say what this runtime supports. See docs/v1-support.md.
+var (
+	// PolicyHooksUnsupported is reported for each non-empty hooks list (factory, workerDefaults, worker).
+	PolicyHooksUnsupported = define("policy.hooks-unsupported", Error, "hooks are not supported in fctl v1")
+	// PolicyWorkerExtendsUnsupported is reported for a worker that extends a shared worker.
+	PolicyWorkerExtendsUnsupported = define("policy.worker-extends-unsupported", Error, "worker extends is not supported in fctl v1")
+	// PolicySharedWorkerRefUnsupported is reported for a blueprint worker value that names a shared worker.
+	PolicySharedWorkerRefUnsupported = define("policy.shared-worker-ref-unsupported", Error, "shared worker references are not supported in fctl v1")
+	// PolicyBlueprintExtendsUnsupported is reported when the blueprint extends a shared blueprint.
+	PolicyBlueprintExtendsUnsupported = define("policy.blueprint-extends-unsupported", Error, "blueprint extends is not supported in fctl v1")
+	// PolicyImportedScopeUnsupported is reported for each imported-scope stage.
+	PolicyImportedScopeUnsupported = define("policy.imported-scope-unsupported", Error, "imported scopes are not supported in fctl v1")
+	// PolicyRunnerOSUnsupported is reported for a runner whose platform.os is not linux.
+	PolicyRunnerOSUnsupported = define("policy.runner-os-unsupported", Error, "non-Linux runners are not supported in fctl v1")
+	// PolicyComputerUseUnsupported is reported for a runner with capabilities.computerUse: true.
+	PolicyComputerUseUnsupported = define("policy.computer-use-unsupported", Error, "computerUse is not supported in fctl v1")
+	// PolicyNetworkPolicyUnsupported is reported for every networkPolicy that is set, including {}.
+	PolicyNetworkPolicyUnsupported = define("policy.network-policy-unsupported", Error, "networkPolicy is not supported in fctl v1")
+	// PolicyHarnessUnsupported is reported for a harness type fctl v1 does not know.
+	PolicyHarnessUnsupported = define("policy.harness-unsupported", Error, "harness type is not supported in fctl v1")
+	// PolicyCodeForgeUnsupported is reported for a code forge other than github.
+	PolicyCodeForgeUnsupported = define("policy.code-forge-unsupported", Error, "code forges other than github are not supported in fctl v1")
+	// PolicyAutomationWillNotFire is reported for each enabled automation.
+	PolicyAutomationWillNotFire = define("policy.automation-will-not-fire", Warning, "automations do not fire in fctl v1")
+	// PolicyWebhookWillNotFire is reported for each enabled webhook.
+	PolicyWebhookWillNotFire = define("policy.webhook-will-not-fire", Warning, "webhooks do not receive deliveries in fctl v1")
+)

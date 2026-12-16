@@ -1,0 +1,5 @@
+capabilities:
+  computerUse: true
+platform:
+  linux:
+    dockerImage: ubuntu:24.04

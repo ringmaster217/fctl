@@ -1,0 +1,2 @@
+factory.yaml:10:1: error[policy.hooks-unsupported]: hooks are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot enforce hook sources, so it rejects every hooks list that is not empty
+  hint: remove the hooks list (an empty list is accepted); see fctl docs/v1-support.md#hooks

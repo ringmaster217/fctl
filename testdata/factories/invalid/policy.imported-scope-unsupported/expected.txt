@@ -1,0 +1,2 @@
+factory.yaml:20:16: error[policy.imported-scope-unsupported]: stage "engineering" imports shared blueprint "warp/core@^1"; imported scopes are valid Open Factory Spec but not supported by fctl v1
+  hint: replace it with an inline nested scope that sets worker, start and stages; see fctl docs/v1-support.md#shared-blueprints

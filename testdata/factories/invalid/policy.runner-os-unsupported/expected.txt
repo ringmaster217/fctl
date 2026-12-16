@@ -1,0 +1,2 @@
+runners/mac.yaml:2:7: error[policy.runner-os-unsupported]: runner "mac" targets macos; non-Linux runners are valid Open Factory Spec but not supported by fctl v1: fctl v1 runs every sandbox in local Docker on Linux
+  hint: use a Linux runner: platform.os linux (or omitted) with platform.linux.dockerImage; see fctl docs/v1-support.md#runners

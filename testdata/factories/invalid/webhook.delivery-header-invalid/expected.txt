@@ -1,2 +1,4 @@
+webhooks/deploys.yaml:1:1: warning[policy.webhook-will-not-fire]: webhook "deploys" is valid Open Factory Spec but will not receive deliveries in fctl v1: v1 runs no webhook server
+  hint: set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
 webhooks/deploys.yaml:2:19: error[webhook.delivery-header-invalid]: deliveryIdHeader "X Delivery ID" is not a valid HTTP header name
   hint: header names use only letters, digits and !#$%&'*+-.^_`|~, with no spaces or colons

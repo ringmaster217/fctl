@@ -1,2 +1,4 @@
+automations/nightly/automation.md:2:1: warning[policy.automation-will-not-fire]: automation "nightly" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
+  hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
 automations/nightly/automation.md:11:13: warning[automation.schedule-name-duplicate]: schedule name "nightly" is already used at line 6; schedule names must be unique within the automation
   hint: rename one of the schedules

@@ -1,0 +1,10 @@
+schemaVersion: "0.2.0"
+name: fixture
+codeForges: [gitlab]
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5

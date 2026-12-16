@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	fixtures "github.com/ringmaster217/fctl/internal/corpus"
+	"github.com/ringmaster217/fctl/pkg/diag"
 )
 
 const corpus = "../../testdata/factories"
@@ -32,12 +35,50 @@ func TestValidateValidCorpus(t *testing.T) {
 				continue
 			}
 			t.Run(group+"/"+d.Name(), func(t *testing.T) {
-				code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, group, d.Name()))
-				if code != 0 || stdout != "" {
+				dir := filepath.Join(corpus, group, d.Name())
+				code, stdout, stderr := runValidate(t, "--output", "json", "validate", "--factory", dir)
+				if code != 0 {
 					t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+				}
+				var got struct {
+					Diagnostics []struct {
+						Code     string `json:"code"`
+						Severity string `json:"severity"`
+					} `json:"diagnostics"`
+				}
+				if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+					t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+				}
+				var codes []diag.Code
+				for _, d := range got.Diagnostics {
+					if d.Severity != "warning" {
+						t.Errorf("%s has severity %q", d.Code, d.Severity)
+					}
+					codes = append(codes, diag.Code(d.Code))
+				}
+				extras, err := fixtures.ExtraCodes(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, p := range fixtures.Check("", extras, codes) {
+					t.Error(p)
 				}
 			})
 		}
+	}
+}
+
+func TestValidatePolicyError(t *testing.T) {
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "invalid", "policy.hooks-unsupported"))
+	if code != 1 || !strings.Contains(stdout, "error[policy.hooks-unsupported]") || !strings.Contains(stdout, "docs/v1-support.md#hooks") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+}
+
+func TestValidatePolicyWarning(t *testing.T) {
+	code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "invalid", "policy.automation-will-not-fire"))
+	if code != 0 || !strings.Contains(stdout, "warning[policy.automation-will-not-fire]") {
+		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }
 

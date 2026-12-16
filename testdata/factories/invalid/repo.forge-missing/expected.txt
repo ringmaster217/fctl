@@ -1,2 +1,4 @@
+factory.yaml:3:22: error[policy.code-forge-unsupported]: code forge "gitlab" is valid Open Factory Spec but not supported by fctl v1, which works only with "github"
+  hint: remove "gitlab" from codeForges; see fctl docs/v1-support.md#code-forges
 factory.yaml:8:5: error[repo.forge-missing]: repository "acme/web" must declare codeForge, because codeForges lists more than one forge
   hint: add codeForge: github or codeForge: gitlab

@@ -1,0 +1,2 @@
+workers/builder/worker.md:4:9: error[policy.harness-unsupported]: harness type "codex" is valid Open Factory Spec but not supported by fctl v1, which supports only "claude-code"
+  hint: use harness type "claude-code", or set model instead of harness to run Claude Code; see fctl docs/v1-support.md#harnesses

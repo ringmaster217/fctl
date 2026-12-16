@@ -36,6 +36,8 @@ Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux ru
 | Scorers and benchmarks | Both, run from the CLI | Self-improvement loops | — |
 | Task delivery | report, local, draft-pr, pr and update-pr modes; fctl-owned push and PR creation | — | Unknown delivery modes |
 
+[docs/v1-support.md](docs/v1-support.md) is the user-facing note for the Deferred and Rejected columns: every `policy.*` diagnostic from `fctl validate` points to its section.
+
 **Non-goals for v1:** a web UI, multi-tenant isolation, compatibility with Warp's runtime schema (the public spec is the only target), and automatic edits to the factory itself.
 
 ## Decisions and assumptions
