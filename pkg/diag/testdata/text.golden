@@ -1,0 +1,11 @@
+error[test.error-b]: the factory has no foreman
+factory.yaml#/blueprint/stages/triage: error[test.error-b]: stage is unreachable
+factory.yaml:12: warning[test.warning-a]: automations do not fire in fctl v1
+runners: error[test.error-a]: directory is empty
+workers/build/worker.md:3:5: error[test.error-a]: runner "gpu" does not exist
+  hint: declared runners: linux
+workers/x/worker.md:1:1: error[test.error-a]: expected one of:
+  - model
+  - harness
+  hint: set either model or harness,
+        not both
