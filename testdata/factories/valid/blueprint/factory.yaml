@@ -1,0 +1,74 @@
+schemaVersion: "0.2.0"
+name: blueprint-edge-cases
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: triage
+        when: Always.
+  stages:
+    triage:
+      worker: foreman                 # foreman runs a root stage inline
+      prompt:
+        file: prompts/triage.md       # prompt file outside stages/
+      gates:
+        scope_check:                  # gate without when: always opens
+          prompt: Confirm the scope before work starts.
+          outputs: "'ok' to continue, or 'stop'."
+      to:
+        - stage: build
+          when: The gate answered 'ok'.
+        - stage: triage               # self-loop
+          when: The scope is still unclear.
+        - stage: build                # repeated target
+          when: Anything else.
+    build:
+      worker: builder                 # child run that drives a nested scope
+      start:
+        to: code
+      stages:
+        code:
+          worker: builder             # inline in builder's scope
+          prompt:
+            file: stages/../stages/code.md   # .. that stays inside the root
+          to: review
+        review:
+          worker: reviewer            # two levels of nesting, no repeat
+          start:
+            to: inspect
+          stages:
+            inspect:
+              worker: reviewer
+              prompt: Inspect the diff.
+              to: end
+          to:
+            - stage: code
+              when: Changes were requested.
+            - stage: end
+              when: The change is approved.
+      to: handoff
+    test:                             # disconnected nested scope, also staffed by builder
+      worker: builder
+      start:
+        to: run
+      stages:
+        run:
+          worker: builder
+          prompt: Run the full test suite.
+          to: end
+      to: handoff
+    handoff:
+      worker: foreman
+      prompt: Report the result.
+      to: end
+    hotfix:                           # disconnected leaf, entered by automations
+      worker: builder
+      prompt: Apply an urgent fix.
+      to: handoff

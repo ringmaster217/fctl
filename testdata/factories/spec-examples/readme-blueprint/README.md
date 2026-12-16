@@ -1,0 +1,1 @@
+Transcribed from `README.md`, section "2. Structuring the flow of work with Blueprints" (the YAML block on lines 88-132), of warpdotdev/open-factory-spec at commit b1eb020dfc8de1c475c6bfdc8d2a9b6274370785. The factory keys around `blueprint` and the two worker files are added so the tree is a complete factory.

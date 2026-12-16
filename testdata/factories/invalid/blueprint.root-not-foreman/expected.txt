@@ -1,0 +1,2 @@
+factory.yaml:11:11: error[blueprint.root-not-foreman]: the root scope's worker "builder" is not the foreman (its workerRole is "implement")
+  hint: set blueprint worker to "foreman", the worker with workerRole: foreman

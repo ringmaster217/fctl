@@ -45,12 +45,12 @@ func TestInvariantsAutomations(t *testing.T) {
     to: outer
   stages:
     outer:
-      worker: foreman
+      worker: builder
       start:
         to: inner
       stages:
         inner:
-          worker: foreman
+          worker: builder
           prompt: Do it.
           to: end
       to: end
@@ -71,7 +71,7 @@ func TestInvariantsAutomations(t *testing.T) {
 	runInvCases(t, []invCase{
 		{name: "stage with blueprint extends", files: tree(merge(map[string]string{"factory.yaml": string(extendsBP)}, at("a", stageAuto("anything")))), want: []string{}},
 		{name: "stage under imported scope", files: tree(merge(map[string]string{"factory.yaml": importedScope}, at("a", stageAuto("anything")))), want: []string{}},
-		{name: "nested stage", files: tree(merge(map[string]string{"factory.yaml": nestedBP}, at("a", stageAuto("inner")))), want: []string{}},
+		{name: "nested stage", files: tree(merge(map[string]string{"factory.yaml": nestedBP}, at("a", stageAuto("inner")), map[string]string{"workers/builder/worker.md": builderMD})), want: []string{}},
 		{name: "neither worker nor stage", files: tree(at("a", autoMD("triggers:\n"+gh))), want: []string{}},
 		{name: "no blueprint only reports no-blueprint", files: tree(at("a", stageAuto("triage"))),
 			want: []string{"automation.no-blueprint automations/a/automation.md:2"}},

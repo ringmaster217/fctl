@@ -1,0 +1,2 @@
+factory.yaml:16:15: error[blueprint.worker-not-found]: stage "build" is staffed by worker "bulider", which does not exist
+  hint: did you mean "builder"?

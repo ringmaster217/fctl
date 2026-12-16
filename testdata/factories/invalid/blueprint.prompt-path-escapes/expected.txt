@@ -1,0 +1,2 @@
+factory.yaml:18:15: error[blueprint.prompt-path-escapes]: prompt file "../shared/triage.md" is outside the factory root
+  hint: move the file into the factory, conventionally as "stages/triage.md"; fctl reads nothing outside the root

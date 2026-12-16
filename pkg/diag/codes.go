@@ -180,3 +180,31 @@ var (
 	// BenchmarkConfigurationWorkerNotFound is reported when a configuration overrides a worker that does not exist.
 	BenchmarkConfigurationWorkerNotFound = define("benchmark.configuration-worker-not-found", Error, "configuration overrides a worker that does not exist")
 )
+
+// Codes for blueprint graph rules (SPEC §5.3, pkg/validate/invariants_blueprint.go).
+var (
+	// BlueprintRootNotForeman is reported when the root scope's worker exists but is not the foreman.
+	BlueprintRootNotForeman = define("blueprint.root-not-foreman", Error, "the blueprint's root worker is not the foreman")
+	// BlueprintWorkerNotFound is reported when the root scope or a stage names a local worker that does not exist.
+	BlueprintWorkerNotFound = define("blueprint.worker-not-found", Error, "blueprint names a worker that does not exist")
+	// BlueprintStageNameDuplicate is reported for each stage that reuses a name from another scope.
+	BlueprintStageNameDuplicate = define("blueprint.stage-name-duplicate", Error, "two stages in the blueprint share a name")
+	// BlueprintPromptPathAbsolute is reported when a leaf's prompt file path is absolute.
+	BlueprintPromptPathAbsolute = define("blueprint.prompt-path-absolute", Error, "stage prompt file path is absolute")
+	// BlueprintPromptPathEscapes is reported when a leaf's prompt file path uses .. to leave the factory root.
+	BlueprintPromptPathEscapes = define("blueprint.prompt-path-escapes", Error, "stage prompt file path leaves the factory root")
+	// BlueprintPromptFileMissing is reported when a leaf's prompt file is not a regular file inside the root (missing, a directory, or behind a symlink).
+	BlueprintPromptFileMissing = define("blueprint.prompt-file-missing", Error, "stage prompt file does not exist")
+	// BlueprintForemanNested is reported when the root scope's worker drives a nested scope or runs a stage inside one.
+	BlueprintForemanNested = define("blueprint.foreman-nested", Error, "the root worker is staffed inside a nested scope")
+	// BlueprintContainmentCycle is reported for a nested scope staffed by the worker of an enclosing scope.
+	BlueprintContainmentCycle = define("blueprint.containment-cycle", Error, "a nested scope is staffed by the worker of an enclosing scope")
+	// BlueprintStartToEnd is reported when a scope's start targets end.
+	BlueprintStartToEnd = define("blueprint.start-to-end", Error, "a scope's start targets end")
+	// BlueprintEdgeNotSibling is reported when an edge targets a stage that is in another scope.
+	BlueprintEdgeNotSibling = define("blueprint.edge-not-sibling", Error, "edge targets a stage in another scope")
+	// BlueprintEdgeTargetUnknown is reported when an edge targets a name that is no stage in the blueprint.
+	BlueprintEdgeTargetUnknown = define("blueprint.edge-target-unknown", Error, "edge targets a stage that does not exist")
+	// BlueprintEndUnreachable is reported when no path leads from a scope's start to end.
+	BlueprintEndUnreachable = define("blueprint.end-unreachable", Error, "no path from a scope's start reaches end")
+)

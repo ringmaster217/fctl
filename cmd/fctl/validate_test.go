@@ -19,20 +19,25 @@ func runValidate(t *testing.T, args ...string) (code int, stdout, stderr string)
 }
 
 func TestValidateValidCorpus(t *testing.T) {
-	dirs, err := os.ReadDir(filepath.Join(corpus, "valid"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range dirs {
-		if !d.IsDir() {
+	for _, group := range []string{"valid", "spec-examples"} {
+		dirs, err := os.ReadDir(filepath.Join(corpus, group))
+		if os.IsNotExist(err) {
 			continue
 		}
-		t.Run(d.Name(), func(t *testing.T) {
-			code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, "valid", d.Name()))
-			if code != 0 || stdout != "" {
-				t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range dirs {
+			if !d.IsDir() {
+				continue
 			}
-		})
+			t.Run(group+"/"+d.Name(), func(t *testing.T) {
+				code, stdout, stderr := runValidate(t, "validate", "--factory", filepath.Join(corpus, group, d.Name()))
+				if code != 0 || stdout != "" {
+					t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
+				}
+			})
+		}
 	}
 }
 

@@ -145,7 +145,7 @@ func runInvCases(t *testing.T, cases []invCase) {
 	}
 }
 
-var invariantDomains = []string{"repo", "worker", "runner", "automation", "webhook", "scorer", "benchmark"}
+var invariantDomains = []string{"repo", "worker", "runner", "automation", "webhook", "scorer", "benchmark", "blueprint"}
 
 func TestInvariantRegistry(t *testing.T) {
 	seen := map[diag.Code]bool{}
@@ -164,8 +164,8 @@ func TestInvariantRegistry(t *testing.T) {
 			t.Errorf("code %q is registered but no invariant emits it", info.Code)
 		}
 	}
-	if len(invariants) != 31 {
-		t.Errorf("len(invariants) = %d, want 31", len(invariants))
+	if len(invariants) != 43 {
+		t.Errorf("len(invariants) = %d, want 43", len(invariants))
 	}
 }
 
@@ -174,12 +174,17 @@ func isInvariantCode(name string) bool {
 }
 
 func TestInvariantsValidCorpus(t *testing.T) {
-	for _, name := range subdirs(t, corpus+"/valid") {
-		t.Run(name, func(t *testing.T) {
-			if ds := pipelineInvariants(t, filepath.Join(corpus, "valid", name)); len(ds) != 0 {
-				t.Errorf("valid tree has diagnostics:\n%s", renderDiags(t, ds))
-			}
-		})
+	for _, group := range []string{"valid", "spec-examples"} {
+		if _, err := os.Stat(filepath.Join(corpus, group)); err != nil {
+			continue
+		}
+		for _, name := range subdirs(t, filepath.Join(corpus, group)) {
+			t.Run(group+"/"+name, func(t *testing.T) {
+				if ds := pipelineInvariants(t, filepath.Join(corpus, group, name)); len(ds) != 0 {
+					t.Errorf("valid tree has diagnostics:\n%s", renderDiags(t, ds))
+				}
+			})
+		}
 	}
 }
 

@@ -9,8 +9,8 @@ import (
 )
 
 // Invariants checks the cross-file rules of SPEC §5 that the JSON schemas
-// cannot express and reports every violation to c. Blueprint graph rules are
-// checked by pkg/blueprint. f must come from spec.Assemble: files that failed
+// cannot express and reports every violation to c. Blueprint graph rules (SPEC §5.3) are
+// checked here too, on the model from pkg/blueprint. f must come from spec.Assemble: files that failed
 // parsing or schema validation are absent from it, and each check skips what
 // it cannot decide without them. All checks run, so one call reports every
 // problem.
@@ -43,6 +43,18 @@ var invariants = []invariant{
 	{diag.WorkerSpawnableUnknown, false, checkSpawnableByNames},
 	{diag.WorkerSpawnableWithBlueprint, true, checkSpawnableByWithBlueprint},
 	{diag.RunnerNotFound, false, checkRunnerRefs},
+	{diag.BlueprintRootNotForeman, true, checkBlueprintRootForeman},
+	{diag.BlueprintWorkerNotFound, true, checkBlueprintWorkers},
+	{diag.BlueprintStageNameDuplicate, true, checkStageNamesUnique},
+	{diag.BlueprintPromptPathAbsolute, true, checkPromptPathAbsolute},
+	{diag.BlueprintPromptPathEscapes, true, checkPromptPathEscapes},
+	{diag.BlueprintPromptFileMissing, true, checkPromptFileExists},
+	{diag.BlueprintForemanNested, true, checkForemanNotNested},
+	{diag.BlueprintContainmentCycle, true, checkContainmentAcyclic},
+	{diag.BlueprintStartToEnd, true, checkStartNotEnd},
+	{diag.BlueprintEdgeNotSibling, true, checkEdgeTargetsSiblings},
+	{diag.BlueprintEdgeTargetUnknown, true, checkEdgeTargetsExist},
+	{diag.BlueprintEndUnreachable, true, checkEndReachable},
 	{diag.AutomationWorkerNotFound, false, checkAutomationWorker},
 	{diag.AutomationNoBlueprint, true, checkAutomationStageBlueprint},
 	{diag.AutomationStageNotFound, true, checkAutomationStage},

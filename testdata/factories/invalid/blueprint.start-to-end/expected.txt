@@ -1,0 +1,2 @@
+factory.yaml:16:16: error[blueprint.start-to-end]: the start of the root scope cannot target end; start must lead to a stage in the same scope
+  hint: name a stage of the root scope here; only stage edges may target end

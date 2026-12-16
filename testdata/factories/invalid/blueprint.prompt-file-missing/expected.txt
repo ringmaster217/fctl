@@ -1,0 +1,2 @@
+factory.yaml:18:15: error[blueprint.prompt-file-missing]: prompt file "stages/traige.md" does not exist
+  hint: did you mean "stages/triage.md"?
