@@ -1,0 +1,14 @@
+name: Stage bench
+stage: implement
+correctnessScorer:
+  model: claude-haiku-4-5
+  runner: linux
+configurations:
+  - name: two-workers
+    workers:
+      - worker: builder
+        model: claude-opus-4-1
+      - worker: foreman
+        model: claude-sonnet-4-5
+tasks:
+  - cache-bug

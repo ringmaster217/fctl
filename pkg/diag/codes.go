@@ -64,8 +64,9 @@ func Lookup(c Code) (CodeInfo, bool) {
 //	// TreeSymlinkSkipped is reported for each symlink the walk skips.
 //	var TreeSymlinkSkipped = define("tree.symlink-skipped", Warning, "symlink not followed")
 //
-// Then add an invalid/<code>/ fixture with an expected.txt (T16). The
-// coverage gate fails until it exists.
+// Then add an invalid/<code>/ fixture and run `make update-golden` to write
+// its expected.txt. The coverage gate (internal/corpus TestCoverageGate) fails
+// until the fixture exists.
 
 // Codes for tree discovery (pkg/spec/tree.go).
 var (

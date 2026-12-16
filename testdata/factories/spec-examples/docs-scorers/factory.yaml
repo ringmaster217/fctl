@@ -1,0 +1,22 @@
+schemaVersion: "0.2.0"
+name: docs-scorers
+repositories:
+  - owner: acme-eng
+    name: storefront
+  - owner: acme-eng
+    name: payments-api
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+scorerDefaults:
+  model: claude-haiku-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: Implement the change, run tests and linters, and open a pull request.
+      to: end

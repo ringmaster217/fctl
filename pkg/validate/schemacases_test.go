@@ -106,7 +106,6 @@ func TestSchemasInvalidCorpus(t *testing.T) {
 					t.Errorf("unexpected code %s: %s", d.Code, d.Message)
 				}
 			}
-			goldenAssert(t, filepath.Join(dir, "expected.txt"), renderDiags(t, ds))
 		})
 	}
 	if schemaDirs != 7 {

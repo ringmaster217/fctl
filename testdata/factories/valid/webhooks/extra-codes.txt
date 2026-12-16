@@ -1,0 +1,2 @@
+# Enabled webhooks warn that they will not fire in v1.
+policy.webhook-will-not-fire

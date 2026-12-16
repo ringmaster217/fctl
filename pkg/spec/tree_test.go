@@ -81,7 +81,6 @@ func TestDiscoverInvalidCorpus(t *testing.T) {
 					t.Errorf("unexpected code %s: %s", d.Code, d.Message)
 				}
 			}
-			golden.Assert(t, filepath.Join(dir, "expected.txt"), renderDiags(t, ds))
 		})
 	}
 }

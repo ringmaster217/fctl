@@ -1,0 +1,1 @@
+Automations by dispatch target (default foreman, `worker`, `stage`) and per-run override (`model` shorthand, sparse `harness`, cleared values, `runner`, `requiredRepos`), and by trigger provider (github, linear, webhook, slack, jira, schedule). The schedule automation is enabled, so the tree warns (`extra-codes.txt`); the others are disabled.

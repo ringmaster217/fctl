@@ -1,0 +1,12 @@
+description: Large arm64 build sandbox.
+instanceShape:
+  vcpus: 16
+  memoryGb: 64
+capabilities:
+  computerUse: false
+platform:
+  os: linux
+  arch: aarch64
+  linux:
+    dockerImage: ghcr.io/acme/build:1.2
+    registryCredentialSecretName: REGISTRY_TOKEN

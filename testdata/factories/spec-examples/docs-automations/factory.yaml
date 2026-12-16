@@ -1,0 +1,11 @@
+schemaVersion: "0.2.0"
+name: docs-automations
+repositories:
+  - owner: acme-eng
+    name: storefront
+  - owner: acme-eng
+    name: payments-api
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5

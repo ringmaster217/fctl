@@ -1,0 +1,3 @@
+authMode: token
+secretName: BEARER_TOKEN
+deliveryIdHeader: X-Request-Id

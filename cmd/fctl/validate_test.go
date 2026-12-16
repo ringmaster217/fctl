@@ -170,3 +170,56 @@ func TestValidateMissingDirectory(t *testing.T) {
 		t.Fatalf("code=%d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 }
+
+// TestValidateInvalidCorpus runs the CLI on every invalid fixture: stdout
+// starts with expected.txt, the exit code is 1 when the target or an extra
+// code is an error (else 0), and --strict always exits 1.
+func TestValidateInvalidCorpus(t *testing.T) {
+	dirs, err := os.ReadDir(filepath.Join(corpus, "invalid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		t.Run(d.Name(), func(t *testing.T) {
+			dir := filepath.Join(corpus, "invalid", d.Name())
+			want, err := os.ReadFile(filepath.Join(dir, "expected.txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			extras, err := fixtures.ExtraCodes(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantExit := 0
+			for _, c := range append([]diag.Code{diag.Code(d.Name())}, extras...) {
+				if info, ok := diag.Lookup(c); ok && info.Severity == diag.Error {
+					wantExit = 1
+				}
+			}
+			code, stdout, stderr := runValidate(t, "validate", "--factory", dir)
+			if code != wantExit {
+				t.Errorf("exit = %d, want %d", code, wantExit)
+			}
+			if stderr != "" {
+				t.Errorf("stderr = %q", stderr)
+			}
+			rest, ok := strings.CutPrefix(stdout, string(want)+"\n")
+			if !ok {
+				t.Fatalf("stdout does not start with expected.txt\n--- want ---\n%s--- got ---\n%s", want, stdout)
+			}
+			prefix := "valid: "
+			if wantExit == 1 {
+				prefix = "invalid: "
+			}
+			if !strings.HasPrefix(rest, prefix) {
+				t.Errorf("summary line = %q, want prefix %q", rest, prefix)
+			}
+			if code, _, _ := runValidate(t, "validate", "--strict", "--factory", dir); code != 1 {
+				t.Errorf("--strict exit = %d, want 1", code)
+			}
+		})
+	}
+}

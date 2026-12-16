@@ -1,0 +1,11 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_implement [label="implement\nchild run: implementer", shape=box, peripheries=2];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_implement;
+    s1_implement -> root_end;
+}

@@ -1,0 +1,1 @@
+Runner variants: the minimal runner, an arm64 runner with `instanceShape`, `capabilities`, a registry credential and a description, and a runner with `setupCommands` (including a null item, which the schema allows) on x86_64. Workers use them at defaults, per worker and cleared (`runner: null`); `scorerDefaults.runner` names one too.

@@ -1,0 +1,1 @@
+Transcribed from `docs/webhooks.md`, section "Example" (the YAML block on lines 13-19) of warpdotdev/open-factory-spec at commit b1eb020dfc8de1c475c6bfdc8d2a9b6274370785. Added so the tree is a complete factory: `factory.yaml` and `workers/foreman/worker.md`. The webhook is enabled, so the tree warns that it will not receive deliveries in v1 (`extra-codes.txt`).

@@ -1,7 +1,6 @@
 package validate
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -41,54 +40,6 @@ func TestSummaryPasses(t *testing.T) {
 		}
 		if got := tt.s.Passes(true); got != tt.tight {
 			t.Errorf("%+v Passes(true) = %v", tt.s, got)
-		}
-	}
-}
-
-// TestRunInvalidCorpus checks Run reproduces every expected.txt. The per-domain
-// corpus tests write those files, so this one only reads them.
-func TestRunInvalidCorpus(t *testing.T) {
-	for _, name := range subdirs(t, filepath.Join(corpus, "invalid")) {
-		t.Run(name, func(t *testing.T) {
-			dir := filepath.Join(corpus, "invalid", name)
-			r, err := Run(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			want, err := os.ReadFile(filepath.Join(dir, "expected.txt"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := renderDiags(t, r.Diagnostics); string(got) != string(want) {
-				t.Errorf("full pipeline output differs from %s (expected.txt is written by the per-domain corpus tests; they must agree)\n--- want ---\n%s--- got ---\n%s", dir, want, got)
-			}
-			if r.Summary.Errors == 0 && r.Summary.Warnings == 0 {
-				t.Error("no diagnostics")
-			}
-		})
-	}
-}
-
-func TestRunValidCorpus(t *testing.T) {
-	for _, group := range []string{"valid", "spec-examples"} {
-		for _, name := range subdirs(t, filepath.Join(corpus, group)) {
-			t.Run(group+"/"+name, func(t *testing.T) {
-				dir := filepath.Join(corpus, group, name)
-				r, err := Run(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if r.Summary.Errors != 0 {
-					t.Errorf("errors:\n%s", renderDiags(t, r.Diagnostics))
-				}
-				extras, err := fixtures.ExtraCodes(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, p := range fixtures.Check("", extras, fixtures.Codes(r.Diagnostics)) {
-					t.Error(p)
-				}
-			})
 		}
 	}
 }
@@ -144,6 +95,10 @@ func TestRunNoCascade(t *testing.T) {
 			"factory.yaml":              "schemaVersion: \"0.2.0\"\nname: 5\nrepositories:\n  - owner: acme\n    name: app\nworkerDefaults:\n  harness:\n    type: claude-code\n    model: claude-sonnet-4-5\n",
 			"workers/builder/worker.md": "---\nworkerRole: implement\nrunner: ghost\n---\nYou build.\n",
 		}), []diag.Code{"schema.wrong-type", "runner.not-found"}},
+		{"definition missing still reports references (accepted, T13)", tree(map[string]string{
+			"workers/builder/skills/x/SKILL.md": "A skill.\n",
+			"automations/go/automation.md":      automation,
+		}), []diag.Code{"tree.definition-missing", "automation.worker-not-found"}},
 		{"unsupported version", tree(map[string]string{
 			"factory.yaml":              "schemaVersion: \"0.3.0\"\nname: x\n",
 			"workers/builder/worker.md": badBuilder,

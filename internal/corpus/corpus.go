@@ -1,5 +1,9 @@
 // Package corpus reads the per-tree metadata of the fixture corpus in
 // testdata/factories, so every package's corpus tests apply the same rules.
+//
+// The corpus runner (the only writer of invalid/<code>/expected.txt), the
+// coverage gate, the layout test and the spec-example source test live in this
+// package's gate_test.go.
 package corpus
 
 import (

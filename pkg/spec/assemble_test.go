@@ -16,6 +16,7 @@ import (
 
 const (
 	validDir   = "../../testdata/factories/valid"
+	specExDir  = "../../testdata/factories/spec-examples"
 	invalidDir = "../../testdata/factories/invalid"
 	decodeDir  = "testdata/decode"
 )
@@ -57,7 +58,7 @@ func load(t *testing.T, dir string) (*spec.Factory, []*spec.Document) {
 func corpusDirs(t *testing.T) []string {
 	t.Helper()
 	var dirs []string
-	for _, root := range []string{validDir, decodeDir} {
+	for _, root := range []string{validDir, specExDir, decodeDir} {
 		ents, err := os.ReadDir(root)
 		if err != nil {
 			t.Fatal(err)

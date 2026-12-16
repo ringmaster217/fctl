@@ -14,6 +14,8 @@ M0 turns `fctl` into a working validator. It loads a factory tree, checks it aga
 - The YAML examples in the spec's README and `docs/` load as valid fixtures.
 - `fctl init` output passes `fctl validate`, and `fctl graph` output matches golden files for every blueprint fixture.
 
+**Status (2026-12-16): M0 is complete.** The coverage gate (`internal/corpus` `TestCoverageGate`) passes with 79 registered codes and 79 invalid fixtures, every `valid/` (15) and `spec-examples/` (10) tree validates, `fctl init` output validates with no diagnostics, and graph goldens cover all 30 blueprint trees in both formats. Two manual checks from T14 are still pending: the GitHub Mermaid render check and the Graphviz syntax check (see T14's decisions for the steps). Record their date and result there when done.
+
 ## What the spec repo tells us
 
 These facts come from reading `warpdotdev/open-factory-spec` at commit `b1eb020dfc8de1c475c6bfdc8d2a9b6274370785` (Dec 14, 2026). They shape the tasks below.
@@ -443,6 +445,16 @@ Keep these checks apart from the spec invariants. They describe what this runtim
 - A golden runner walks the corpus and supports `make update-golden` (sets `FCTL_UPDATE_GOLDEN=1`; an env var because `go test ./... -update` fails in packages that do not define the flag).
 - **Coverage gate:** a test lists every code in the T3 registry and fails if any code lacks an `invalid/` fixture. This makes "every invalid fixture reports the expected error" checkable.
 - Each task above adds its own fixtures in the same change. T16's own time covers the runner, the gate and the spec-example transcription.
+
+- Decisions made while building:
+  - One golden runner: `internal/corpus/gate_test.go` (package `corpus_test`, because `pkg/validate`'s tests import `internal/corpus`) runs `validate.Run` on every tree. `TestCorpusInvalid` is the only writer of `invalid/<code>/expected.txt`; `TestCorpusValid` covers `valid/` and `spec-examples/`. The six per-domain invalid-corpus tests in `pkg/spec` and `pkg/validate` keep their stage-specific checks and count assertions but no longer write; `TestRunInvalidCorpus` and `TestRunValidCorpus` moved into the runner. Regenerating after the move changed no `expected.txt`.
+  - Coverage gate `TestCoverageGate`: every code in `diag.Codes()` has `invalid/<code>/expected.txt` reporting it, and every `invalid/` directory names a registered code. No exemption list: a code no tree can produce should not be registered (I/O failures stay Go errors, exit 2). The five warning codes are covered like errors; their fixtures exit 0 under `fctl validate` and 1 under `--strict`. At T16: 79 codes (74 errors, 5 warnings), 79 fixtures, none missing, so T16 added no invalid fixture and no code. Negative checks run and reverted: a renamed fixture directory, an extra `invalid/` directory, a dummy registered code, an `expected.txt` in a valid tree and a stray file at the corpus root each fail the right test.
+  - `TestCorpusLayout` allows only `README.md` and the three groups at the corpus root and only tree directories and `README.md` at a group root; valid trees may not have `expected.txt`.
+  - `cmd/fctl` `TestValidateInvalidCorpus` runs the CLI on every invalid fixture: stdout starts with `expected.txt`, exit 1 when the target or an extra code is an error (else 0), and 1 under `--strict`. This makes plan.md's "reports the expected error for every invalid one" literal.
+  - `valid/` gained one tree per resource type: `minimal` (factory), `workers`, `automations`, `runners`, `webhooks`, `scorers`, `benchmarks`, `skills` (blueprint already had one). Each covers variants kitchen-sink cannot hold at once (every workerRole, spawnableBy forms, model shorthand vs sparse harness, each trigger provider and dispatch target, aarch64 and setupCommands with a null item, every authMode, each scorer and suite target kind, both startingRepoRefs forms, skill shadowing). All validated on the first run; no value had to be adjusted.
+  - `spec-examples/` holds every YAML snippet of README.md and docs/*.md that fctl v1 accepts (10 trees), indexed in `spec-examples/README.md` with file, section and lines. Excluded: README.md's directory diagram (not YAML), docs/workers.md's `extends` example (`policy.worker-extends-unsupported`) and docs/blueprints.md's imported-scope example (`policy.imported-scope-unsupported`); docs/factory.md is transcribed without its `hooks` block (`policy.hooks-unsupported`). Files were copied with `sed` line ranges, not retyped. docs/runners.md's runner is the `runners/linux-standard.yaml` scaffolding for docs-factory and docs-workers. `TestSpecExampleSources` ties every tree README and the index to the commit in `pkg/spec/schemas/0.2.0/UPSTREAM`, so a schema refresh forces a re-check of the examples. `pkg/spec`'s decoder tests now also walk `spec-examples/`.
+  - The accepted `tree.definition-missing` cascade (T13) is unchanged and pinned by a `TestRunNoCascade` row.
+  - Graph goldens grew to 30 trees (60 files); the two pending T14 manual checks are listed under Goal.
 
 **Done when:** the coverage gate passes, which is M0's exit condition.
 

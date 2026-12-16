@@ -1,0 +1,1 @@
+Benchmark suites by target kind (worker, stage, whole task), configurations with no overrides, a full harness override and the `model:` shorthand, both `startingRepoRefs` forms (string and object, the object naming an owner with a slash), a block-scalar prompt, task tags, and a stage suite's `correctnessScorer`. The task suite has no tasks.

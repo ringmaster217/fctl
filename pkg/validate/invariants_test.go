@@ -239,7 +239,6 @@ func TestInvariantsInvalidCorpus(t *testing.T) {
 			for _, p := range fixtures.Check(diag.Code(name), extras, fixtures.Codes(ds)) {
 				t.Error(p)
 			}
-			goldenAssert(t, filepath.Join(dir, "expected.txt"), renderDiags(t, ds))
 		})
 	}
 	if n != len(invariants) {

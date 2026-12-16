@@ -1,0 +1,16 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_implement [label="implement\nchild run: builder", shape=box, peripheries=2];
+        s2_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
+        s3_handoff [label="handoff\ninline: foreman", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_implement;
+    s1_implement -> s2_review;
+    s2_review -> s1_implement [label="(1) The reviewer asked for changes."];
+    s2_review -> s3_handoff [label="(2) The pull request is approved."];
+    s3_handoff -> root_end;
+}

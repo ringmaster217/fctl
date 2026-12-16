@@ -1,0 +1,1 @@
+Transcribed from `docs/skills.md`, section "Example" (the YAML block on lines 13-27) of warpdotdev/open-factory-spec at commit b1eb020dfc8de1c475c6bfdc8d2a9b6274370785. Added so the tree is a complete factory: `factory.yaml` and `workers/foreman/worker.md`. fctl does not parse `SKILL.md`, so this checks the tree layout only.

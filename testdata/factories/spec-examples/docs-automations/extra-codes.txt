@@ -1,0 +1,2 @@
+# The enabled automation warns that it will not fire in v1.
+policy.automation-will-not-fire

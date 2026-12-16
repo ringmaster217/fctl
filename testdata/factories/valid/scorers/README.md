@@ -1,0 +1,1 @@
+Scorers by target (workers, stages, whole task) with a three-stage blueprint that has a review loop. Covers scorer defaults (model, runner, secrets, MCP server), the sparse and cleared per-scorer overrides, label descriptions, a fractional `samplingRate`, and `passingScore` values with scores on both sides.

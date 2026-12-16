@@ -1,0 +1,1 @@
+Skills at both levels: factory-wide (`lint`, `review`), a worker-local `review` that shadows the factory one for `builder`, a worker-local `triage`, and a script inside a skill directory (skill content, not a definition). fctl does not parse `SKILL.md`.
