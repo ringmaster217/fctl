@@ -10,7 +10,7 @@ All licenses below are permissive (MIT, BSD-3-Clause or Apache-2.0). None needs 
 | --- | --- | --- | --- | --- | --- |
 | `github.com/spf13/cobra` | v1.10.2 | 2025-12-03 | Apache-2.0 | T1 (in `go.mod`) | Pulls in `spf13/pflag` and, on Windows, `inconshreveable/mousetrap`. |
 | `go.yaml.in/yaml/v3` | v3.0.6 | 2026-10-13 | MIT | T5 | **Replaces `gopkg.in/yaml.v3`** (see below). |
-| `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.3 | 2026-06-28 | Apache-2.0 | T2 | JSON Schema 2020-12. |
+| `github.com/santhosh-tekuri/jsonschema/v6` | v6.0.3 | 2026-06-28 | Apache-2.0 | T2 (in `go.mod`) | JSON Schema 2020-12. Pulls in `golang.org/x/text` v0.14.0 (BSD-3-Clause, transitive). |
 | `github.com/moby/moby/client` | v0.6.4 | 2026-12-10 | Apache-2.0 | M1 | **Replaces `github.com/docker/docker/client`** (see below). |
 | `github.com/google/go-github/v93` | v93.0.0 | 2026-10-15 | BSD-3-Clause | M1 | Import path carries the major version. plan.md's `github.com/google/go-github` has no version suffix, which would resolve to a stale v17. |
 | `github.com/anthropics/anthropic-sdk-go` | v1.84.0 | 2026-10-20 | MIT | After v1 | Only needed for the API backend of `pkg/llm`. |
@@ -23,6 +23,9 @@ All licenses below are permissive (MIT, BSD-3-Clause or Apache-2.0). None needs 
 - **Docker client:** `github.com/docker/docker` is still published as `v28.5.2+incompatible`. The Moby project now publishes the client as its own module, `github.com/moby/moby/client`, which is the one to use. It is still v0.x, so expect API changes between releases; M1 should pin it and isolate it behind `pkg/sandbox`.
 - **go-github:** use the versioned import path `github.com/google/go-github/v93`. Majors are released often, so M1 should re-check the latest major when it adds the dependency.
 
-## T1 adds only
+## What each task adds
 
-`github.com/spf13/cobra`. `go mod tidy` removes modules that nothing imports, so each later task adds its own dependency in the change that first uses it.
+`go mod tidy` removes modules that nothing imports, so each task adds its own dependency in the change that first uses it.
+
+- **T1:** `github.com/spf13/cobra`.
+- **T2:** `github.com/santhosh-tekuri/jsonschema/v6` (and transitively `golang.org/x/text`).
