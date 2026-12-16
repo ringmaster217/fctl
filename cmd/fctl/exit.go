@@ -32,6 +32,19 @@ func invalidFactoryReported() error {
 	return fmt.Errorf("%w (%w)", errInvalidFactory, errReported)
 }
 
+// failure is an error that exits 1 and prints only its own message, without
+// the "invalid factory:" prefix: the command cannot do what was asked with
+// this factory (fctl graph on a factory without a blueprint, or one it refuses
+// to draw).
+type failure struct{ err error }
+
+func (f failure) Error() string   { return f.err.Error() }
+func (f failure) Unwrap() []error { return []error{f.err, errInvalidFactory} }
+
+// failed wraps err so that run prints it as is and exits 1. failed(errReported)
+// exits 1 and prints nothing.
+func failed(err error) error { return failure{err} }
+
 // exitCode maps the error returned by command execution to a process exit code.
 func exitCode(err error) int {
 	switch {

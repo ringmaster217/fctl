@@ -40,9 +40,11 @@ func newRootCmd(stdin io.Reader, stdout, stderr io.Writer) (*cobra.Command, *glo
 		Use:   "fctl",
 		Short: "Validate and run Open Factory Spec factories",
 		Long: `fctl loads a factory tree, validates it against the Open Factory Spec
-(v0.2.0) and fctl's own v1 limits, and shows what each worker will run with.
+(v0.2.0) and fctl's own v1 limits, shows what each worker will run with, and
+draws the blueprint as a diagram.
 
-Exit codes: 0 valid, 1 invalid factory, 2 usage or internal error.`,
+Exit codes: 0 success, 1 invalid factory (or, for graph, nothing it can draw),
+2 usage or internal error.`,
 		Version:       buildVersion(),
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
@@ -70,6 +72,7 @@ Exit codes: 0 valid, 1 invalid factory, 2 usage or internal error.`,
 		return []string{outputText, outputJSON}, cobra.ShellCompDirectiveNoFileComp
 	})
 	cmd.AddCommand(newValidateCmd(gf))
+	cmd.AddCommand(newGraphCmd(gf))
 	return cmd, gf
 }
 

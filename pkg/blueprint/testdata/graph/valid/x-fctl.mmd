@@ -1,0 +1,18 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage("triage<br/>inline: foreman")
+        subgraph s2_build["build, driven by builder (child run)"]
+            s2_build_start(["start"])
+            s3_implement("implement<br/>inline: builder")
+            s4_review[["review<br/>child run: reviewer"]]
+            s2_build_end(["end"])
+        end
+        root_end(["end"])
+    end
+    root_start --> s1_triage
+    s1_triage --> s2_build_start
+    s2_build_end --> root_end
+    s2_build_start --> s3_implement
+    s3_implement --> s4_review
+    s4_review --> s2_build_end

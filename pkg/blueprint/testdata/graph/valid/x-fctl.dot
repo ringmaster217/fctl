@@ -1,0 +1,22 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="triage\ninline: foreman", shape=box, style=rounded];
+        subgraph cluster_s2_build {
+            label="build, driven by builder (child run)";
+            s2_build_start [label="start", shape=oval];
+            s3_implement [label="implement\ninline: builder", shape=box, style=rounded];
+            s4_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
+            s2_build_end [label="end", shape=oval];
+        }
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage;
+    s1_triage -> s2_build_start;
+    s2_build_end -> root_end;
+    s2_build_start -> s3_implement;
+    s3_implement -> s4_review;
+    s4_review -> s2_build_end;
+}

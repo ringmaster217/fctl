@@ -1,0 +1,22 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="triage\nchild run: task-worker", shape=box, peripheries=2];
+        s2_spec [label="spec\nchild run: task-worker", shape=box, peripheries=2];
+        s2_spec_gate1 [label="gate 1: schema_signoff\nwhen: The proposed change modifies a\ndatabase schema or public API contract.", shape=note];
+        s3_implement [label="implement\nchild run: task-worker", shape=box, peripheries=2];
+        s4_handoff [label="handoff\ninline: foreman", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage;
+    s1_triage -> s2_spec [label="(1) A spec is needed, or the requester\nasked for one."];
+    s1_triage -> s3_implement [label="(2) Well-defined single-service change,\nno spec needed."];
+    s1_triage -> s4_handoff [label="(3) Simple question or unclear ask;\nrespond directly."];
+    s2_spec -> s3_implement [label="(1) The spec is approved and ready to\nbuild."];
+    s2_spec -> s2_spec [label="(2) The gate or requester returned\n'revise' with feedback. Keep revising."];
+    s3_implement -> s4_handoff;
+    s4_handoff -> root_end;
+    s2_spec -> s2_spec_gate1 [style=dotted, arrowhead=none];
+}

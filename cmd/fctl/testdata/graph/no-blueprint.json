@@ -1,0 +1,13 @@
+{
+  "summary": {
+    "valid": true,
+    "errors": 0,
+    "warnings": 0,
+    "files": 6
+  },
+  "diagnostics": [],
+  "format": "mermaid",
+  "force": false,
+  "diagram": null,
+  "reason": "factory.yaml has no blueprint, so there is nothing to draw"
+}

@@ -1,0 +1,27 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="Triage (triage)\ninline: foreman", shape=box, style=rounded];
+        subgraph cluster_s2_build {
+            label="build, driven by builder (child run)";
+            s2_build_start [label="start", shape=oval];
+            s3_plan [label="plan\ninline: builder", shape=box, style=rounded];
+            s3_plan_gate1 [label="gate 1: plan_signoff\nwhen: The plan touches a public API.", shape=note];
+            s4_code [label="code\ninline: builder", shape=box, style=rounded];
+            s2_build_end [label="end", shape=oval];
+        }
+        s5_handoff [label="handoff\ninline: foreman", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage;
+    s1_triage -> s2_build_start [label="(1) Work is needed."];
+    s1_triage -> s5_handoff [label="(2) Nothing to build."];
+    s2_build_end -> s5_handoff;
+    s5_handoff -> root_end;
+    s2_build_start -> s3_plan;
+    s3_plan -> s4_code;
+    s4_code -> s2_build_end;
+    s3_plan -> s3_plan_gate1 [style=dotted, arrowhead=none];
+}

@@ -309,7 +309,7 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | --- | --- | --- |
 | `fctl init` | Scaffold a minimal factory: `factory.yaml`, a foreman, one Linux runner | M0 |
 | `fctl validate [--strict] [--explain]` | Schema and invariant checks; `--strict` fails on warnings; `--explain` prints effective configs and their sources ([docs/validate.md](docs/validate.md)) | M0 |
-| `fctl graph [--format mermaid\|dot]` | Print the blueprint as a diagram | M0 |
+| `fctl graph [--format mermaid\|dot] [--force]` | Print the blueprint as a diagram; `--force` draws an invalid factory ([docs/graph.md](docs/graph.md)) | M0 |
 | `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images | M1 |
 | `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or the blueprint; `--worker`, `--stage`, `--start-at`, `--skip` | M1–M2 |
 | `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons and transcripts | M1 |

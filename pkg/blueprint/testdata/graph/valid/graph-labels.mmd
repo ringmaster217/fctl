@@ -1,0 +1,29 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_say__hi_____wave_("#96;Greet#96; the requester (say #34;hi#34; #38; #60;wave#62;)<br/>inline: foreman")
+        s1_say__hi_____wave__gate1{{"gate 1: sign-off #35;1<br/>always opens"}}
+        s1_say__hi_____wave__gate2{{"gate 2: wait for #60;QA#62;<br/>when: QA says #34;go#34;. Second line, which<br/>is joined to the first."}}
+        s2_End[["1#46; Wrap up (End)<br/>child run: builder"]]
+        subgraph s3_a_b["a b, driven by builder (child run)"]
+            s3_a_b_start(["start"])
+            s4_a_b("a-b<br/>inline: builder")
+            s3_a_b_end(["end"])
+            s3_a_b_gate1{{"gate 1: scope gate<br/>when: The nested scope finished."}}
+        end
+        s5_subgraph("subgraph<br/>inline: foreman")
+        s6_caf___("café ☕<br/>inline: foreman")
+        root_end(["end"])
+    end
+    root_start -->|"(1) Contains #34;quotes#34;, a #35;hash, 50#37; and<br/>#37;#37; signs; a pipe #124; and an arrow --#62;."| s1_say__hi_____wave_
+    s1_say__hi_____wave_ -->|"(1) Has a backslash \ in the middle and<br/>ends with one \"| s2_End
+    s1_say__hi_____wave_ -->|"(2)<br/>Supercalifragilisticexpialidociousandmorelettersuntilitislong<br/>wraps alone."| s3_a_b_start
+    s2_End --> root_end
+    s3_a_b_end --> s5_subgraph
+    s5_subgraph --> s6_caf___
+    s6_caf___ --> root_end
+    s3_a_b_start --> s4_a_b
+    s4_a_b --> s3_a_b_end
+    s1_say__hi_____wave_ -.- s1_say__hi_____wave__gate1
+    s1_say__hi_____wave_ -.- s1_say__hi_____wave__gate2
+    s3_a_b_end -.- s3_a_b_gate1

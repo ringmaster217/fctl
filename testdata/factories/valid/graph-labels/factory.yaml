@@ -1,0 +1,63 @@
+schemaVersion: "0.2.0"
+name: graph-labels
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: 'say "hi" & <wave>'
+        when: 'Contains "quotes", a #hash, 50% and %% signs; a pipe | and an arrow -->.'
+  stages:
+    'say "hi" & <wave>':
+      displayName: "`Greet` the requester"
+      worker: foreman
+      prompt: Greet the requester.
+      gates:
+        "sign-off #1":
+          prompt: Approve?
+          outputs: yes or no
+        'wait for <QA>':
+          when: |
+            QA says "go".
+            Second line, which is joined to the first.
+          prompt: Ready?
+          outputs: go or wait
+      to:
+        - stage: End
+          when: 'Has a backslash \ in the middle and ends with one \'
+        - stage: a b
+          when: Supercalifragilisticexpialidociousandmorelettersuntilitislong wraps alone.
+    End:
+      displayName: "1. Wrap up"
+      worker: builder
+      prompt: Capitalised End is a legal stage name.
+      to: end
+    a b:
+      worker: builder
+      start:
+        to: a-b
+      stages:
+        a-b:
+          worker: builder
+          prompt: Same ID suffix as its parent scope.
+          to: end
+      gates:
+        scope gate:
+          when: The nested scope finished.
+          prompt: Look?
+          outputs: ok
+      to: subgraph
+    subgraph:
+      worker: foreman
+      prompt: A Mermaid keyword as a stage name.
+      to: café ☕
+    café ☕:
+      worker: foreman
+      prompt: Unicode name.
+      to: end

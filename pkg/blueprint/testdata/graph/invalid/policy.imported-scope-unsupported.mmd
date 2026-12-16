@@ -1,0 +1,10 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage("triage<br/>inline: foreman")
+        s2_engineering[/"engineering<br/>imported scope: warp/core@^1"/]
+        root_end(["end"])
+    end
+    root_start --> s1_triage
+    s1_triage --> s2_engineering
+    s2_engineering --> root_end

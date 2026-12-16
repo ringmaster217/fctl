@@ -1,0 +1,33 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_say__hi_____wave_ [label="`Greet` the requester (say \"hi\" &amp; <wave>)\ninline: foreman", shape=box, style=rounded];
+        s1_say__hi_____wave__gate1 [label="gate 1: sign-off #1\nalways opens", shape=note];
+        s1_say__hi_____wave__gate2 [label="gate 2: wait for <QA>\nwhen: QA says \"go\". Second line, which\nis joined to the first.", shape=note];
+        s2_End [label="1. Wrap up (End)\nchild run: builder", shape=box, peripheries=2];
+        subgraph cluster_s3_a_b {
+            label="a b, driven by builder (child run)";
+            s3_a_b_start [label="start", shape=oval];
+            s4_a_b [label="a-b\ninline: builder", shape=box, style=rounded];
+            s3_a_b_end [label="end", shape=oval];
+            s3_a_b_gate1 [label="gate 1: scope gate\nwhen: The nested scope finished.", shape=note];
+        }
+        s5_subgraph [label="subgraph\ninline: foreman", shape=box, style=rounded];
+        s6_caf___ [label="café ☕\ninline: foreman", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_say__hi_____wave_ [label="(1) Contains \"quotes\", a #hash, 50% and\n%% signs; a pipe | and an arrow -->."];
+    s1_say__hi_____wave_ -> s2_End [label="(1) Has a backslash \\ in the middle and\nends with one \\"];
+    s1_say__hi_____wave_ -> s3_a_b_start [label="(2)\nSupercalifragilisticexpialidociousandmorelettersuntilitislong\nwraps alone."];
+    s2_End -> root_end;
+    s3_a_b_end -> s5_subgraph;
+    s5_subgraph -> s6_caf___;
+    s6_caf___ -> root_end;
+    s3_a_b_start -> s4_a_b;
+    s4_a_b -> s3_a_b_end;
+    s1_say__hi_____wave_ -> s1_say__hi_____wave__gate1 [style=dotted, arrowhead=none];
+    s1_say__hi_____wave_ -> s1_say__hi_____wave__gate2 [style=dotted, arrowhead=none];
+    s3_a_b_end -> s3_a_b_gate1 [style=dotted, arrowhead=none];
+}

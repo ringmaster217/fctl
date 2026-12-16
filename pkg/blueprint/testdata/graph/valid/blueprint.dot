@@ -1,0 +1,47 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="triage\ninline: foreman", shape=box, style=rounded];
+        s1_triage_gate1 [label="gate 1: scope_check\nalways opens", shape=note];
+        subgraph cluster_s2_build {
+            label="build, driven by builder (child run)";
+            s2_build_start [label="start", shape=oval];
+            s3_code [label="code\ninline: builder", shape=box, style=rounded];
+            subgraph cluster_s4_review {
+                label="review, driven by reviewer (child run)";
+                s4_review_start [label="start", shape=oval];
+                s5_inspect [label="inspect\ninline: reviewer", shape=box, style=rounded];
+                s4_review_end [label="end", shape=oval];
+            }
+            s2_build_end [label="end", shape=oval];
+        }
+        subgraph cluster_s6_test {
+            label="test, driven by builder (child run)";
+            s6_test_start [label="start", shape=oval];
+            s7_run [label="run\ninline: builder", shape=box, style=rounded];
+            s6_test_end [label="end", shape=oval];
+        }
+        s8_handoff [label="handoff\ninline: foreman", shape=box, style=rounded];
+        s9_hotfix [label="hotfix\nchild run: builder", shape=box, peripheries=2];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage [label="(1) Always."];
+    s1_triage -> s2_build_start [label="(1) The gate answered 'ok'."];
+    s1_triage -> s1_triage [label="(2) The scope is still unclear."];
+    s1_triage -> s2_build_start [label="(3) Anything else."];
+    s2_build_end -> s8_handoff;
+    s6_test_end -> s8_handoff;
+    s8_handoff -> root_end;
+    s9_hotfix -> s8_handoff;
+    s2_build_start -> s3_code;
+    s3_code -> s4_review_start;
+    s4_review_end -> s3_code [label="(1) Changes were requested."];
+    s4_review_end -> s2_build_end [label="(2) The change is approved."];
+    s4_review_start -> s5_inspect;
+    s5_inspect -> s4_review_end;
+    s6_test_start -> s7_run;
+    s7_run -> s6_test_end;
+    s1_triage -> s1_triage_gate1 [style=dotted, arrowhead=none];
+}

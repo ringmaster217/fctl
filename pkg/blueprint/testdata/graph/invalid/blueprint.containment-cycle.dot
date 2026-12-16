@@ -1,0 +1,32 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        subgraph cluster_s1_build {
+            label="build, driven by builder (child run)";
+            s1_build_start [label="start", shape=oval];
+            subgraph cluster_s2_review {
+                label="review, driven by reviewer (child run)";
+                s2_review_start [label="start", shape=oval];
+                subgraph cluster_s3_fix {
+                    label="fix, driven by builder (child run)";
+                    s3_fix_start [label="start", shape=oval];
+                    s4_patch [label="patch\ninline: builder", shape=box, style=rounded];
+                    s3_fix_end [label="end", shape=oval];
+                }
+                s2_review_end [label="end", shape=oval];
+            }
+            s1_build_end [label="end", shape=oval];
+        }
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_build_start;
+    s1_build_end -> root_end;
+    s1_build_start -> s2_review_start;
+    s2_review_end -> s1_build_end;
+    s2_review_start -> s3_fix_start;
+    s3_fix_end -> s2_review_end;
+    s3_fix_start -> s4_patch;
+    s4_patch -> s3_fix_end;
+}

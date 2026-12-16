@@ -1,0 +1,5 @@
+factory.yaml:11:12: error[policy.blueprint-extends-unsupported]: blueprint extends shared blueprint "warp/core@^1"; shared blueprints are valid Open Factory Spec but not supported by fctl v1
+  hint: write the root scope inline with worker, start and stages, and remove extends and its params, staffing, workers and gateOverrides; see fctl docs/v1-support.md#shared-blueprints
+
+invalid: 1 error, 0 warnings in 2 files
+fctl: the blueprint extends shared blueprint "warp/core@^1", so there is no inline graph to draw, even with --force

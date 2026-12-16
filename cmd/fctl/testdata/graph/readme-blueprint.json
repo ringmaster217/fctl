@@ -1,0 +1,12 @@
+{
+  "summary": {
+    "valid": true,
+    "errors": 0,
+    "warnings": 0,
+    "files": 3
+  },
+  "diagnostics": [],
+  "format": "mermaid",
+  "force": false,
+  "diagram": "flowchart TD\n    subgraph root[\"blueprint, driven by foreman\"]\n        root_start([\"start\"])\n        s1_triage[[\"triage<br/>child run: task-worker\"]]\n        s2_spec[[\"spec<br/>child run: task-worker\"]]\n        s2_spec_gate1{{\"gate 1: schema_signoff<br/>when: The proposed change modifies a<br/>database schema or public API contract.\"}}\n        s3_implement[[\"implement<br/>child run: task-worker\"]]\n        s4_handoff(\"handoff<br/>inline: foreman\")\n        root_end([\"end\"])\n    end\n    root_start --> s1_triage\n    s1_triage -->|\"(1) A spec is needed, or the requester<br/>asked for one.\"| s2_spec\n    s1_triage -->|\"(2) Well-defined single-service change,<br/>no spec needed.\"| s3_implement\n    s1_triage -->|\"(3) Simple question or unclear ask;<br/>respond directly.\"| s4_handoff\n    s2_spec -->|\"(1) The spec is approved and ready to<br/>build.\"| s3_implement\n    s2_spec -->|\"(2) The gate or requester returned<br/>'revise' with feedback. Keep revising.\"| s2_spec\n    s3_implement --> s4_handoff\n    s4_handoff --> root_end\n    s2_spec -.- s2_spec_gate1\n"
+}

@@ -19,6 +19,7 @@ func TestRun(t *testing.T) {
 	}{
 		{"help", []string{"--help"}, 0, "--factory", ""},
 		{"help lists output flag", []string{"--help"}, 0, "--output", ""},
+		{"help lists graph", []string{"--help"}, 0, "graph", ""},
 		{"no args prints help", nil, 0, "Usage:", ""},
 		{"version", []string{"--version"}, 0, "fctl version", ""},
 		{"unknown flag", []string{"--bogus"}, 2, "", "unknown flag"},
@@ -55,6 +56,8 @@ func TestExitCode(t *testing.T) {
 		{"wrapped invalid factory", errors.Join(errors.New("ctx"), invalidFactory(plain)), 1},
 		{"invalid reported", invalidFactoryReported(), 1},
 		{"plain error", plain, 2},
+		{"failed", failed(plain), 1},
+		{"failed reported", failed(errReported), 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -92,6 +95,17 @@ func TestReportedErrorPrintsNothing(t *testing.T) {
 	}
 	stderr.Reset()
 	if code := finish(invalidFactory(errors.New("bad")), &stderr); code != 1 || !strings.Contains(stderr.String(), "bad") {
+		t.Errorf("code=%d stderr=%q", code, stderr.String())
+	}
+}
+
+func TestFailedPrintsItsMessage(t *testing.T) {
+	var stderr bytes.Buffer
+	if code := finish(failed(errors.New("x")), &stderr); code != 1 || stderr.String() != "fctl: x\n" {
+		t.Errorf("code=%d stderr=%q", code, stderr.String())
+	}
+	stderr.Reset()
+	if code := finish(failed(errReported), &stderr); code != 1 || stderr.Len() != 0 {
 		t.Errorf("code=%d stderr=%q", code, stderr.String())
 	}
 }

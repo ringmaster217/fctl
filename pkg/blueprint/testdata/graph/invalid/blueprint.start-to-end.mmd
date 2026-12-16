@@ -1,0 +1,9 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage("triage<br/>inline: foreman")
+        root_end(["end"])
+    end
+    root_start -->|"(1) The issue needs work."| s1_triage
+    root_start -->|"(2) The issue is a duplicate."| root_end
+    s1_triage --> root_end

@@ -1,0 +1,41 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage("triage<br/>inline: foreman")
+        s1_triage_gate1{{"gate 1: scope_check<br/>always opens"}}
+        subgraph s2_build["build, driven by builder (child run)"]
+            s2_build_start(["start"])
+            s3_code("code<br/>inline: builder")
+            subgraph s4_review["review, driven by reviewer (child run)"]
+                s4_review_start(["start"])
+                s5_inspect("inspect<br/>inline: reviewer")
+                s4_review_end(["end"])
+            end
+            s2_build_end(["end"])
+        end
+        subgraph s6_test["test, driven by builder (child run)"]
+            s6_test_start(["start"])
+            s7_run("run<br/>inline: builder")
+            s6_test_end(["end"])
+        end
+        s8_handoff("handoff<br/>inline: foreman")
+        s9_hotfix[["hotfix<br/>child run: builder"]]
+        root_end(["end"])
+    end
+    root_start -->|"(1) Always."| s1_triage
+    s1_triage -->|"(1) The gate answered 'ok'."| s2_build_start
+    s1_triage -->|"(2) The scope is still unclear."| s1_triage
+    s1_triage -->|"(3) Anything else."| s2_build_start
+    s2_build_end --> s8_handoff
+    s6_test_end --> s8_handoff
+    s8_handoff --> root_end
+    s9_hotfix --> s8_handoff
+    s2_build_start --> s3_code
+    s3_code --> s4_review_start
+    s4_review_end -->|"(1) Changes were requested."| s3_code
+    s4_review_end -->|"(2) The change is approved."| s2_build_end
+    s4_review_start --> s5_inspect
+    s5_inspect --> s4_review_end
+    s6_test_start --> s7_run
+    s7_run --> s6_test_end
+    s1_triage -.- s1_triage_gate1
