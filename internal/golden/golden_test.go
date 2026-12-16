@@ -15,6 +15,7 @@ func TestAssertMatches(t *testing.T) {
 }
 
 func TestAssertMismatchFails(t *testing.T) {
+	t.Setenv(UpdateEnv, "")
 	path := filepath.Join(t.TempDir(), "a.golden")
 	if err := os.WriteFile(path, []byte("hello\n"), 0o644); err != nil {
 		t.Fatal(err)
