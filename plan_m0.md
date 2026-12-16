@@ -32,6 +32,7 @@ The plan follows each recommendation below unless someone objects at kickoff.
 | Module path | `github.com/ringmaster217/fctl` (confirmed) | Matches the GitHub remote |
 | `go` directive | `go 1.27` (confirmed) | Matches the local toolchain (1.27.5); supersedes plan.md's 1.23 assumption |
 | Diagnostics package | Add `pkg/diag`, which plan.md's layout does not include | The parser, schema validator, invariant checks and policy checks all produce the same diagnostic type, and none of them should import the others for it |
+| YAML library | `go.yaml.in/yaml/v3` instead of `gopkg.in/yaml.v3` (confirmed) | The original is archived. The fork has the same API; see `docs/dependencies.md` |
 | Schema pin | Vendor the commit above and record it in `pkg/spec/schemas/UPSTREAM` | Refreshing the schemas becomes a deliberate diff |
 | Name of the Claude Code harness | `claude-code`, matching the schema's example | M1's harness registry registers the adapter under this name |
 | Warnings | Warnings exit 0. `--strict` makes them fail, for the factory repo's CI check | Automations and webhooks should warn that they won't fire, without failing validation |
@@ -50,7 +51,7 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
 - Add a Cobra root command with the global flags `--factory <dir>` and `--output text|json`. Factory discovery walks up from the working directory to the nearest `factory.yaml`.
 - Set exit codes: 0 for valid, 1 for an invalid factory, 2 for usage or internal errors.
 - Add a Makefile or task runner with `build`, `test` (`go test -race ./...`), `lint` (`go vet` plus golangci-lint) and `update-golden`, and a CI workflow that runs them.
-- Check the current version and license of every library in plan.md's dependency table. Record the results in `docs/dependencies.md`. M0 only adds `cobra`, `yaml.v3` and `jsonschema/v6`.
+- Check the current version and license of every library in plan.md's dependency table. Record the results in `docs/dependencies.md`. M0 only adds `cobra`, `go.yaml.in/yaml/v3` and `jsonschema/v6`.
 
 **Done when:** `fctl --help` works, CI is green on an empty test suite, and the dependency check is recorded.
 
@@ -97,7 +98,7 @@ Sizes are in engineer-days. They are estimates made for this plan; plan.md does 
 
 - Decode YAML files into a `yaml.Node` tree. Reject:
   - documents that are not a single mapping, and multi-document files;
-  - duplicate keys. Confirm whether `yaml.v3` reports them when decoding into `yaml.Node`; if it does not, walk the node tree and check mappings directly.
+  - duplicate keys. Confirm whether `yaml/v3` reports them when decoding into `yaml.Node`; if it does not, walk the node tree and check mappings directly.
 - Split `worker.md`, `automation.md` and `scorer.md` frontmatter:
   - normalize CRLF and CR to LF first;
   - require an opening `---` on line 1 and a closing fence;
@@ -290,7 +291,7 @@ Keep these checks apart from the spec invariants. They describe what this runtim
   - `valid/<name>/`: one tree per resource type, plus a kitchen-sink tree;
   - `invalid/<code>/`: one tree per diagnostic code, each with an `expected.txt`;
   - `spec-examples/`: the README and `docs/*.md` YAML snippets, transcribed into trees with a note giving the upstream file and section.
-- A golden runner walks the corpus and supports `go test ./... -update`.
+- A golden runner walks the corpus and supports `make update-golden` (sets `FCTL_UPDATE_GOLDEN=1`; an env var because `go test ./... -update` fails in packages that do not define the flag).
 - **Coverage gate:** a test lists every code in the T3 registry and fails if any code lacks an `invalid/` fixture. This makes "every invalid fixture reports the expected error" checkable.
 - Each task above adds its own fixtures in the same change. T16's own time covers the runner, the gate and the spec-example transcription.
 
@@ -323,7 +324,7 @@ One engineer alone should follow the critical path T1 → T3 → T4 → T5 → T
 | Risk | Mitigation |
 | --- | --- |
 | jsonschema error trees for `oneOf` and `allOf` stay unreadable | T6 gets 2 days and a review of message quality. If it runs over, ship deepest-error-only messages and improve them in M4, which already includes "error messages" |
-| `yaml.v3` node decoding misses duplicate keys or changes scalar types | Tested in T5 before anything builds on it. Fall back to an explicit node-tree check |
+| `yaml/v3` node decoding misses duplicate keys or changes scalar types | Tested in T5 before anything builds on it. Fall back to an explicit node-tree check |
 | The `Field[T]` absent/null/set distinction gets lost between the YAML and Go layers | T7 decodes from `yaml.Node`, never through `map[string]any`, and T12's table tests catch regressions |
 | The spec changes upstream during M0 | The schemas are pinned. Refresh deliberately with `sync-schemas.sh` and re-run the corpus |
 | T12 grows because provenance runs through every field | Provenance lives in `Field[T]` itself (it records the node's position), so resolution only copies it |
