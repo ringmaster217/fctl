@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -271,4 +272,111 @@ func TestXFctlScripts(t *testing.T) {
       to: end
 `), want: []string{NL + " factory.yaml:17", FM + " factory.yaml:17"}},
 	})
+}
+
+// routed is a leaf stage "a" (line 15) run by builder. stageX, when not "",
+// is its x-fctl (line 18); extra lines (indented by 6) follow it; then a
+// conditional to with one entry per edge: {target, x-fctl or ""}.
+func routed(stageX, extra string, edges ...[2]string) map[string]string {
+	s := "    a:\n      worker: builder\n      prompt: A.\n"
+	if stageX != "" {
+		s += "      x-fctl: " + stageX + "\n"
+	}
+	s += extra + "      to:\n"
+	for i, e := range edges {
+		s += "        - stage: " + e[0] + "\n          when: case " + string(rune('1'+i)) + "\n"
+		if e[1] != "" {
+			s += "          x-fctl: " + e[1] + "\n"
+		}
+	}
+	return bpTree("a", s)
+}
+
+func TestXFctlExitCodes(t *testing.T) {
+	const (
+		WS = "xfctl.exit-code-without-script"
+		MI = "xfctl.exit-code-missing"
+		UR = "xfctl.exit-code-unreachable"
+		IN = "xfctl.exit-codes-incomplete"
+		I  = "xfctl.invalid-value"
+		NL = "xfctl.script-not-leaf"
+	)
+	script := "{script: make check}"
+	ec := func(v string) string { return "{exitCode: " + v + "}" }
+	runBPCases(t, []bpCase{
+		{"zero then any", routed(script, "", [2]string{"end", ec("0")}, [2]string{"a", ec("any")}), nil, nil},
+		{"lists", routed(script, "", [2]string{"a", ec("[1, 2]")}, [2]string{"end", ec("0")}, [2]string{"end", ec("any")}), nil, nil},
+		{"full list without any", routed(script, "", [2]string{"end", ec("0")}, [2]string{"a", ec("[" + func() string {
+			var b strings.Builder
+			for i := 1; i <= 255; i++ {
+				if i > 1 {
+					b.WriteString(", ")
+				}
+				b.WriteString(strconv.Itoa(i))
+			}
+			return b.String()
+		}() + "]")}), nil, nil},
+		{"single to with script", bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      x-fctl: {script: make check}\n      to: end\n"), nil, nil},
+		{"script gate routes", routed("", "      gates:\n"+gate("tests", "", script), [2]string{"end", ec("0")}, [2]string{"a", ec("any")}), nil, nil},
+		{"no script", routed("", "", [2]string{"end", ec("0")}, [2]string{"a", ""}),
+			[]string{WS + " factory.yaml:21"}, []string{`edge 1 of stage "a" has exitCode, but stage "a" has no script`}},
+		{"human gate is no script", routed("", "      gates:\n"+gate("approve", "", ""), [2]string{"end", ec("0")}),
+			[]string{WS + " factory.yaml:25"}, nil},
+		{"missing", routed(script, "", [2]string{"end", ec("0")}, [2]string{"a", ""}),
+			[]string{MI + " factory.yaml:23"}, []string{`edge 2 of stage "a" has no exitCode, but the stage routes on the exit code of its script`}},
+		{"missing on gate route", routed("", "      gates:\n"+gate("tests", "", script), [2]string{"end", ""}),
+			[]string{MI + " factory.yaml:24"}, []string{`exit code of gate "tests"`}},
+		{"unreachable", routed(script, "", [2]string{"end", ec("0")}, [2]string{"a", ec("any")}, [2]string{"end", ec("[1, 2]")}),
+			[]string{UR + " factory.yaml:28"}, []string{`edge 3 of stage "a" can never be taken: every exit code it lists (1, 2)`}},
+		{"unreachable repeat", routed(script, "", [2]string{"end", ec("[0, 1]")}, [2]string{"a", ec("1")}, [2]string{"end", ec("any")}),
+			[]string{UR + " factory.yaml:25"}, nil},
+		{"incomplete", routed(script, "", [2]string{"end", ec("0")}),
+			[]string{IN + " factory.yaml:19"}, []string{"exit codes 1-255 of its script match no edge", "exitCode: any"}},
+		{"incomplete gaps", routed(script, "", [2]string{"end", ec("0")}, [2]string{"a", ec("[2, 4, 5]")}),
+			[]string{IN + " factory.yaml:19"}, []string{"exit codes 1, 3, 6-255"}},
+		{"incomplete one", routed(script, "", [2]string{"end", ec("[" + func() string {
+			var b strings.Builder
+			for i := 0; i <= 254; i++ {
+				if i > 0 {
+					b.WriteString(", ")
+				}
+				b.WriteString(strconv.Itoa(i))
+			}
+			return b.String()
+		}() + "]")}), []string{IN + " factory.yaml:19"}, []string{"exit code 255 of its script matches no edge"}},
+		{"invalid exit code not counted", routed(script, "", [2]string{"end", ec("all")}, [2]string{"a", ec("any")}),
+			[]string{I + " factory.yaml:22"}, nil},
+		{"invalid script not counted", routed("{script: {}}", "", [2]string{"end", ec("0")}, [2]string{"a", ec("any")}),
+			[]string{I + " factory.yaml:18"}, nil},
+		{"script on scope", bpTree("build", `    build:
+      worker: builder
+      x-fctl: {script: make check}
+      start:
+        to: s
+      stages:
+        s:
+          worker: builder
+          prompt: S.
+          to: end
+      to:
+        - stage: end
+          when: done
+          x-fctl: {exitCode: 0}
+`), []string{NL + " factory.yaml:17"}, nil},
+	})
+}
+
+func TestCodeRanges(t *testing.T) {
+	for _, tc := range []struct {
+		in   []int
+		want string
+	}{
+		{[]int{255}, "255"},
+		{[]int{1, 2}, "1-2"},
+		{[]int{1, 3, 4, 5, 9}, "1, 3-5, 9"},
+	} {
+		if got := codeRanges(tc.in); got != tc.want {
+			t.Errorf("codeRanges(%v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
 }

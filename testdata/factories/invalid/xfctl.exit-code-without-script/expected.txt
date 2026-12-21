@@ -1,0 +1,2 @@
+factory.yaml:21:20: error[xfctl.exit-code-without-script]: edge 1 of stage "implement" has exitCode, but stage "implement" has no script whose exit code it could match
+  hint: add a script to the stage (x-fctl: {script: ...}) or to one of its gates, or remove exitCode so the edge's when is used

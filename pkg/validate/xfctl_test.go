@@ -20,10 +20,22 @@ var xfctlCodes = []diag.Code{
 	diag.XFctlParallelNotScope, diag.XFctlParallelNotChain, diag.XFctlParallelGate, diag.XFctlParallelWriters,
 	diag.XFctlScriptNotLeaf, diag.XFctlScriptMultiple, diag.XFctlScriptGateWhen,
 	diag.XFctlScriptPathAbsolute, diag.XFctlScriptPathEscapes, diag.XFctlScriptFileMissing, diag.XFctlScriptNotExecutable,
+	diag.XFctlExitCodeWithoutScript, diag.XFctlExitCodeMissing, diag.XFctlExitCodeUnreachable, diag.XFctlExitCodesIncomplete,
 }
 
 // xfctlWarnings are the x-fctl codes that are warnings; every other one is an error.
-var xfctlWarnings = []diag.Code{}
+var xfctlWarnings = []diag.Code{diag.XFctlExitCodeUnreachable, diag.XFctlExitCodesIncomplete}
+
+// isGraphCode reports whether c comes from the graph-level x-fctl rules
+// (xfctl_blueprint.go) rather than from checking one x-fctl value.
+func isGraphCode(c diag.Code) bool {
+	for _, p := range []string{"xfctl.parallel-", "xfctl.script-", "xfctl.exit-code"} {
+		if strings.HasPrefix(string(c), p) {
+			return true
+		}
+	}
+	return false
+}
 
 func isXFctlCode(c diag.Code) bool { return strings.HasPrefix(string(c), "xfctl.") }
 
@@ -237,7 +249,10 @@ func TestXFctlCases(t *testing.T) {
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			ds := xfctlOnly(t, tt.files)
+			// These rows check single values; graph-level codes count only when a row asks for one.
+			ds := slices.DeleteFunc(xfctlOnly(t, tt.files), func(d diag.Diagnostic) bool {
+				return isGraphCode(d.Code) && !slices.ContainsFunc(tt.want, func(w string) bool { return strings.HasPrefix(w, string(d.Code)+" ") })
+			})
 			got := brief(ds)
 			if got == nil {
 				got = []string{}

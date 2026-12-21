@@ -1,0 +1,2 @@
+factory.yaml:23:7: warning[xfctl.exit-codes-incomplete]: exit codes 2-255 of gate "tests" match no edge of stage "implement"; a run that gets one fails
+  hint: end the list with an edge that has exitCode: any, which matches every code the earlier edges do not

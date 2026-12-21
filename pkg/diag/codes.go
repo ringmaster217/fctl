@@ -280,4 +280,13 @@ var (
 	XFctlScriptFileMissing = define("xfctl.script-file-missing", Error, "script file not found")
 	// XFctlScriptNotExecutable is reported for a {file} script without an executable bit.
 	XFctlScriptNotExecutable = define("xfctl.script-not-executable", Error, "script file is not executable")
+
+	// XFctlExitCodeWithoutScript is reported for exitCode on an edge of a stage with no script.
+	XFctlExitCodeWithoutScript = define("xfctl.exit-code-without-script", Error, "exitCode needs a script on the stage")
+	// XFctlExitCodeMissing is reported for a conditional edge without exitCode on a stage that routes on a script's exit code.
+	XFctlExitCodeMissing = define("xfctl.exit-code-missing", Error, "edge of a script stage has no exitCode")
+	// XFctlExitCodeUnreachable is reported for an edge whose exit codes are all matched by earlier edges.
+	XFctlExitCodeUnreachable = define("xfctl.exit-code-unreachable", Warning, "edge can never be taken")
+	// XFctlExitCodesIncomplete is reported when some exit codes match no edge of a stage that routes on them.
+	XFctlExitCodesIncomplete = define("xfctl.exit-codes-incomplete", Warning, "some exit codes match no edge")
 )

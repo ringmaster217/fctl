@@ -1,0 +1,2 @@
+factory.yaml:32:20: warning[xfctl.exit-code-unreachable]: edge 3 of stage "implement" can never be taken: every exit code it lists (2) is matched by an earlier edge
+  hint: edges are checked in order and the first match wins; remove this edge or move it before the edge that matches its codes

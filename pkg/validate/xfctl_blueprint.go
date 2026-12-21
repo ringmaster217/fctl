@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint"
@@ -40,6 +41,7 @@ func checkXFctlBlueprint(f *spec.Factory, c *diag.Collector) {
 		x.parallelWriters(sc, c)
 	}
 	x.scripts(c)
+	x.exitCodes(c)
 }
 
 // scriptRef is one script in the blueprint and where it is written.
@@ -86,6 +88,158 @@ func (x xfctlBlueprint) scripts(c *diag.Collector) {
 				Hint:    "combine the checks into one script, or move one of them to a script stage of its own"})
 		}
 	}
+}
+
+// hasXFctlKey reports whether ext has an x-fctl mapping holding key, valid
+// or not. The exit-code rules use it so that an invalid script or exitCode
+// value, already reported, does not also count as missing.
+func hasXFctlKey(ext spec.Extensions, key string) bool {
+	e, ok := ext.Lookup(spec.XFctlKey)
+	if !ok {
+		return false
+	}
+	m, _ := e.Value.AnyValue().(map[string]any)
+	_, ok = m[key]
+	return ok
+}
+
+// writesScript reports whether s or one of its gates has a script key, valid
+// or not, and wherever it is (a script on a scope is reported elsewhere).
+func (x xfctlBlueprint) writesScript(s *spec.Stage) bool {
+	if hasXFctlKey(s.Ext, "script") {
+		return true
+	}
+	for _, e := range x.g.Gates(s) {
+		if hasXFctlKey(e.Value.Ext, "script") {
+			return true
+		}
+	}
+	return false
+}
+
+// exitCodes runs the exit-code routing rules on every stage's conditional
+// edges.
+func (x xfctlBlueprint) exitCodes(c *diag.Collector) {
+	for _, s := range x.g.Stages() {
+		var cond []blueprint.Edge
+		for _, e := range x.g.Edges(s) {
+			if e.Conditional {
+				cond = append(cond, e)
+			}
+		}
+		if len(cond) == 0 {
+			continue
+		}
+		switch {
+		case !x.writesScript(s):
+			x.exitCodeWithoutScript(s, cond, c)
+		case x.g.RoutesOnExitCode(s):
+			x.exitCodeCoverage(s, cond, c)
+		}
+	}
+}
+
+// exitCodeWithoutScript reports each exitCode on the edges of a stage with no
+// script.
+func (x xfctlBlueprint) exitCodeWithoutScript(s *spec.Stage, cond []blueprint.Edge, c *diag.Collector) {
+	for _, e := range cond {
+		if !hasXFctlKey(e.Item.Ext, "exitCode") {
+			continue
+		}
+		pos := x.f.EdgeXFctl(e.Item).Pos
+		if ec := x.f.EdgeXFctl(e.Item).ExitCode; ec.IsSet() {
+			pos = ec.KeyPos()
+		}
+		c.Add(diag.Diagnostic{Code: diag.XFctlExitCodeWithoutScript, Pos: pos,
+			Message: fmt.Sprintf("edge %d of stage %q has exitCode, but stage %q has no script whose exit code it could match", e.Index+1, s.Name, s.Name),
+			Hint:    "add a script to the stage (x-fctl: {script: ...}) or to one of its gates, or remove exitCode so the edge's when is used"})
+	}
+}
+
+// exitCodeCoverage checks the conditional edges of a stage that routes on a
+// script's exit code: every edge needs exitCode; with all of them valid, an
+// edge matched entirely by earlier edges, and codes no edge matches, are
+// warnings.
+func (x xfctlBlueprint) exitCodeCoverage(s *spec.Stage, cond []blueprint.Edge, c *diag.Collector) {
+	src := x.scriptSource(s)
+	complete := true
+	for _, e := range cond {
+		if hasXFctlKey(e.Item.Ext, "exitCode") {
+			complete = complete && e.ExitCodes.IsSet()
+			continue
+		}
+		complete = false
+		c.Add(diag.Diagnostic{Code: diag.XFctlExitCodeMissing, Pos: e.Target.KeyPos(),
+			Message: fmt.Sprintf("edge %d of stage %q has no exitCode, but the stage routes on the exit code of %s", e.Index+1, s.Name, src),
+			Hint:    fmt.Sprintf("add x-fctl: {exitCode: ...} to the edge: a code from %d to %d, a list such as [1, 2], or %s; fctl does not ask a model about when on these edges", spec.ExitCodeMin, spec.ExitCodeMax, spec.ExitCodeAny)})
+	}
+	if !complete {
+		return
+	}
+	var covered [spec.ExitCodeMax + 1]bool
+	for _, e := range cond {
+		codes := e.ExitCodes.Value()
+		fresh := false
+		for code := spec.ExitCodeMin; code <= spec.ExitCodeMax; code++ {
+			if codes.Match(code) && !covered[code] {
+				covered[code], fresh = true, true
+			}
+		}
+		if !fresh {
+			c.Add(diag.Diagnostic{Code: diag.XFctlExitCodeUnreachable, Pos: x.f.EdgeXFctl(e.Item).ExitCode.KeyPos(),
+				Message: fmt.Sprintf("edge %d of stage %q can never be taken: every exit code it lists (%s) is matched by an earlier edge", e.Index+1, s.Name, codes),
+				Hint:    "edges are checked in order and the first match wins; remove this edge or move it before the edge that matches its codes"})
+		}
+	}
+	var missing []int
+	for code := spec.ExitCodeMin; code <= spec.ExitCodeMax; code++ {
+		if !covered[code] {
+			missing = append(missing, code)
+		}
+	}
+	if len(missing) > 0 {
+		c.Add(diag.Diagnostic{Code: diag.XFctlExitCodesIncomplete, Pos: s.To.KeyPos(),
+			Message: fmt.Sprintf("%s %s of %s %s no edge of stage %q; a run that gets one fails", pick(len(missing), "exit code", "exit codes"), codeRanges(missing), src, pick(len(missing), "matches", "match"), s.Name),
+			Hint:    "end the list with an edge that has exitCode: any, which matches every code the earlier edges do not"})
+	}
+}
+
+// scriptSource names the script a stage routes on: `its script` or
+// `gate "tests"`.
+func (x xfctlBlueprint) scriptSource(s *spec.Stage) string {
+	if x.g.IsScript(s) {
+		return "its script"
+	}
+	if gs := x.g.ScriptGates(s); len(gs) > 0 {
+		return fmt.Sprintf("gate %q", gs[0])
+	}
+	return "its script"
+}
+
+// pick returns one when n is 1, else many.
+func pick(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// codeRanges writes sorted codes as ranges: 1, 3-5, 7-255.
+func codeRanges(codes []int) string {
+	var parts []string
+	for i := 0; i < len(codes); {
+		j := i
+		for j+1 < len(codes) && codes[j+1] == codes[j]+1 {
+			j++
+		}
+		if j == i {
+			parts = append(parts, strconv.Itoa(codes[i]))
+		} else {
+			parts = append(parts, fmt.Sprintf("%d-%d", codes[i], codes[j]))
+		}
+		i = j + 1
+	}
+	return strings.Join(parts, ", ")
 }
 
 // scriptNotLeaf reports a script on a nested-scope or imported stage.

@@ -1,0 +1,2 @@
+factory.yaml:27:11: error[xfctl.exit-code-missing]: edge 2 of stage "implement" has no exitCode, but the stage routes on the exit code of gate "tests"
+  hint: add x-fctl: {exitCode: ...} to the edge: a code from 0 to 255, a list such as [1, 2], or any; fctl does not ask a model about when on these edges

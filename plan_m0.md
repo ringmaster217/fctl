@@ -553,6 +553,13 @@ The spec schemas are vendored and pinned, so both live under `x-fctl`, which the
 
 - The four `xfctl.exit-code*` codes over the 0–255 set, each with an invalid fixture.
 
+- Decisions made while building:
+  - A stage "has a script" for `exit-code-without-script` when a `script` key is written on it or one of its gates, valid or not and on any kind of stage, so an invalid or misplaced script (already reported) does not also make its edges' `exitCode` an error. The coverage rules run only on stages that `RoutesOnExitCode` (a valid script stage or script gate).
+  - Likewise an edge with an `exitCode` key whose value is invalid is not reported as missing, and its stage gets no unreachable or incomplete warning, because coverage cannot be computed.
+  - `exit-code-without-script` is reported at each edge's `exitCode` key; `exit-code-missing` at the edge's `stage` key; `exit-code-unreachable` at the `exitCode` key of an edge that adds no new code; `exit-codes-incomplete` once per stage at its `to` key, listing the unmatched codes as ranges (`1, 3-255`).
+  - A stage that routes on a script but has a single `to` is fine: the target is always taken.
+  - `TestXFctlCases` rows check single values, so they now ignore graph-level codes (`isGraphCode`) unless a row names one. `TestXFctlRegistry` knows the two warnings. The corpus README lists seven warning codes.
+
 ### T23. Graph rendering (1 day)
 
 **Depends on:** T19 · **Package:** `pkg/blueprint`, `cmd/fctl`
