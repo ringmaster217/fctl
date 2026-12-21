@@ -1,0 +1,20 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: lint
+  stages:
+    lint:
+      worker: builder
+      prompt: Run the linter and say whether it passed.
+      to: end
+      x-fctl:
+        script: {file: scripts/lint.sh}

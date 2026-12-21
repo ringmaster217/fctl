@@ -1,0 +1,2 @@
+factory.yaml:20:24: error[xfctl.script-file-missing]: the script file "scripts/lint.sh" of stage "lint" does not exist
+  hint: create it, or fix the path; it is relative to the factory root

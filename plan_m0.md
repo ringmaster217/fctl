@@ -540,6 +540,13 @@ The spec schemas are vendored and pinned, so both live under `x-fctl`, which the
 
 - The seven `xfctl.script-*` codes, each with an invalid fixture; `valid/scripts`. Path checks reuse `CleanPromptPath`/`StatPromptFile`.
 
+- Decisions made while building:
+  - `spec.Script` gained `KeyPos` (the `script` key), where `script-not-leaf` and `script-multiple` are reported. `blueprint.PromptFile` gained `Mode` and `Executable()` (any executable bit), filled for regular files.
+  - `script-multiple` counts a leaf stage's own script and every script gate, and reports once at the second one's `script` key, naming all of them. A script on a scope is reported only as `script-not-leaf`, never also as multiple.
+  - `script-gate-when` is reported at the `when` key. Human gates keep `when`.
+  - `{file}` scripts are checked on every stage and gate where one is written, a scope included, so a wrong path is reported even next to `script-not-leaf`. The path rules and messages follow T9's prompt-file checks: absolute, escaping, then `StatPromptFile` (missing, directory, symlink on the path, special file, unreadable), then the executable bit. A script inside the root but outside `scripts/` is fine; the inventory does not track script files, so the missing-file hint suggests no near names.
+  - Unit tests mark executable files with a `+x ` key prefix (`execPrefix`), because the shared `writeTree` writes mode 0644. `TestXFctlCases`' file-script row now expects `script-not-executable` for that reason.
+
 ### T22. Exit-code checks (1 day)
 
 **Depends on:** T21 · **Package:** `pkg/validate`

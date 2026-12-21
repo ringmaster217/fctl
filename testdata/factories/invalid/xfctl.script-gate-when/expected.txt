@@ -1,0 +1,2 @@
+factory.yaml:22:11: error[xfctl.script-gate-when]: gate "tests" of stage "implement" has a script, so it always runs and cannot have when
+  hint: remove when; to run the script only sometimes, test the condition inside the script and exit 0 when there is nothing to check

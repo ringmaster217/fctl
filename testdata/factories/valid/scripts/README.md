@@ -1,0 +1,1 @@
+Scripts and exit-code routing that must pass (T21, T22): a `{file}` script gate beside a human gate with `when`, an inline script stage, a `{file}` script stage with a leading `./` and a timeout whose single `to` is always taken, a script gate on a nested-scope stage, and exit-code edges in every form (one code, a list, `any`), each list ending in `any`, including a self-loop.

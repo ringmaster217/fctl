@@ -61,12 +61,18 @@ const (
 	FileUnreadable
 )
 
-// PromptFile is the result of StatPromptFile.
+// PromptFile is the result of StatPromptFile. x-fctl {file} scripts are
+// looked up the same way.
 type PromptFile struct {
 	State   FileState
-	Symlink string // FileSymlink: the slash-separated prefix of the path that is a symlink
-	Err     error  // FileUnreadable: the underlying error, without the path
+	Symlink string      // FileSymlink: the slash-separated prefix of the path that is a symlink
+	Err     error       // FileUnreadable: the underlying error, without the path
+	Mode    fs.FileMode // FileRegular: the file's mode, for the executable bits
 }
+
+// Executable reports whether the file is a regular file with any executable
+// bit set.
+func (p PromptFile) Executable() bool { return p.State == FileRegular && p.Mode&0o111 != 0 }
 
 // StatPromptFile looks up clean (a PathOK result of CleanPromptPath) under
 // root without following symlinks: every component is checked with os.Lstat.
@@ -103,7 +109,7 @@ func StatPromptFile(root, clean string) PromptFile {
 		case fi.IsDir():
 			return PromptFile{State: FileIsDir}
 		case fi.Mode().IsRegular():
-			return PromptFile{State: FileRegular}
+			return PromptFile{State: FileRegular, Mode: fi.Mode()}
 		}
 		return PromptFile{State: FileNotRegular}
 	}

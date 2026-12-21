@@ -18,6 +18,8 @@ var xfctlCodes = []diag.Code{
 	diag.XFctlUnknownKey, diag.XFctlWrongType, diag.XFctlInvalidValue,
 	diag.XFctlDeliveryUnknown, diag.XFctlDeliveryUpdatePR, diag.XFctlMisplaced,
 	diag.XFctlParallelNotScope, diag.XFctlParallelNotChain, diag.XFctlParallelGate, diag.XFctlParallelWriters,
+	diag.XFctlScriptNotLeaf, diag.XFctlScriptMultiple, diag.XFctlScriptGateWhen,
+	diag.XFctlScriptPathAbsolute, diag.XFctlScriptPathEscapes, diag.XFctlScriptFileMissing, diag.XFctlScriptNotExecutable,
 }
 
 // xfctlWarnings are the x-fctl codes that are warnings; every other one is an error.
@@ -195,7 +197,11 @@ func TestXFctlCases(t *testing.T) {
 
 		// Parallel scopes, scripts and exit codes (values only; graph rules are in xfctl_blueprint_test.go).
 		{"stage new keys", stageX("      x-fctl: {parallel: false, readOnly: false, script: make test, timeout: 90s}\n"), none, nil},
-		{"stage file script", stageX("      x-fctl:\n        script: {file: scripts/check.sh}\n        timeout: 1h30m\n"), none, nil},
+		{"stage file script", func() map[string]string { // the value is fine; xfctlOnly cannot set the executable bit
+			f := stageX("      x-fctl:\n        script: {file: scripts/check.sh}\n        timeout: 1h30m\n")
+			f["scripts/check.sh"] = "#!/bin/sh\n"
+			return f
+		}(), []string{"xfctl.script-not-executable factory.yaml:20"}, nil},
 		{"gate script", gateX("          x-fctl: {script: make test, timeout: 20m}\n"), none, nil},
 		{"edge codes", edgeX("          x-fctl: {exitCode: 0}\n"), none, nil},
 		{"edge code list", edgeX("          x-fctl: {exitCode: [1, 2, 255]}\n"), none, nil},

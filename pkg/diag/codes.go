@@ -265,4 +265,19 @@ var (
 	XFctlParallelGate = define("xfctl.parallel-gate", Error, "jobs of a parallel scope cannot have gates")
 	// XFctlParallelWriters is reported when more than one direct child of a parallel scope may change code.
 	XFctlParallelWriters = define("xfctl.parallel-writers", Error, "only one job of a parallel scope may change code")
+
+	// XFctlScriptNotLeaf is reported for script on a nested-scope or imported stage.
+	XFctlScriptNotLeaf = define("xfctl.script-not-leaf", Error, "script is only valid on a leaf stage or a gate")
+	// XFctlScriptMultiple is reported for a stage with more than one script (its own and a gate's, or two gates').
+	XFctlScriptMultiple = define("xfctl.script-multiple", Error, "a stage may have only one script")
+	// XFctlScriptGateWhen is reported for a script gate with when.
+	XFctlScriptGateWhen = define("xfctl.script-gate-when", Error, "a script gate always runs and takes no when")
+	// XFctlScriptPathAbsolute is reported for a {file} script with an absolute path.
+	XFctlScriptPathAbsolute = define("xfctl.script-path-absolute", Error, "script file path is absolute")
+	// XFctlScriptPathEscapes is reported for a {file} script path that leaves the factory root.
+	XFctlScriptPathEscapes = define("xfctl.script-path-escapes", Error, "script file is outside the factory root")
+	// XFctlScriptFileMissing is reported for a {file} script that is not a regular file inside the root (missing, a directory, or behind a symlink).
+	XFctlScriptFileMissing = define("xfctl.script-file-missing", Error, "script file not found")
+	// XFctlScriptNotExecutable is reported for a {file} script without an executable bit.
+	XFctlScriptNotExecutable = define("xfctl.script-not-executable", Error, "script file is not executable")
 )

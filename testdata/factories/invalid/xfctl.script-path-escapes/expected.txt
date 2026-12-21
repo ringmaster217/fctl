@@ -1,0 +1,2 @@
+factory.yaml:20:24: error[xfctl.script-path-escapes]: the script file "../lint.sh" of stage "lint" is outside the factory root
+  hint: move the script into the factory, such as "scripts/check.sh"; fctl copies nothing from outside the root into the sandbox

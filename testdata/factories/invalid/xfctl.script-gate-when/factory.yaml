@@ -1,0 +1,24 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: builder
+      prompt: Implement the change.
+      gates:
+        tests:
+          prompt: The tests pass.
+          outputs: pass or fail
+          when: the change touches code
+          x-fctl: {script: make test}
+      to: end

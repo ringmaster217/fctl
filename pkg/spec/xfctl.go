@@ -166,7 +166,8 @@ const (
 
 // Script is an x-fctl script on a stage or a gate.
 type Script struct {
-	Pos     diag.Pos      // the script value; zero when not set
+	KeyPos  diag.Pos      // the script key; zero when not set or read without a document
+	Pos     diag.Pos      // the script value; zero when not set or read without a document
 	Kind    ScriptKind    // 0 when not set
 	Command Field[string] // ScriptInline only; KeyPos is the script key
 	File    Field[string] // ScriptFile only
@@ -383,22 +384,22 @@ func (b xfctlBlock) script() Script {
 	if !ok {
 		return Script{}
 	}
-	var pos diag.Pos
+	var keyPos, pos diag.Pos
 	if b.doc != nil {
-		pos = b.doc.Pos(b.ptr + "/script")
+		keyPos, pos = b.doc.KeyPos(b.ptr+"/script"), b.doc.Pos(b.ptr+"/script")
 	}
 	switch v := v.(type) {
 	case string:
 		if strings.TrimSpace(v) == "" {
 			return Script{}
 		}
-		return Script{Pos: pos, Kind: ScriptInline, Command: fieldAt(b, v, "script")}
+		return Script{KeyPos: keyPos, Pos: pos, Kind: ScriptInline, Command: fieldAt(b, v, "script")}
 	case map[string]any:
 		file, isStr := v["file"].(string)
 		if len(v) != 1 || !isStr || strings.TrimSpace(file) == "" {
 			return Script{}
 		}
-		return Script{Pos: pos, Kind: ScriptFile, File: fieldAt(b, file, "script", "file")}
+		return Script{KeyPos: keyPos, Pos: pos, Kind: ScriptFile, File: fieldAt(b, file, "script", "file")}
 	}
 	return Script{}
 }

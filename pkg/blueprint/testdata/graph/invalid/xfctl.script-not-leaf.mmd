@@ -1,0 +1,14 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        subgraph s1_build["build, driven by builder (child run)"]
+            s1_build_start(["start"])
+            s2_implement("implement<br/>inline: builder")
+            s1_build_end(["end"])
+        end
+        root_end(["end"])
+    end
+    root_start --> s1_build_start
+    s1_build_end --> root_end
+    s1_build_start --> s2_implement
+    s2_implement --> s1_build_end

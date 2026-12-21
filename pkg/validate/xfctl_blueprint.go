@@ -39,6 +39,109 @@ func checkXFctlBlueprint(f *spec.Factory, c *diag.Collector) {
 		x.parallelGates(sc, c)
 		x.parallelWriters(sc, c)
 	}
+	x.scripts(c)
+}
+
+// scriptRef is one script in the blueprint and where it is written.
+type scriptRef struct {
+	label  string // `stage "lint"` or `gate "tests" of stage "implement"`
+	script spec.Script
+}
+
+// scripts runs the script rules for every stage and gate: where a script may
+// go, one script per stage, no when on a script gate, and {file} paths.
+func (x xfctlBlueprint) scripts(c *diag.Collector) {
+	for _, s := range x.g.Stages() {
+		var sources []scriptRef
+		if sx := x.f.StageXFctl(s); sx.Script.IsSet() {
+			ref := scriptRef{fmt.Sprintf("stage %q", s.Name), sx.Script}
+			x.scriptFile(ref, c)
+			if s.Kind == spec.StageLeaf {
+				sources = append(sources, ref)
+			} else {
+				x.scriptNotLeaf(s, sx.Script, c)
+			}
+		}
+		for _, e := range x.g.Gates(s) {
+			gx := x.f.GateXFctl(e.Value)
+			if !gx.Script.IsSet() {
+				continue
+			}
+			ref := scriptRef{fmt.Sprintf("gate %q of stage %q", e.Key, s.Name), gx.Script}
+			x.scriptFile(ref, c)
+			sources = append(sources, ref)
+			if w := e.Value.When; w.IsSet() {
+				c.Add(diag.Diagnostic{Code: diag.XFctlScriptGateWhen, Pos: w.KeyPos(),
+					Message: fmt.Sprintf("gate %q of stage %q has a script, so it always runs and cannot have when", e.Key, s.Name),
+					Hint:    "remove when; to run the script only sometimes, test the condition inside the script and exit 0 when there is nothing to check"})
+			}
+		}
+		if len(sources) > 1 {
+			labels := make([]string, len(sources))
+			for i, r := range sources {
+				labels[i] = r.label
+			}
+			c.Add(diag.Diagnostic{Code: diag.XFctlScriptMultiple, Pos: sources[1].script.KeyPos,
+				Message: fmt.Sprintf("stage %q has %d scripts (%s); its edges can route on the exit code of only one", s.Name, len(sources), andList(labels)),
+				Hint:    "combine the checks into one script, or move one of them to a script stage of its own"})
+		}
+	}
+}
+
+// scriptNotLeaf reports a script on a nested-scope or imported stage.
+func (x xfctlBlueprint) scriptNotLeaf(s *spec.Stage, sc spec.Script, c *diag.Collector) {
+	what := "a nested scope"
+	if s.Kind == spec.StageImport {
+		what = "an imported scope"
+	}
+	c.Add(diag.Diagnostic{Code: diag.XFctlScriptNotLeaf, Pos: sc.KeyPos,
+		Message: fmt.Sprintf("stage %q is %s, so it cannot be a script stage; only a leaf stage (one with a prompt) can", s.Name, what),
+		Hint:    fmt.Sprintf("to run the script after the scope finishes, put it on a gate of %q: gates: {<name>: {prompt: ..., outputs: ..., x-fctl: {script: ...}}}", s.Name)})
+}
+
+// scriptFile checks a {file} script's path the way T9 checks {file}
+// prompts, then that the file is executable, since fctl runs it directly.
+func (x xfctlBlueprint) scriptFile(ref scriptRef, c *diag.Collector) {
+	if ref.script.Kind != spec.ScriptFile {
+		return
+	}
+	f := ref.script.File
+	p := f.Value()
+	add := func(code diag.Code, msg, hint string) {
+		c.Add(diag.Diagnostic{Code: code, Pos: f.Pos(), Message: msg, Hint: hint})
+	}
+	clean, prob := blueprint.CleanPromptPath(p)
+	switch prob {
+	case blueprint.PathAbsolute:
+		add(diag.XFctlScriptPathAbsolute, fmt.Sprintf("the script file %q of %s is an absolute path; script files are given relative to the factory root", p, ref.label),
+			"move the script into the factory and give its path from the root, such as \"scripts/check.sh\"")
+		return
+	case blueprint.PathEscapes:
+		add(diag.XFctlScriptPathEscapes, fmt.Sprintf("the script file %q of %s is outside the factory root", p, ref.label),
+			"move the script into the factory, such as \"scripts/check.sh\"; fctl copies nothing from outside the root into the sandbox")
+		return
+	}
+	st := blueprint.StatPromptFile(x.f.Root(), clean)
+	var msg, hint string
+	switch st.State {
+	case blueprint.FileRegular:
+		if !st.Executable() {
+			add(diag.XFctlScriptNotExecutable, fmt.Sprintf("the script file %q of %s is not executable; fctl runs it directly", p, ref.label),
+				fmt.Sprintf("run chmod +x %s and commit the change (git keeps the executable bit), and start the file with a #! line", clean))
+		}
+		return
+	case blueprint.FileMissing:
+		msg, hint = fmt.Sprintf("the script file %q of %s does not exist", p, ref.label), "create it, or fix the path; it is relative to the factory root"
+	case blueprint.FileIsDir:
+		msg, hint = fmt.Sprintf("the script file %q of %s is a directory, not a file", p, ref.label), "name the executable file inside it"
+	case blueprint.FileSymlink:
+		msg, hint = fmt.Sprintf("the script file %q of %s is reached through the symlink %q, which fctl does not follow", p, ref.label, st.Symlink), "replace the symlink with the real file or directory"
+	case blueprint.FileNotRegular:
+		msg, hint = fmt.Sprintf("the script file %q of %s is not a regular file", p, ref.label), "use a regular executable file"
+	default:
+		msg = fmt.Sprintf("the script file %q of %s cannot be read: %v", p, ref.label, st.Err)
+	}
+	add(diag.XFctlScriptFileMissing, msg, hint)
 }
 
 // parallelLabel names a parallel scope in messages.

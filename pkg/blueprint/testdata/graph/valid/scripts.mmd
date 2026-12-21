@@ -1,0 +1,30 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_implement[["implement<br/>child run: builder"]]
+        s1_implement_gate1{{"gate 1: risky<br/>when: the change touches the auth code"}}
+        s1_implement_gate2{{"gate 2: tests<br/>always opens"}}
+        s2_lint[["lint<br/>child run: builder"]]
+        s3_review[["review<br/>child run: reviewer"]]
+        subgraph s4_verify["verify, driven by reviewer (child run)"]
+            s4_verify_start(["start"])
+            s5_smoke[["smoke<br/>child run: builder"]]
+            s4_verify_end(["end"])
+            s4_verify_gate1{{"gate 1: e2e<br/>always opens"}}
+        end
+        root_end(["end"])
+    end
+    root_start --> s1_implement
+    s1_implement -->|"(1) the tests pass"| s2_lint
+    s1_implement -->|"(2) the tests fail"| s1_implement
+    s2_lint -->|"(1) lint passes"| s3_review
+    s2_lint -->|"(2) lint fails"| s1_implement
+    s3_review --> s4_verify_start
+    s4_verify_end -->|"(1) they pass"| root_end
+    s4_verify_end -->|"(2) they fail with a real failure"| s1_implement
+    s4_verify_end -->|"(3) the infrastructure flaked"| s4_verify_start
+    s4_verify_start --> s5_smoke
+    s5_smoke --> s4_verify_end
+    s1_implement -.- s1_implement_gate1
+    s1_implement -.- s1_implement_gate2
+    s4_verify_end -.- s4_verify_gate1

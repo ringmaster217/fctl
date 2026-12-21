@@ -1,6 +1,8 @@
 package validate
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -49,11 +51,27 @@ type bpCase struct {
 	contains []string
 }
 
+// execPrefix on a files key writes that file with mode 0755.
+const execPrefix = "+x "
+
 func runBPCases(t *testing.T, cases []bpCase) {
 	t.Helper()
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			ds := xfctlOnly(t, tt.files)
+			files, exec := map[string]string{}, []string{}
+			for p, c := range tt.files {
+				if q, ok := strings.CutPrefix(p, execPrefix); ok {
+					p, exec = q, append(exec, q)
+				}
+				files[p] = c
+			}
+			dir := writeTree(t, files)
+			for _, p := range exec {
+				if err := os.Chmod(filepath.Join(dir, filepath.FromSlash(p)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ds := pipelineWith(t, dir, xfctlCheck(t))
 			got := brief(ds)
 			if got == nil {
 				got = []string{}
@@ -169,5 +187,88 @@ func TestXFctlParallel(t *testing.T) {
 `), nil, nil},
 		{"everything at once", jobs("\n          - stage: a\n            when: always\n", job("a", "builder", "b", "          gates:\n            ok:\n              prompt: OK?\n              outputs: yes or no\n")+job("b", "reviewer", "end", "")),
 			[]string{W + " factory.yaml:17", NC + " factory.yaml:19", G + " factory.yaml:28"}, nil},
+	})
+}
+
+// scriptStage is a leaf stage "lint" (line 15) run by builder whose x-fctl
+// (line 19) is xfctl, followed by extra lines (indented by 6).
+func scriptStage(xfctl, extra string) map[string]string {
+	return bpTree("lint", "    lint:\n      worker: builder\n      prompt: Lint.\n      to: end\n      x-fctl: "+xfctl+"\n"+extra)
+}
+
+// gate is a gate (indented by 8) with optional when and x-fctl lines.
+func gate(name, when, xfctl string) string {
+	s := "        " + name + ":\n          prompt: Check.\n          outputs: pass or fail\n"
+	if when != "" {
+		s += "          when: " + when + "\n"
+	}
+	if xfctl != "" {
+		s += "          x-fctl: " + xfctl + "\n"
+	}
+	return s
+}
+
+func TestXFctlScripts(t *testing.T) {
+	const (
+		NL = "xfctl.script-not-leaf"
+		MU = "xfctl.script-multiple"
+		GW = "xfctl.script-gate-when"
+		PA = "xfctl.script-path-absolute"
+		PE = "xfctl.script-path-escapes"
+		FM = "xfctl.script-file-missing"
+		NX = "xfctl.script-not-executable"
+	)
+	withFile := func(files map[string]string) map[string]string {
+		files["scripts/check.sh"] = "#!/bin/sh\nexit 0\n"
+		return files
+	}
+	withExec := func(files map[string]string) map[string]string {
+		files[execPrefix+"scripts/check.sh"] = "#!/bin/sh\nexit 0\n"
+		return files
+	}
+	runBPCases(t, []bpCase{
+		{name: "inline script stage", files: scriptStage("{script: make lint, timeout: 10m}", "")},
+		{name: "file script stage", files: withExec(scriptStage("{script: {file: scripts/check.sh}}", ""))},
+		{name: "inner dot-dot stays inside", files: withExec(scriptStage("{script: {file: scripts/../scripts/check.sh}}", ""))},
+		{name: "script gate", files: bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      gates:\n"+gate("tests", "", "{script: make test}")+"      to: end\n")},
+		{name: "human gate beside script gate", files: bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      gates:\n"+gate("approve", "the change is risky", "")+gate("tests", "", "{script: make test}")+"      to: end\n")},
+		{name: "script on scope", files: bpTree("build", `    build:
+      worker: builder
+      x-fctl: {script: make check}
+      start:
+        to: a
+      stages:
+        a:
+          worker: builder
+          prompt: A.
+          to: end
+      to: end
+`), want: []string{NL + " factory.yaml:17"}, contains: []string{`stage "build" is a nested scope`, `put it on a gate of "build"`}},
+		{name: "script stage and script gate", files: scriptStage("{script: make lint}", "      gates:\n"+gate("tests", "", "{script: make test}")),
+			want: []string{MU + " factory.yaml:24"}, contains: []string{`stage "lint" has 2 scripts (stage "lint" and gate "tests" of stage "lint")`}},
+		{name: "two script gates", files: bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      gates:\n"+gate("unit", "", "{script: make unit}")+gate("e2e", "", "{script: make e2e}")+"      to: end\n"),
+			want: []string{MU + " factory.yaml:26"}, contains: []string{`(gate "unit" of stage "a" and gate "e2e" of stage "a")`}},
+		{name: "script gate with when", files: bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      gates:\n"+gate("tests", "code changed", "{script: make test}")+"      to: end\n"),
+			want: []string{GW + " factory.yaml:22"}, contains: []string{"cannot have when", "exit 0 when there is nothing to check"}},
+		{name: "human gate with when", files: bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      gates:\n"+gate("approve", "risky", "{}")+"      to: end\n")},
+		{name: "absolute", files: scriptStage("{script: {file: /usr/local/bin/check}}", ""), want: []string{PA + " factory.yaml:19"}, contains: []string{`"/usr/local/bin/check" of stage "lint" is an absolute path`}},
+		{name: "escapes", files: scriptStage("{script: {file: ../check.sh}}", ""), want: []string{PE + " factory.yaml:19"}, contains: []string{"outside the factory root"}},
+		{name: "missing", files: scriptStage("{script: {file: scripts/none.sh}}", ""), want: []string{FM + " factory.yaml:19"}, contains: []string{"does not exist"}},
+		{name: "directory", files: withFile(scriptStage("{script: {file: scripts}}", "")), want: []string{FM + " factory.yaml:19"}, contains: []string{"is a directory"}},
+		{name: "not executable", files: withFile(scriptStage("{script: {file: scripts/check.sh}}", "")), want: []string{NX + " factory.yaml:19"}, contains: []string{"chmod +x scripts/check.sh"}},
+		{name: "gate file missing", files: bpTree("a", "    a:\n      worker: builder\n      prompt: A.\n      gates:\n"+gate("tests", "", "{script: {file: scripts/none.sh}}")+"      to: end\n"),
+			want: []string{FM + " factory.yaml:22"}, contains: []string{`of gate "tests" of stage "a"`}},
+		{name: "scope file script checked too", files: bpTree("build", `    build:
+      worker: builder
+      x-fctl: {script: {file: scripts/none.sh}}
+      start:
+        to: a
+      stages:
+        a:
+          worker: builder
+          prompt: A.
+          to: end
+      to: end
+`), want: []string{NL + " factory.yaml:17", FM + " factory.yaml:17"}},
 	})
 }
