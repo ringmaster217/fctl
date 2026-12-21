@@ -28,7 +28,7 @@ Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux ru
 | Workers | Local workers, `workerRole`, model or harness, per-worker overrides | — | `extends` on shared components (spec requires an error when a reference cannot resolve) |
 | Harnesses | Claude Code | Other harnesses as adapters behind the same interface | Unknown `harness.type` |
 | Runners | Linux via local Docker, `setupCommands`, `instanceShape` as container limits | Kubernetes backend, macOS, Windows, `computerUse` | Non-Linux runners |
-| Blueprints | Leaf stages, nested scopes, gates, conditional edges | Imported scopes (`extends`) | Blueprint `extends` |
+| Blueprints | Leaf stages, nested scopes, gates, conditional edges; under `x-fctl`: parallel scopes, script gates and script stages, exit-code routing | Imported scopes (`extends`) | Blueprint `extends` |
 | Human gates | Answered at a terminal prompt | Slack, GitHub comments, web UI | — |
 | Automations and webhooks | Parsed and validated, not executed | Event, cron and webhook triggers; `fctl serve` | — |
 | Hooks | — | Cursor hook format | Any `hooks` declaration (spec requires rejection when unenforceable) |
@@ -158,7 +158,7 @@ The CLI is the controller on the host; agents only ever run inside sandboxes. Ea
 | Agent session | A harness-state volume per worker scope, mounted at `~/.claude` | Inline stages resume the saved session ID. If resume fails, the stage starts a fresh session with a handoff. |
 | Build output | The workspace volume only | Not passed on. Each runner's `setupCommands` rebuild it, so every stage starts from a clean, reproducible tree. |
 
-**Child runs get their own volume.** A child run never mounts its parent's workspace. It clones from the parent's latest bundle, runs its own runner's `setupCommands`, and returns its changes as a new bundle that the parent continues from. This avoids file-ownership clashes between runner images, stale build output from another image, and edits by workers meant to be read-only, whose bundles are simply discarded. Blueprints run one stage at a time, so there is no merge step. The same bundles back delivery (the final commit is what gets pushed) and crash recovery.
+**Child runs get their own volume.** A child run never mounts its parent's workspace. It clones from the parent's latest bundle, runs its own runner's `setupCommands`, and returns its changes as a new bundle that the parent continues from. This avoids file-ownership clashes between runner images, stale build output from another image, and edits by workers meant to be read-only, whose bundles are simply discarded. There is still no merge step: stages outside a parallel scope run one at a time, and a parallel scope allows at most one job that changes code (see Parallel scopes below). The same bundles back delivery (the final commit is what gets pushed) and crash recovery.
 
 **Inline stages resume the session.** Stages run inline by the same worker share that scope's harness-state volume, and the engine passes the stored session ID to Claude Code on restart. This survives human gates, crashes and Ctrl-C without keeping a container idle. Claude Code appears to key sessions by working directory, so the workspace path must stay identical across restarts; confirm this against the installed version in M2. The OAuth token stays in an environment variable, so no credentials are written to this volume.
 
@@ -230,8 +230,8 @@ v1 uses a deterministic state machine that calls a model only at decision points
 1. Build the stage prompt from the stage `prompt` (inline or `{file: ...}`), the declared `inputs`, and outputs collected so far.
 2. If the stage's worker equals the scope's worker, run it **inline**: resume that worker's existing harness session. Otherwise start a **child run**: a new sandbox and session for the stage's worker, with its own model, secrets and runner.
 3. Collect the stage result using the output contract from the execution model.
-4. Check the stage's `gates` in order. A gate opens when its `when` holds, or always when `when` is omitted. An open gate saves the run as `awaiting_gate` and stops until a human answers.
-5. Choose the next edge. A single `to` is taken directly. A conditional list is sent to the router, which returns one stage name or `end`.
+4. Check the stage's `gates` in order. A gate opens when its `when` holds, or always when `when` is omitted. An open gate saves the run as `awaiting_gate` and stops until a human answers. A script gate never waits: it runs its script and records the exit code (see Scripts below).
+5. Choose the next edge. A single `to` is taken directly. When the stage has a script (a script stage or a script gate), its conditional edges are matched on the exit code without a model call. Otherwise a conditional list is sent to the router, which returns one stage name or `end`.
 6. Save state and emit events, then continue. Reaching `end` completes the current scope and hands control back to the parent scope's `to`.
 
 **Router.** `pkg/router` makes two kinds of decisions: whether a gate's `when` holds, and which conditional edge to take. Each is a single call through the model client using the foreman's model and system prompt, given the stage outputs, the task, any gate answers, and the candidate edges in order. The model must answer with structured JSON such as `{"next": "implement", "reason": "..."}`. The engine rejects any answer that is not a listed target, retries once, and then fails the run rather than guessing. Every decision and its reason is stored, so `fctl runs show` can explain the path a task took.
@@ -239,6 +239,19 @@ v1 uses a deterministic state machine that calls a model only at decision points
 **User overrides.** The spec lets a requester ask to skip or reorder steps. v1 supports this explicitly with `fctl run --start-at <stage>` and `--skip <stage>`, rather than letting free text change routing.
 
 **Gates.** An open gate prints the gate's `prompt` and expected `outputs` in the terminal and waits for an answer. If the terminal closes or the user presses Ctrl-C, the run is saved as `awaiting_gate`, and `fctl runs resume <id>` asks the question again. Gate answers are available to later edge conditions by gate name. Other answer channels, such as Slack or GitHub comments, plug in later behind a `GateResponder` interface.
+
+**Parallel scopes.** A nested-scope stage with `x-fctl: {parallel: true}` runs every direct child at once and joins them before the scope's `to`. The children are written as one unconditional chain (start → a → b → … → end) so a runtime that ignores `x-fctl` still runs them, one after another; fctl ignores that order. Each child is one job: a leaf, or a nested scope that runs its own stages in sequence. Rules:
+
+- Every direct child runs as a child run, even when its worker is the scope's worker, because two jobs cannot share one harness session.
+- Every job starts from the same bundle. At most one direct child may change code; the others set `x-fctl: {readOnly: true}` (or are script stages) and their bundles are discarded. The writer's bundle becomes the scope's result, so no merge step is needed.
+- The scope's output is every job's `result.json`, keyed by stage name, and the scope's edges and gates see all of them.
+- If any job fails, the engine cancels the others and the scope stage fails.
+- Each child counts as one stage start toward `maxStageVisits`.
+- Direct children have no gates, since their edges cannot route. Gates on the parallel scope stage run after the join.
+
+**Scripts.** `x-fctl.script` on a gate or on a leaf stage runs a deterministic check instead of asking a person or an agent. The value is an inline command run with `sh -c`, or `{file: path}` relative to the factory root, run directly. `timeout` defaults to 30 minutes. The script runs in a sandbox built from the effective runner of the stage's worker (for a gate on a scope stage, the scope's worker), on the stage's resulting workspace, after `setupCommands`. It receives that worker's secrets, never the Claude Code or GitHub tokens, and its workspace changes are always discarded. The exit code and the tail of its output are stored as the gate's or stage's result, and later stages receive them as input, so a stage the run loops back to sees why a check failed. A script stage starts no agent: its `worker` picks the runner and secrets, and its spec-required `prompt` is only for runtimes without `x-fctl`. A stage has at most one script, its own or one script gate, and a script gate takes no `when`.
+
+**Exit-code routing.** A conditional edge with `x-fctl: {exitCode: 0}`, a list such as `[1, 2]`, or `any` is matched against the stage's script exit code. The first match in order wins. `when` stays as the human-readable label. A stage with a script either has a single `to` or puts `exitCode` on every conditional edge, and an exit code no edge matches fails the run. `fctl validate` warns when some exit codes match no edge or an edge can never match.
 
 **Loops.** Edges may point back to earlier stages, such as spec → spec on "revise". A per-run limit on stage visits (default 5, configurable under an `x-fctl` extension key) prevents runaway loops.
 

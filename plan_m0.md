@@ -16,6 +16,8 @@ M0 turns `fctl` into a working validator. It loads a factory tree, checks it aga
 
 **Status (2026-12-16): M0 is complete.** The coverage gate (`internal/corpus` `TestCoverageGate`) passes with 79 registered codes and 79 invalid fixtures, every `valid/` (15) and `spec-examples/` (10) tree validates, `fctl init` output validates with no diagnostics, and graph goldens cover all 30 blueprint trees in both formats. Two manual checks from T14 are still pending: the GitHub Mermaid render check and the Graphviz syntax check (see T14's decisions for the steps). Record their date and result there when done.
 
+**Addendum (2026-12-20): parallel scopes and deterministic gates.** M0 is being extended with two `x-fctl` features: parallel scopes and script gates or stages with exit-code routing. The work is tasks T17–T23 in the Addendum section below. M0 stays complete for everything above; the addendum's status is tracked there.
+
 ## What the spec repo tells us
 
 These facts come from reading `warpdotdev/open-factory-spec` at commit `b1eb020dfc8de1c475c6bfdc8d2a9b6274370785` (Dec 14, 2026). They shape the tasks below.
@@ -457,6 +459,78 @@ Keep these checks apart from the spec invariants. They describe what this runtim
   - Graph goldens grew to 30 trees (60 files); the two pending T14 manual checks are listed under Goal.
 
 **Done when:** the coverage gate passes, which is M0's exit condition.
+
+## Addendum: parallel scopes and deterministic gates
+
+Added 2026-12-20. Two capabilities the Open Factory Spec does not have:
+
+- **Parallel stages:** jobs that can run concurrently run in parallel within one stage.
+- **Deterministic gates:** a script decides where the run goes next, by its exit code, with no model call.
+
+The spec schemas are vendored and pinned, so both live under `x-fctl`, which the spec allows on stages, gates and conditional edges. This addendum stays within M0's scope: schema, accessors, validation, fixtures, graph and docs. The runtime semantics M2 must implement are in plan.md under "Blueprint engine" (Parallel scopes, Scripts, Exit-code routing). The user reference is [docs/x-fctl.md](docs/x-fctl.md).
+
+**Decisions (confirmed with the user)**
+
+| Topic | Decision |
+| --- | --- |
+| Parallel form | A nested-scope stage with `x-fctl: {parallel: true}`. Each direct child is one job; children are written as an unconditional chain that fctl runs concurrently and other runtimes run in order |
+| Code changes in parallel jobs | At most one direct child may change code; the others are `readOnly: true` (or script stages) and their changes are discarded |
+| Where scripts attach | On a gate (`gates.<name>.x-fctl.script`) or on a leaf stage (a script stage, no agent) |
+| Exit-code routing | `x-fctl: {exitCode: 0 \| [1, 2] \| any}` on each conditional edge; first match wins |
+
+**Defaults chosen in planning (not separately confirmed):** a failing parallel job cancels the others and fails the stage; direct children of a parallel scope may not have gates; a script gate takes no `when`; scripts run in a sandbox with the worker's runner and secrets and their changes are discarded; `timeout` defaults to 30m; missing exit-code coverage is a warning, not an error.
+
+**New codes (15, `xfctl` domain):** `parallel-not-scope`, `parallel-not-chain`, `parallel-gate`, `parallel-writers`, `script-not-leaf`, `script-multiple`, `script-gate-when`, `script-path-absolute`, `script-path-escapes`, `script-file-missing`, `script-not-executable`, `exit-code-without-script`, `exit-code-missing` (errors); `exit-code-unreachable`, `exit-codes-incomplete` (warnings). Bad values reuse `xfctl.wrong-type` and `xfctl.invalid-value`. The coverage gate grows from 79 to 94 codes.
+
+### T17. Record the design (½ day)
+
+- This addendum; plan.md's Scope table, execution model ("no merge step") and Blueprint engine; docs/x-fctl.md.
+
+**Done when:** the three documents agree on the design above.
+
+### T18. Extend the x-fctl schema and accessors (1½ days)
+
+**Depends on:** T17 · **Packages:** `pkg/spec/schemas`, `pkg/spec`, `pkg/validate`
+
+- Stage keys `parallel`, `readOnly`, `script`, `timeout`; new levels `gate` (`script`, `timeout`) and `edge` (`exitCode`). The schema stays free of `required`/`oneOf`/`enum`; the remaining value rules are Go checks reported as `xfctl.invalid-value`.
+- `xfctlPlaces` adds gates and stage conditional-edge items; `start` edges stay misplaced.
+- Typed accessors: a stage struct from `StageXFctl`, plus `GateXFctl`, `EdgeXFctl`, `Script`, `ExitCodes`, and a value-only parse for `pkg/blueprint`.
+
+**Done when:** `valid/x-fctl` sets every new key at every place, and value errors have hints.
+
+### T19. Graph model (1 day)
+
+**Depends on:** T18 · **Package:** `pkg/blueprint`
+
+- `Scope.IsParallel`, `IsInline` false for parallel children, `IsScript`, `ScriptGate`, `Writes`, `Edge.ExitCodes`.
+
+**Done when:** unit tests cover each accessor, including nested parallel scopes and readOnly inheritance.
+
+### T20. Parallel checks (1 day)
+
+**Depends on:** T19 · **Package:** `pkg/validate`
+
+- The four `xfctl.parallel-*` codes, each with an invalid fixture; `valid/parallel`.
+
+### T21. Script checks (1 day)
+
+**Depends on:** T19 · **Package:** `pkg/validate`
+
+- The seven `xfctl.script-*` codes, each with an invalid fixture; `valid/scripts`. Path checks reuse `CleanPromptPath`/`StatPromptFile`.
+
+### T22. Exit-code checks (1 day)
+
+**Depends on:** T21 · **Package:** `pkg/validate`
+
+- The four `xfctl.exit-code*` codes over the 0–255 set, each with an invalid fixture.
+
+### T23. Graph rendering (1 day)
+
+**Depends on:** T19 · **Package:** `pkg/blueprint`, `cmd/fctl`
+
+- Parallel scopes drawn as fan-out/fan-in, script stages as their own shape, script lines on gates, exit codes on edge labels. Goldens and docs/graph.md.
+
+**Done when:** the coverage gate passes with 94 codes and graph goldens cover the new trees in both formats.
 
 ## Sequencing
 
