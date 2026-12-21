@@ -3,6 +3,7 @@ package blueprint
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/spec"
@@ -62,6 +63,7 @@ const (
 	kindInline           // leaf stage run in the scope worker's session
 	kindChild            // leaf stage dispatched as a child run
 	kindImport           // imported-scope stage (only reachable with --force)
+	kindScript           // script stage: runs a script, no agent
 	kindGate             // gate annotation
 	kindMissing          // placeholder for an edge target that is not a sibling (only with --force)
 )
@@ -165,7 +167,14 @@ func (b *builder) cluster(sc *Scope) *cluster {
 		if b.g.IsInline(sc.ScopeStage()) {
 			mode = "inline"
 		}
-		c.title = stageTitle(sc.ScopeStage()) + ", driven by " + worker + " (" + mode + ")"
+		var tags string
+		if sc.IsParallel() {
+			tags += ", parallel"
+		}
+		if b.g.IsReadOnly(sc.ScopeStage()) {
+			tags += ", read-only"
+		}
+		c.title = stageTitle(sc.ScopeStage()) + tags + ", driven by " + worker + " (" + mode + ")"
 	}
 	c.items = append(c.items, item{node: &node{id: sid + "_start", kind: kindStart, lines: []string{"start"}}})
 	for _, s := range sc.Stages() {
@@ -201,6 +210,12 @@ func (b *builder) stageNode(s *spec.Stage) *node {
 	case s.Kind == spec.StageImport:
 		n.kind = kindImport
 		n.lines = []string{title, "imported scope: " + clean(s.Extends.Value())}
+	case b.g.IsScript(s):
+		w, _ := b.g.Worker(s)
+		sc, _ := b.g.Script(s)
+		n.kind = kindScript
+		n.lines = append([]string{title, "script stage: " + clean(w)}, scriptLines(sc)...)
+		return n
 	case b.g.IsInline(s):
 		w, _ := b.g.Worker(s)
 		n.kind = kindInline
@@ -210,7 +225,19 @@ func (b *builder) stageNode(s *spec.Stage) *node {
 		n.kind = kindChild
 		n.lines = []string{title, "child run: " + clean(w)}
 	}
+	if s.Kind == spec.StageLeaf && b.g.IsReadOnly(s) {
+		n.lines = append(n.lines, "read-only")
+	}
 	return n
+}
+
+// scriptLines is the "script: ..." label of a script, wrapped.
+func scriptLines(sc spec.Script) []string {
+	text := sc.Command.Value()
+	if sc.Kind == spec.ScriptFile {
+		text = sc.File.Value()
+	}
+	return wrap("script: "+text, wrapWidth)
 }
 
 // gateID returns the ID of the j'th (0-based) gate note of s.
@@ -223,9 +250,17 @@ func (b *builder) gates(s *spec.Stage) []*node {
 	var out []*node
 	for j, e := range b.g.Gates(s) {
 		lines := []string{fmt.Sprintf("gate %d: %s", j+1, clean(e.Key))}
-		if when, ok := e.Value.When.Get(); ok {
+		sc, script := b.g.GateScript(e.Value)
+		when, hasWhen := e.Value.When.Get()
+		switch {
+		case script:
+			lines = append(lines, scriptLines(sc)...)
+			if hasWhen { // invalid, only drawn with --force
+				lines = append(lines, wrap("when: "+when, wrapWidth)...)
+			}
+		case hasWhen:
 			lines = append(lines, wrap("when: "+when, wrapWidth)...)
-		} else {
+		default:
 			lines = append(lines, "always opens")
 		}
 		out = append(out, &node{id: b.gateID(s, j), kind: kindGate, lines: lines})
@@ -264,15 +299,48 @@ func (b *builder) placeholders(sc *Scope) []string {
 }
 
 // edges records the flow links of sc. Control enters a nested scope at its
-// start and leaves from its end.
+// start and leaves from its end. A parallel scope whose edges all resolve is
+// drawn as it runs, start fanning out to every job and every job joining at
+// end, not as the chain it is written as.
 func (b *builder) edges(sc *Scope) {
-	for _, e := range b.scopeEdges(sc) {
+	all := b.scopeEdges(sc)
+	if sc.IsParallel() && !slices.ContainsFunc(all, func(e Edge) bool { return !e.Resolved() }) {
+		sid := b.scopeID(sc)
+		for _, s := range sc.Stages() {
+			b.flow = append(b.flow, link{from: sid + "_start", to: b.entry(s)})
+		}
+		for _, s := range sc.Stages() {
+			b.flow = append(b.flow, link{from: b.exit(s), to: sid + "_end"})
+		}
+		return
+	}
+	for _, e := range all {
 		l := link{from: b.source(e), to: b.target(e)}
 		if e.Conditional {
-			l.label = condLabel(e.Index, e.When.Value())
+			when := e.When.Value()
+			if codes, ok := e.ExitCodes.Get(); ok {
+				when = "exit " + codes.String() + ": " + when
+			}
+			l.label = condLabel(e.Index, when)
 		}
 		b.flow = append(b.flow, l)
 	}
+}
+
+// entry is the node control enters s at: its own, or its nested scope's start.
+func (b *builder) entry(s *spec.Stage) string {
+	if s.Kind == spec.StageScope {
+		return b.stageID(s) + "_start"
+	}
+	return b.stageID(s)
+}
+
+// exit is the node control leaves s from: its own, or its nested scope's end.
+func (b *builder) exit(s *spec.Stage) string {
+	if s.Kind == spec.StageScope {
+		return b.stageID(s) + "_end"
+	}
+	return b.stageID(s)
 }
 
 func (b *builder) source(e Edge) string {

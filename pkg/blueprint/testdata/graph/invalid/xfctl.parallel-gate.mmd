@@ -1,9 +1,9 @@
 flowchart TD
     subgraph root["blueprint, driven by foreman"]
         root_start(["start"])
-        subgraph s1_checks["checks, driven by builder (child run)"]
+        subgraph s1_checks["checks, parallel, driven by builder (child run)"]
             s1_checks_start(["start"])
-            s2_review[["review<br/>child run: reviewer"]]
+            s2_review[["review<br/>child run: reviewer<br/>read-only"]]
             s2_review_gate1{{"gate 1: approve<br/>always opens"}}
             s3_fix[["fix<br/>child run: builder"]]
             s1_checks_end(["end"])
@@ -13,6 +13,7 @@ flowchart TD
     root_start --> s1_checks_start
     s1_checks_end --> root_end
     s1_checks_start --> s2_review
-    s2_review --> s3_fix
+    s1_checks_start --> s3_fix
+    s2_review --> s1_checks_end
     s3_fix --> s1_checks_end
     s2_review -.- s2_review_gate1

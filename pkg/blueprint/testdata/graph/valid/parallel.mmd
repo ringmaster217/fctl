@@ -2,29 +2,29 @@ flowchart TD
     subgraph root["blueprint, driven by foreman"]
         root_start(["start"])
         s1_triage("triage<br/>inline: foreman")
-        subgraph s2_checks["Checks and fixes (checks), driven by builder (child run)"]
+        subgraph s2_checks["Checks and fixes (checks), parallel, driven by builder (child run)"]
             s2_checks_start(["start"])
             s3_fix[["fix<br/>child run: builder"]]
-            s4_lint[["lint<br/>child run: reviewer"]]
-            subgraph s5_security["security, driven by reviewer (child run)"]
+            s4_lint[["lint<br/>child run: reviewer<br/>read-only"]]
+            subgraph s5_security["security, read-only, driven by reviewer (child run)"]
                 s5_security_start(["start"])
-                s6_scan("scan<br/>inline: reviewer")
-                s7_audit[["audit<br/>child run: builder"]]
+                s6_scan("scan<br/>inline: reviewer<br/>read-only")
+                s7_audit[["audit<br/>child run: builder<br/>read-only"]]
                 s5_security_end(["end"])
             end
-            subgraph s8_probes["probes, driven by reviewer (child run)"]
+            subgraph s8_probes["probes, parallel, read-only, driven by reviewer (child run)"]
                 s8_probes_start(["start"])
-                s9_load[["load<br/>child run: builder"]]
-                s10_smoke[["smoke<br/>child run: builder"]]
+                s9_load[["load<br/>child run: builder<br/>read-only"]]
+                s10_smoke[["smoke<br/>child run: builder<br/>read-only"]]
                 s8_probes_end(["end"])
             end
             s2_checks_end(["end"])
             s2_checks_gate1{{"gate 1: approve<br/>always opens"}}
         end
-        subgraph s11_survey["survey, driven by reviewer (child run)"]
+        subgraph s11_survey["survey, parallel, driven by reviewer (child run)"]
             s11_survey_start(["start"])
-            s12_docs[["docs<br/>child run: reviewer"]]
-            s13_tests[["tests<br/>child run: builder"]]
+            s12_docs[["docs<br/>child run: reviewer<br/>read-only"]]
+            s13_tests[["tests<br/>child run: builder<br/>read-only"]]
             s11_survey_end(["end"])
         end
         root_end(["end"])
@@ -34,18 +34,23 @@ flowchart TD
     s2_checks_end -->|"(1) approved"| s11_survey_start
     s2_checks_end -->|"(2) rejected"| s2_checks_start
     s11_survey_end --> root_end
+    s2_checks_start --> s3_fix
     s2_checks_start --> s4_lint
+    s2_checks_start --> s5_security_start
+    s2_checks_start --> s8_probes_start
     s3_fix --> s2_checks_end
-    s4_lint --> s5_security_start
-    s5_security_end --> s8_probes_start
-    s8_probes_end --> s3_fix
+    s4_lint --> s2_checks_end
+    s5_security_end --> s2_checks_end
+    s8_probes_end --> s2_checks_end
     s5_security_start --> s6_scan
     s6_scan --> s7_audit
     s7_audit --> s5_security_end
     s8_probes_start --> s9_load
-    s9_load --> s10_smoke
+    s8_probes_start --> s10_smoke
+    s9_load --> s8_probes_end
     s10_smoke --> s8_probes_end
     s11_survey_start --> s12_docs
-    s12_docs --> s13_tests
+    s11_survey_start --> s13_tests
+    s12_docs --> s11_survey_end
     s13_tests --> s11_survey_end
     s2_checks_end -.- s2_checks_gate1

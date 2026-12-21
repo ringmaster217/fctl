@@ -8,7 +8,7 @@ digraph blueprint {
         root_end [label="end", shape=oval];
     }
     root_start -> s1_implement;
-    s1_implement -> s2_review [label="(1) the tests pass"];
+    s1_implement -> s2_review [label="(1) exit 0: the tests pass"];
     s1_implement -> s1_implement [label="(2) the tests fail"];
     s2_review -> root_end;
 }

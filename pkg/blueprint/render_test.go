@@ -274,3 +274,77 @@ func TestRenderUnknownFormat(t *testing.T) {
 		t.Error("Render with format svg succeeded")
 	}
 }
+
+func TestRenderParallelAndScripts(t *testing.T) {
+	r, err := validate.Run(filepath.Join(corpusDir, "valid", "parallel"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bp, _ := r.Factory.Blueprint()
+	_, _, links, err := blueprint.DiagramParts(blueprint.New(bp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// checks is written as the chain start -> lint -> security -> probes -> fix
+	// -> end, but drawn as it runs: start fans out to every job, every job
+	// joins at end, and no job links to another.
+	var fan [][2]string
+	for _, l := range links {
+		if strings.HasPrefix(l[0], "s2_checks_start") || strings.HasSuffix(l[1], "s2_checks_end") {
+			fan = append(fan, l)
+		}
+		if l == [2]string{"s4_lint", "s5_security_start"} || l == [2]string{"s8_probes_end", "s3_fix"} {
+			t.Errorf("written chain link %v drawn", l)
+		}
+	}
+	want := [][2]string{
+		{"s2_checks_start", "s3_fix"}, {"s2_checks_start", "s4_lint"}, {"s2_checks_start", "s5_security_start"}, {"s2_checks_start", "s8_probes_start"},
+		{"s3_fix", "s2_checks_end"}, {"s4_lint", "s2_checks_end"}, {"s5_security_end", "s2_checks_end"}, {"s8_probes_end", "s2_checks_end"},
+	}
+	if !slices.Equal(fan, want) {
+		t.Errorf("fan links = %v\nwant %v", fan, want)
+	}
+
+	out, err := blueprint.Render(blueprint.New(bp), blueprint.Mermaid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sub := range []string{
+		`subgraph s2_checks["Checks and fixes (checks), parallel, driven by builder (child run)"]`,
+		`subgraph s5_security["security, read-only, driven by reviewer (child run)"]`,
+		`s3_fix[["fix<br/>child run: builder"]]`,
+		`s4_lint[["lint<br/>child run: reviewer<br/>read-only"]]`,
+	} {
+		if !strings.Contains(out, sub) {
+			t.Errorf("Mermaid output lacks %q", sub)
+		}
+	}
+
+	r, err = validate.Run(filepath.Join(corpusDir, "valid", "scripts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bp, _ = r.Factory.Blueprint()
+	for f, subs := range map[blueprint.Format][]string{
+		blueprint.Mermaid: {
+			`s2_lint[/"lint<br/>script stage: builder<br/>script: make lint"\]`,
+			`s1_implement_gate2{{"gate 2: tests<br/>script: scripts/test.sh"}}`,
+			`s1_implement -->|"(1) exit 0: the tests pass"| s2_lint`,
+			`-->|"(2) exit 1, 2: they fail with a real<br/>failure"|`,
+		},
+		blueprint.DOT: {
+			`s2_lint [label="lint\nscript stage: builder\nscript: make lint", shape=box, style="rounded,dashed"];`,
+			`s1_implement -> s2_lint [label="(1) exit 0: the tests pass"];`,
+		},
+	} {
+		out, err := blueprint.Render(blueprint.New(bp), f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sub := range subs {
+			if !strings.Contains(out, sub) {
+				t.Errorf("%s output lacks %q", f, sub)
+			}
+		}
+	}
+}

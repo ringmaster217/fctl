@@ -16,7 +16,7 @@ M0 turns `fctl` into a working validator. It loads a factory tree, checks it aga
 
 **Status (2026-12-16): M0 is complete.** The coverage gate (`internal/corpus` `TestCoverageGate`) passes with 79 registered codes and 79 invalid fixtures, every `valid/` (15) and `spec-examples/` (10) tree validates, `fctl init` output validates with no diagnostics, and graph goldens cover all 30 blueprint trees in both formats. Two manual checks from T14 are still pending: the GitHub Mermaid render check and the Graphviz syntax check (see T14's decisions for the steps). Record their date and result there when done.
 
-**Addendum (2026-12-20): parallel scopes and deterministic gates.** M0 is being extended with two `x-fctl` features: parallel scopes and script gates or stages with exit-code routing. The work is tasks T17–T23 in the Addendum section below. M0 stays complete for everything above; the addendum's status is tracked there.
+**Addendum (2026-12-20, complete 2026-12-21): parallel scopes and deterministic gates.** M0 was extended with two `x-fctl` features: parallel scopes and script gates or stages with exit-code routing (tasks T17–T23 in the Addendum section below). The coverage gate passes with 94 registered codes (87 errors, 7 warnings) and 94 invalid fixtures; 17 `valid/` trees and 10 `spec-examples/` trees validate; graph goldens cover 47 blueprint trees in both formats. The T14 manual Mermaid and Graphviz checks now also cover the new shapes.
 
 ## What the spec repo tells us
 
@@ -410,6 +410,7 @@ Keep these checks apart from the spec invariants. They describe what this runtim
   - New fixture `valid/graph-labels` (escaping and ID edge cases). No new diagnostic codes.
   - **Pending (manual): the GitHub Mermaid render check required by "Done when" has not been done.** Nobody with a browser has checked it yet. To do it: paste `cmd/fctl/testdata/graph/readme-blueprint.mmd`, `pkg/blueprint/testdata/graph/valid/kitchen-sink.mmd`, `valid/blueprint.mmd`, `valid/graph-labels.mmd` and `invalid/policy.imported-scope-unsupported.mmd` each into a fenced `mermaid` block in a GitHub PR or issue comment preview, and confirm that each renders without a syntax error; nested subgraphs, stadium, subroutine, hexagon and parallelogram shapes appear; entity codes show as the literal characters (`"`, `#`, `<`, `>`, backtick, `%`, `|`); `1. Wrap up (End)` shows as text, not "Unsupported markdown: list"; `<br/>` breaks lines. Record the date and result here, and fix any shape or escape that fails.
   - **Pending (manual): the Graphviz syntax check.** Graphviz is not installed, so no `.dot` golden has been parsed. Run `dot -Tsvg` over `pkg/blueprint/testdata/graph/*/*.dot` when someone has Graphviz and confirm every file parses and the clusters nest as intended.
+  - **Added by T23 to both checks:** also paste `valid/parallel.mmd` and `valid/scripts.mmd` and confirm the trapezoid script-stage shape `[/"..."\]` renders (the closing `\]` right after a quote is the risky part), the fan-out and fan-in of the parallel scopes, and the `exit 1, 2:` edge labels; in DOT, confirm `style="rounded,dashed"` parses.
   - For M2: `fctl runs show` could reuse the model to highlight the path a run took; the IDs are stable for a given blueprint.
 
 **Done when:** golden files cover every blueprint fixture in both formats, and the Mermaid output renders on GitHub (checked by hand once).
@@ -567,6 +568,14 @@ The spec schemas are vendored and pinned, so both live under `x-fctl`, which the
 - Parallel scopes drawn as fan-out/fan-in, script stages as their own shape, script lines on gates, exit codes on edge labels. Goldens and docs/graph.md.
 
 **Done when:** the coverage gate passes with 94 codes and graph goldens cover the new trees in both formats.
+
+- Decisions made while building:
+  - A parallel scope whose edges all resolve is drawn as it runs: `start` links to each job's entry (its node, or a nested job's `start`) and each job's exit links to `end`, in document order, with no links between jobs. With an unresolved edge (only under `--force`) it is drawn as written, so placeholders still work.
+  - Scope titles gain `, parallel` and `, read-only` (the latter when the scope stage or an enclosing one is read-only). Read-only leaf stages get a `read-only` line; that was not in the plan, but it makes the one-writer rule visible.
+  - Script stages are a new node kind: Mermaid trapezoid `[/"..."\]`, DOT `shape=box, style="rounded,dashed"`; lines `<title>`, `script stage: <worker>`, `script: <command or file>` (wrapped at 40). Script gates show `script: ...` in place of `always opens`; an invalid `when` beside a script (only under `--force`) is shown too.
+  - Exit-code edges are labelled `(n) exit <codes>: <when>` with `ExitCodes.String()` (`0`, `1, 2`, `any`).
+  - Only the goldens of trees with the new keys changed; every pre-existing golden is byte-identical. `TestRenderParallelAndScripts` pins the fan-out links and the new labels. docs/graph.md documents the new elements; its README examples are unchanged.
+  - The x-fctl.md YAML examples were checked by hand: transcribed into factories with the missing workers and stages, both pass `fctl validate --strict`.
 
 ## Sequencing
 

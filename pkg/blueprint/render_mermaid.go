@@ -9,6 +9,7 @@ var mermaidShapes = map[nodeKind][2]string{
 	kindInline:  {`("`, `")`},
 	kindChild:   {`[["`, `"]]`},
 	kindImport:  {`[/"`, `"/]`},
+	kindScript:  {`[/"`, `"\]`},
 	kindGate:    {`{{"`, `"}}`},
 	kindMissing: {`["`, `"]`},
 }

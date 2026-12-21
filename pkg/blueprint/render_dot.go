@@ -9,6 +9,7 @@ var dotAttrs = map[nodeKind]string{
 	kindInline:  "shape=box, style=rounded",
 	kindChild:   "shape=box, peripheries=2",
 	kindImport:  "shape=component",
+	kindScript:  "shape=box, style=\"rounded,dashed\"",
 	kindGate:    "shape=note",
 	kindMissing: "shape=box, style=dashed",
 }

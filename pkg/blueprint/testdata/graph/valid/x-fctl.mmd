@@ -2,26 +2,27 @@ flowchart TD
     subgraph root["blueprint, driven by foreman"]
         root_start(["start"])
         s1_triage("triage<br/>inline: foreman")
-        s1_triage_gate1{{"gate 1: smoke<br/>always opens"}}
-        s2_lint[["lint<br/>child run: builder"]]
-        subgraph s3_build["build, driven by builder (child run)"]
+        s1_triage_gate1{{"gate 1: smoke<br/>script: make smoke"}}
+        s2_lint[/"lint<br/>script stage: builder<br/>script: scripts/lint.sh"\]
+        subgraph s3_build["build, parallel, driven by builder (child run)"]
             s3_build_start(["start"])
             s4_implement[["implement<br/>child run: builder"]]
-            s5_review[["review<br/>child run: reviewer"]]
+            s5_review[["review<br/>child run: reviewer<br/>read-only"]]
             s3_build_end(["end"])
             s3_build_gate1{{"gate 1: approve<br/>always opens"}}
         end
         root_end(["end"])
     end
     root_start --> s1_triage
-    s1_triage -->|"(1) the smoke test passes"| s3_build_start
-    s1_triage -->|"(2) the smoke test is flaky"| s2_lint
-    s1_triage -->|"(3) the smoke test fails"| root_end
-    s2_lint -->|"(1) lint passes"| s3_build_start
-    s2_lint -->|"(2) lint fails"| root_end
+    s1_triage -->|"(1) exit 0: the smoke test passes"| s3_build_start
+    s1_triage -->|"(2) exit 2, 3: the smoke test is flaky"| s2_lint
+    s1_triage -->|"(3) exit any: the smoke test fails"| root_end
+    s2_lint -->|"(1) exit 0: lint passes"| s3_build_start
+    s2_lint -->|"(2) exit any: lint fails"| root_end
     s3_build_end --> root_end
     s3_build_start --> s4_implement
-    s4_implement --> s5_review
+    s3_build_start --> s5_review
+    s4_implement --> s3_build_end
     s5_review --> s3_build_end
     s1_triage -.- s1_triage_gate1
     s3_build_end -.- s3_build_gate1

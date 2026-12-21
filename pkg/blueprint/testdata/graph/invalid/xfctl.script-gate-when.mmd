@@ -2,7 +2,7 @@ flowchart TD
     subgraph root["blueprint, driven by foreman"]
         root_start(["start"])
         s1_implement[["implement<br/>child run: builder"]]
-        s1_implement_gate1{{"gate 1: tests<br/>when: the change touches code"}}
+        s1_implement_gate1{{"gate 1: tests<br/>script: make test<br/>when: the change touches code"}}
         root_end(["end"])
     end
     root_start --> s1_implement

@@ -12,10 +12,11 @@ fctl graph [--factory <dir>] [--format mermaid|dot] [--force] [--output text|jso
 
 | Element | Meaning | Mermaid | DOT |
 | --- | --- | --- | --- |
-| Scope box | One scope, titled `blueprint, driven by <worker>` (root) or `<stage>, driven by <worker> (child run)` | subgraph | cluster |
+| Scope box | One scope, titled `blueprint, driven by <worker>` (root) or `<stage>, driven by <worker> (child run)`; `, parallel` and `, read-only` follow the stage when its `x-fctl` sets them | subgraph | cluster |
 | `start`, `end` | The entry and exit of a scope; every scope has its own | stadium | oval |
 | Inline stage | A stage the scope's worker runs in its own session | rounded box | box with rounded corners |
 | Child-run stage | A stage that starts a child run of another worker | subroutine box (double side bars) | box with a double border |
+| Script stage | A leaf stage with `x-fctl.script`: runs the script, no agent (`script stage: <worker>`, then `script: <command or file>`) | trapezoid | dashed box with rounded corners |
 | Imported scope | A stage that imports a scope (only with `--force`; fctl v1 rejects it) | parallelogram | component |
 | Gate | A gate of the stage it hangs off, on a dotted line | hexagon | note |
 | `not in this scope: <name>` | An edge target that is no stage of the scope (only with `--force`) | rectangle | dashed box |
@@ -24,7 +25,10 @@ Rules:
 
 - Edges into a nested scope enter at its `start`, and the scope's own `to` leaves from its `end`. A scope stage has no box of its own, its scope box is the stage; its gates hang off its `end`.
 - Conditional edges are labelled `(1) <condition>`, `(2) ...` in evaluation order: the first condition that holds wins. Even a single conditional edge is numbered.
-- Gates are numbered in the order they are checked (`gate 1: <name>`) and say `always opens` when they have no `when`.
+- Gates are numbered in the order they are checked (`gate 1: <name>`) and say `always opens` when they have no `when`. A script gate says `script: <command or file>` instead.
+- A parallel scope (`x-fctl: {parallel: true}`) is drawn as it runs: its `start` links to every job and every job links to its `end`, with no links between jobs. The chain it is written as is not drawn. (With `--force`, a parallel scope with an edge to an unknown stage is drawn as written.)
+- An edge with `x-fctl.exitCode` is labelled `(1) exit 0: <condition>`, `(2) exit 1, 2: ...` or `(3) exit any: ...`.
+- A leaf stage that is read-only (`x-fctl.readOnly` on it or on a scope around it) has a `read-only` line. Jobs of a parallel scope are always child runs.
 - Condition text is joined onto one line and wrapped at 40 characters. A stage with a display name shows as `Display name (stage-name)`.
 - Names and conditions are escaped for each format (Mermaid entity codes such as `#34;` for a quote), so any legal stage name draws. Node IDs are generated (`s<n>_<name>`), never the stage name itself.
 

@@ -5,27 +5,27 @@ digraph blueprint {
         root_start [label="start", shape=oval];
         s1_implement [label="implement\nchild run: builder", shape=box, peripheries=2];
         s1_implement_gate1 [label="gate 1: risky\nwhen: the change touches the auth code", shape=note];
-        s1_implement_gate2 [label="gate 2: tests\nalways opens", shape=note];
-        s2_lint [label="lint\nchild run: builder", shape=box, peripheries=2];
+        s1_implement_gate2 [label="gate 2: tests\nscript: scripts/test.sh", shape=note];
+        s2_lint [label="lint\nscript stage: builder\nscript: make lint", shape=box, style="rounded,dashed"];
         s3_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
         subgraph cluster_s4_verify {
             label="verify, driven by reviewer (child run)";
             s4_verify_start [label="start", shape=oval];
-            s5_smoke [label="smoke\nchild run: builder", shape=box, peripheries=2];
+            s5_smoke [label="smoke\nscript stage: builder\nscript: ./scripts/smoke.sh", shape=box, style="rounded,dashed"];
             s4_verify_end [label="end", shape=oval];
-            s4_verify_gate1 [label="gate 1: e2e\nalways opens", shape=note];
+            s4_verify_gate1 [label="gate 1: e2e\nscript: make e2e", shape=note];
         }
         root_end [label="end", shape=oval];
     }
     root_start -> s1_implement;
-    s1_implement -> s2_lint [label="(1) the tests pass"];
-    s1_implement -> s1_implement [label="(2) the tests fail"];
-    s2_lint -> s3_review [label="(1) lint passes"];
-    s2_lint -> s1_implement [label="(2) lint fails"];
+    s1_implement -> s2_lint [label="(1) exit 0: the tests pass"];
+    s1_implement -> s1_implement [label="(2) exit any: the tests fail"];
+    s2_lint -> s3_review [label="(1) exit 0: lint passes"];
+    s2_lint -> s1_implement [label="(2) exit any: lint fails"];
     s3_review -> s4_verify_start;
-    s4_verify_end -> root_end [label="(1) they pass"];
-    s4_verify_end -> s1_implement [label="(2) they fail with a real failure"];
-    s4_verify_end -> s4_verify_start [label="(3) the infrastructure flaked"];
+    s4_verify_end -> root_end [label="(1) exit 0: they pass"];
+    s4_verify_end -> s1_implement [label="(2) exit 1, 2: they fail with a real\nfailure"];
+    s4_verify_end -> s4_verify_start [label="(3) exit any: the infrastructure flaked"];
     s4_verify_start -> s5_smoke;
     s5_smoke -> s4_verify_end;
     s1_implement -> s1_implement_gate1 [style=dotted, arrowhead=none];

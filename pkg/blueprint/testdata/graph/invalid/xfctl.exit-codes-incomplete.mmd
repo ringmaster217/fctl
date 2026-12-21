@@ -2,12 +2,12 @@ flowchart TD
     subgraph root["blueprint, driven by foreman"]
         root_start(["start"])
         s1_implement[["implement<br/>child run: builder"]]
-        s1_implement_gate1{{"gate 1: tests<br/>always opens"}}
+        s1_implement_gate1{{"gate 1: tests<br/>script: make test"}}
         s2_review[["review<br/>child run: reviewer"]]
         root_end(["end"])
     end
     root_start --> s1_implement
-    s1_implement -->|"(1) the tests pass"| s2_review
-    s1_implement -->|"(2) the tests fail"| s1_implement
+    s1_implement -->|"(1) exit 0: the tests pass"| s2_review
+    s1_implement -->|"(2) exit 1: the tests fail"| s1_implement
     s2_review --> root_end
     s1_implement -.- s1_implement_gate1

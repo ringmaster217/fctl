@@ -4,7 +4,7 @@ digraph blueprint {
         label="blueprint, driven by foreman";
         root_start [label="start", shape=oval];
         subgraph cluster_s1_checks {
-            label="checks, driven by builder (child run)";
+            label="checks, parallel, driven by builder (child run)";
             s1_checks_start [label="start", shape=oval];
             s2_docs [label="docs\nchild run: reviewer", shape=box, peripheries=2];
             s3_fix [label="fix\nchild run: builder", shape=box, peripheries=2];
@@ -15,6 +15,7 @@ digraph blueprint {
     root_start -> s1_checks_start;
     s1_checks_end -> root_end;
     s1_checks_start -> s2_docs;
-    s2_docs -> s3_fix;
+    s1_checks_start -> s3_fix;
+    s2_docs -> s1_checks_end;
     s3_fix -> s1_checks_end;
 }
