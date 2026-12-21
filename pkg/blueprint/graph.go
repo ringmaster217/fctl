@@ -31,6 +31,8 @@ type Scope struct {
 	depth      int         // 0 for the root
 	worker     spec.Field[string]
 	start      spec.Field[spec.Start]
+	parallel   bool                   // x-fctl.parallel on the defining stage
+	readOnly   bool                   // x-fctl.readOnly on the defining stage or any enclosing one
 	stages     []*spec.Stage          // direct children, document order
 	byName     map[string]*spec.Stage // direct children by name
 	startEdges []Edge
@@ -46,6 +48,11 @@ type Edge struct {
 	Target      spec.Field[string] // the target as written, with its position
 	When        spec.Field[string] // the condition; absent for a single target
 	To          *spec.Stage        // the sibling stage named by Target; nil for end or a name that is no sibling
+	Item        spec.Edge          // the conditional list entry as written; zero for a single target
+	// ExitCodes is the entry's x-fctl.exitCode, read without positions (use
+	// Factory.EdgeXFctl(Item) for them); absent for a single target or when
+	// not set or invalid.
+	ExitCodes spec.Field[spec.ExitCodes]
 }
 
 // IsEnd reports whether the edge targets end.
@@ -99,7 +106,9 @@ func (g *Graph) build(sc *Scope, stages spec.Map[*spec.Stage]) {
 		case spec.StageImport:
 			g.imports = true
 		case spec.StageScope:
-			in := &Scope{stage: s, parent: sc, depth: sc.depth + 1, worker: s.Worker, start: s.Start}
+			x := spec.StageXFctlOf(s.Ext)
+			in := &Scope{stage: s, parent: sc, depth: sc.depth + 1, worker: s.Worker, start: s.Start,
+				parallel: x.IsParallel(), readOnly: sc.readOnly || x.IsReadOnly()}
 			g.nested[s] = in
 			g.build(in, s.Stages.Value())
 		}
@@ -124,7 +133,8 @@ func (sc *Scope) edgesOf(from *spec.Stage, to spec.Field[spec.Edges]) []Edge {
 		out = append(out, Edge{Target: ed.Target})
 	case spec.EdgeConditional:
 		for _, c := range ed.Conditional {
-			out = append(out, Edge{Conditional: true, Target: c.Stage, When: c.When})
+			out = append(out, Edge{Conditional: true, Target: c.Stage, When: c.When, Item: c,
+				ExitCodes: spec.EdgeXFctlOf(c.Ext).ExitCode})
 		}
 	}
 	for i := range out {
@@ -192,15 +202,82 @@ func (g *Graph) Worker(s *spec.Stage) (string, bool) {
 }
 
 // IsInline reports whether s runs inline in its parent scope's worker: its
-// worker is known and equals the parent scope's worker. Stages that start a
-// child run, imports and stages not in the graph are not inline.
+// worker is known and equals the parent scope's worker, and the parent scope
+// is not parallel (parallel jobs cannot share one session). Stages that
+// start a child run, imports and stages not in the graph are not inline.
 func (g *Graph) IsInline(s *spec.Stage) bool {
 	w, ok := g.Worker(s)
-	if !ok {
+	if !ok || g.parent[s].parallel {
 		return false
 	}
 	pw, ok := g.parent[s].worker.Get()
 	return ok && pw == w
+}
+
+// Script returns the script of a script stage: a leaf stage in the graph
+// with a valid x-fctl.script. A script on another kind of stage is not a
+// script stage (pkg/validate reports it).
+func (g *Graph) Script(s *spec.Stage) (spec.Script, bool) {
+	if s == nil || g.parent[s] == nil || s.Kind != spec.StageLeaf {
+		return spec.Script{}, false
+	}
+	sc := spec.StageXFctlOf(s.Ext).Script
+	return sc, sc.IsSet()
+}
+
+// IsScript reports whether s is a script stage (see Script).
+func (g *Graph) IsScript(s *spec.Stage) bool {
+	_, ok := g.Script(s)
+	return ok
+}
+
+// GateScript returns gate's valid x-fctl.script, if it has one.
+func (g *Graph) GateScript(gate spec.Gate) (spec.Script, bool) {
+	sc := spec.GateXFctlOf(gate.Ext).Script
+	return sc, sc.IsSet()
+}
+
+// ScriptGates returns the names of s's gates that have a script, in
+// evaluation order. A valid factory has at most one.
+func (g *Graph) ScriptGates(s *spec.Stage) []string {
+	var out []string
+	for _, e := range g.Gates(s) {
+		if _, ok := g.GateScript(e.Value); ok {
+			out = append(out, e.Key)
+		}
+	}
+	return out
+}
+
+// RoutesOnExitCode reports whether s has a script whose exit code its edges
+// route on: s is a script stage or has a script gate.
+func (g *Graph) RoutesOnExitCode(s *spec.Stage) bool {
+	return g.IsScript(s) || len(g.ScriptGates(s)) > 0
+}
+
+// IsReadOnly reports whether x-fctl.readOnly is true on s or on any stage
+// that encloses it.
+func (g *Graph) IsReadOnly(s *spec.Stage) bool {
+	sc := g.parent[s]
+	if sc == nil {
+		return false
+	}
+	return sc.readOnly || spec.StageXFctlOf(s.Ext).IsReadOnly()
+}
+
+// Writes reports whether s may change code: it is not read-only (IsReadOnly)
+// and not a script stage, and, for a nested scope, some stage inside it
+// writes. Imported scopes are assumed to write, since their stages are
+// unknown. Stages not in the graph do not write.
+func (g *Graph) Writes(s *spec.Stage) bool {
+	if g.parent[s] == nil || g.IsReadOnly(s) || g.IsScript(s) {
+		return false
+	}
+	in := g.nested[s]
+	if in == nil {
+		return true
+	}
+	return slices.ContainsFunc(in.stages, g.Writes)
 }
 
 // Gates returns s's gates in document (evaluation) order; nil for a nil s.
@@ -214,6 +291,10 @@ func (g *Graph) Gates(s *spec.Stage) spec.Map[spec.Gate] {
 
 // IsRoot reports whether sc is the root scope.
 func (sc *Scope) IsRoot() bool { return sc.parent == nil }
+
+// IsParallel reports whether sc's defining stage has x-fctl.parallel: true,
+// so its direct children run at the same time. Always false for the root.
+func (sc *Scope) IsParallel() bool { return sc.parallel }
 
 // ScopeStage returns the stage that defines sc; nil for the root.
 func (sc *Scope) ScopeStage() *spec.Stage { return sc.stage }

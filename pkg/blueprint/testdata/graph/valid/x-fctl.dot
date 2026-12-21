@@ -9,7 +9,7 @@ digraph blueprint {
         subgraph cluster_s3_build {
             label="build, driven by builder (child run)";
             s3_build_start [label="start", shape=oval];
-            s4_implement [label="implement\ninline: builder", shape=box, style=rounded];
+            s4_implement [label="implement\nchild run: builder", shape=box, peripheries=2];
             s5_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
             s3_build_end [label="end", shape=oval];
             s3_build_gate1 [label="gate 1: approve\nalways opens", shape=note];

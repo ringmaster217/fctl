@@ -6,7 +6,7 @@ flowchart TD
         s2_lint[["lint<br/>child run: builder"]]
         subgraph s3_build["build, driven by builder (child run)"]
             s3_build_start(["start"])
-            s4_implement("implement<br/>inline: builder")
+            s4_implement[["implement<br/>child run: builder"]]
             s5_review[["review<br/>child run: reviewer"]]
             s3_build_end(["end"])
             s3_build_gate1{{"gate 1: approve<br/>always opens"}}

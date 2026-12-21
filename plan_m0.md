@@ -514,6 +514,12 @@ The spec schemas are vendored and pinned, so both live under `x-fctl`, which the
 
 **Done when:** unit tests cover each accessor, including nested parallel scopes and readOnly inheritance.
 
+- Decisions made while building:
+  - `Scope` records `parallel` and an inherited `readOnly` when it is built; both come from `spec.StageXFctlOf`, so the graph still needs no `Factory`. `parallel` is honoured only on an inline nested scope: on a leaf it changes nothing in the graph (T20 reports it).
+  - New: `Scope.IsParallel`, `Graph.Script`/`IsScript` (leaf stages with a valid script only; a script on a scope is not a script stage, and T21 reports it), `GateScript`, `ScriptGates` (every script gate in order, so T21 can count them), `RoutesOnExitCode`, `IsReadOnly` (the stage or any enclosing stage) and `Writes` (not read-only, not a script stage, and for a nested scope some child writes; imported scopes are assumed to write).
+  - `Edge` gained `Item` (the conditional entry as written, so checks can call `Factory.EdgeXFctl(e.Item)` for positions) and `ExitCodes` (value only).
+  - `IsInline` is false for every direct child of a parallel scope. Only `valid/x-fctl`'s graph goldens changed (implement is now a child run).
+
 ### T20. Parallel checks (1 day)
 
 **Depends on:** T19 · **Package:** `pkg/validate`

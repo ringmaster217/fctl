@@ -404,3 +404,164 @@ func TestNewNoPanic(t *testing.T) {
 		}
 	}
 }
+
+func TestParallelAndScripts(t *testing.T) {
+	g := graphOf(t, "../../testdata/factories/valid/x-fctl")
+	stage := func(name string) *spec.Stage {
+		s, ok := g.StageByName(name)
+		if !ok {
+			t.Fatalf("no stage %s", name)
+		}
+		return s
+	}
+	triage, lint, build, implement, review := stage("triage"), stage("lint"), stage("build"), stage("implement"), stage("review")
+
+	if !g.NestedScope(build).IsParallel() || g.Root().IsParallel() {
+		t.Error("IsParallel wrong")
+	}
+	// implement's worker is build's worker, but parallel jobs are never inline.
+	if g.IsInline(implement) || g.IsInline(review) || !g.IsInline(triage) {
+		t.Error("IsInline wrong for parallel children")
+	}
+	if sc, ok := g.Script(lint); !ok || sc.Kind != spec.ScriptFile || sc.File.Value() != "scripts/lint.sh" {
+		t.Errorf("Script(lint) = %+v, %v", sc, ok)
+	}
+	if g.IsScript(triage) || g.IsScript(build) || !g.IsScript(lint) {
+		t.Error("IsScript wrong")
+	}
+	if got := g.ScriptGates(triage); !slices.Equal(got, []string{"smoke"}) {
+		t.Errorf("ScriptGates(triage) = %v", got)
+	}
+	if got := g.ScriptGates(build); got != nil {
+		t.Errorf("ScriptGates(build) = %v (approve has an empty x-fctl)", got)
+	}
+	if !g.RoutesOnExitCode(triage) || !g.RoutesOnExitCode(lint) || g.RoutesOnExitCode(build) {
+		t.Error("RoutesOnExitCode wrong")
+	}
+	if !g.IsReadOnly(review) || g.IsReadOnly(implement) {
+		t.Error("IsReadOnly wrong")
+	}
+	for s, want := range map[*spec.Stage]bool{triage: true, lint: false, build: true, implement: true, review: false} {
+		if g.Writes(s) != want {
+			t.Errorf("Writes(%s) = %v, want %v", s.Name, !want, want)
+		}
+	}
+	var codes []string
+	for _, e := range g.Edges(triage) {
+		codes = append(codes, e.ExitCodes.Value().String())
+		if e.Item.Stage.Value() != e.Target.Value() {
+			t.Errorf("Item = %+v, Target = %v", e.Item, e.Target.Value())
+		}
+	}
+	if !slices.Equal(codes, []string{"0", "2, 3", "any"}) {
+		t.Errorf("exit codes = %v", codes)
+	}
+	for _, e := range g.Edges(build) {
+		if e.ExitCodes.IsSet() || e.Item.Pos.Line != 0 {
+			t.Errorf("single edge has %+v", e)
+		}
+	}
+}
+
+func TestWritesNested(t *testing.T) {
+	g := graphFromYAML(t, `blueprint:
+  worker: foreman
+  start:
+    to: outer
+  stages:
+    outer:
+      worker: builder
+      x-fctl: {parallel: true}
+      start:
+        to: quiet
+      stages:
+        quiet:
+          worker: reviewer
+          x-fctl: {readOnly: true}
+          start:
+            to: look
+          stages:
+            look:
+              worker: builder
+              prompt: Look.
+              to: end
+          to: noisy
+        noisy:
+          worker: reviewer
+          x-fctl: {parallel: true}
+          start:
+            to: probe
+          stages:
+            probe:
+              worker: reviewer
+              prompt: Probe.
+              to: patch
+            patch:
+              worker: builder
+              prompt: Patch.
+              to: end
+          to: checks
+        checks:
+          worker: reviewer
+          start:
+            to: run
+          stages:
+            run:
+              worker: builder
+              prompt: Run the checks.
+              x-fctl: {script: make check}
+              to: end
+          to: end
+      to: end
+`)
+	want := map[string]bool{"outer": true, "quiet": false, "look": false, "noisy": true, "probe": true, "patch": true, "checks": false, "run": false}
+	for name, w := range want {
+		s, _ := g.StageByName(name)
+		if g.Writes(s) != w {
+			t.Errorf("Writes(%s) = %v, want %v", name, !w, w)
+		}
+	}
+	look, _ := g.StageByName("look")
+	if !g.IsReadOnly(look) {
+		t.Error("readOnly is not inherited")
+	}
+	noisy, _ := g.StageByName("noisy")
+	probe, _ := g.StageByName("probe")
+	if !g.NestedScope(noisy).IsParallel() || g.IsInline(probe) {
+		t.Error("nested parallel scope wrong")
+	}
+	run, _ := g.StageByName("run")
+	// look and run are builder stages in reviewer scopes: child runs.
+	if g.IsInline(look) || g.IsInline(run) {
+		t.Error("IsInline wrong inside nested scopes")
+	}
+}
+
+func TestScriptOnScopeIsNotScriptStage(t *testing.T) {
+	g := graphFromYAML(t, `blueprint:
+  worker: foreman
+  start:
+    to: outer
+  stages:
+    outer:
+      worker: builder
+      x-fctl: {script: make check, parallel: false}
+      start:
+        to: inner
+      stages:
+        inner:
+          worker: builder
+          prompt: Work.
+          x-fctl: {parallel: true}
+          to: end
+      to: end
+`)
+	outer, _ := g.StageByName("outer")
+	inner, _ := g.StageByName("inner")
+	if g.IsScript(outer) || g.NestedScope(outer).IsParallel() || !g.Writes(outer) {
+		t.Error("script or parallel on a scope misread")
+	}
+	if !g.IsInline(inner) || g.NestedScope(inner) != nil {
+		t.Error("parallel on a leaf must change nothing in the graph")
+	}
+}
