@@ -1,0 +1,90 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      worker: foreman
+      prompt: Triage the issue.
+      to: checks
+    checks:
+      displayName: Checks and fixes
+      worker: builder
+      x-fctl: {parallel: true}
+      start:
+        to: lint
+      stages:
+        fix:
+          worker: builder
+          prompt: Fix the failing tests.
+          to: end
+        lint:
+          worker: reviewer
+          prompt: Report lint problems.
+          to: security
+          x-fctl: {readOnly: true}
+        security:
+          worker: reviewer
+          x-fctl: {readOnly: true}
+          start:
+            to: scan
+          stages:
+            scan:
+              worker: reviewer
+              prompt: Scan the dependencies.
+              to: audit
+            audit:
+              worker: builder
+              prompt: Audit the auth code.
+              to: end
+          to: probes
+        probes:
+          worker: reviewer
+          x-fctl: {parallel: true, readOnly: true}
+          start:
+            to: load
+          stages:
+            load:
+              worker: builder
+              prompt: Run the load probe.
+              to: smoke
+            smoke:
+              worker: builder
+              prompt: Run the smoke probe.
+              to: end
+          to: fix
+      gates:
+        approve:
+          prompt: Approve the combined results.
+          outputs: approve or reject
+      to:
+        - stage: survey
+          when: approved
+        - stage: checks
+          when: rejected
+    survey:
+      worker: reviewer
+      x-fctl: {parallel: true}
+      start:
+        to: docs
+      stages:
+        docs:
+          worker: reviewer
+          prompt: Survey the docs.
+          to: tests
+          x-fctl: {readOnly: true}
+        tests:
+          worker: builder
+          prompt: Survey the tests.
+          to: end
+          x-fctl: {readOnly: true}
+      to: end

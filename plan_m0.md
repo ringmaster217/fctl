@@ -526,6 +526,14 @@ The spec schemas are vendored and pinned, so both live under `x-fctl`, which the
 
 - The four `xfctl.parallel-*` codes, each with an invalid fixture; `valid/parallel`.
 
+- Decisions made while building:
+  - `pkg/validate/xfctl_blueprint.go` holds the graph-level x-fctl rules (T20–T22). `XFctl` calls `checkXFctlBlueprint` after the per-block checks; it builds its own `blueprint.Graph` and does nothing without an inline blueprint. It reads values through the positioned `Factory` accessors, so a value the block checks rejected reads as absent and is not reported again.
+  - `parallel-not-scope` covers leaf and imported stages (an imported one also gets `policy.imported-scope-unsupported`; they are separate mistakes). `parallel: false` is never reported.
+  - `parallel-not-chain` reports the first problem only: conditional start edges (at `start.to`), a job with a conditional `to` (at its `to`), a loop that revisits a job, or jobs the chain leaves out (both at the scope's `parallel` key). A scope with an unresolved edge or a start edge to `end` is skipped, since a `blueprint.*` code already reports it.
+  - `parallel-gate` is reported at each job's `gates` key. Gates on the parallel scope stage itself are allowed.
+  - `parallel-writers` is one diagnostic per scope at its `parallel` key, naming every writer. `Writes` (T19) decides: read-only and script stages do not write; a nested job writes if anything inside it writes.
+  - Fixtures staff the parallel scope with `builder`: `blueprint.foreman-nested` forbids the foreman from driving a nested scope, which also corrected the docs/x-fctl.md example. `TestXFctlRegistry` now checks severities against an `xfctlWarnings` list instead of a fixed count of 6.
+
 ### T21. Script checks (1 day)
 
 **Depends on:** T19 · **Package:** `pkg/validate`

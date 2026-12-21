@@ -1,0 +1,58 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="triage\ninline: foreman", shape=box, style=rounded];
+        subgraph cluster_s2_checks {
+            label="Checks and fixes (checks), driven by builder (child run)";
+            s2_checks_start [label="start", shape=oval];
+            s3_fix [label="fix\nchild run: builder", shape=box, peripheries=2];
+            s4_lint [label="lint\nchild run: reviewer", shape=box, peripheries=2];
+            subgraph cluster_s5_security {
+                label="security, driven by reviewer (child run)";
+                s5_security_start [label="start", shape=oval];
+                s6_scan [label="scan\ninline: reviewer", shape=box, style=rounded];
+                s7_audit [label="audit\nchild run: builder", shape=box, peripheries=2];
+                s5_security_end [label="end", shape=oval];
+            }
+            subgraph cluster_s8_probes {
+                label="probes, driven by reviewer (child run)";
+                s8_probes_start [label="start", shape=oval];
+                s9_load [label="load\nchild run: builder", shape=box, peripheries=2];
+                s10_smoke [label="smoke\nchild run: builder", shape=box, peripheries=2];
+                s8_probes_end [label="end", shape=oval];
+            }
+            s2_checks_end [label="end", shape=oval];
+            s2_checks_gate1 [label="gate 1: approve\nalways opens", shape=note];
+        }
+        subgraph cluster_s11_survey {
+            label="survey, driven by reviewer (child run)";
+            s11_survey_start [label="start", shape=oval];
+            s12_docs [label="docs\nchild run: reviewer", shape=box, peripheries=2];
+            s13_tests [label="tests\nchild run: builder", shape=box, peripheries=2];
+            s11_survey_end [label="end", shape=oval];
+        }
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage;
+    s1_triage -> s2_checks_start;
+    s2_checks_end -> s11_survey_start [label="(1) approved"];
+    s2_checks_end -> s2_checks_start [label="(2) rejected"];
+    s11_survey_end -> root_end;
+    s2_checks_start -> s4_lint;
+    s3_fix -> s2_checks_end;
+    s4_lint -> s5_security_start;
+    s5_security_end -> s8_probes_start;
+    s8_probes_end -> s3_fix;
+    s5_security_start -> s6_scan;
+    s6_scan -> s7_audit;
+    s7_audit -> s5_security_end;
+    s8_probes_start -> s9_load;
+    s9_load -> s10_smoke;
+    s10_smoke -> s8_probes_end;
+    s11_survey_start -> s12_docs;
+    s12_docs -> s13_tests;
+    s13_tests -> s11_survey_end;
+    s2_checks_end -> s2_checks_gate1 [style=dotted, arrowhead=none];
+}

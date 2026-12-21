@@ -239,7 +239,8 @@ var (
 	PolicyWebhookWillNotFire = define("policy.webhook-will-not-fire", Warning, "webhooks do not receive deliveries in fctl v1")
 )
 
-// Codes for fctl's own x-fctl extension key (pkg/validate/xfctl.go). The
+// Codes for fctl's own x-fctl extension key (pkg/validate/xfctl.go and
+// xfctl_blueprint.go). The
 // spec leaves x-* keys to each runtime; these say what fctl accepts under
 // its key. See docs/x-fctl.md.
 var (
@@ -255,4 +256,13 @@ var (
 	XFctlDeliveryUpdatePR = define("xfctl.delivery-update-pr", Error, "update-pr is only accepted as a run flag")
 	// XFctlMisplaced is reported for x-fctl on an object fctl does not read it from.
 	XFctlMisplaced = define("xfctl.misplaced", Error, "x-fctl is not read on this object")
+
+	// XFctlParallelNotScope is reported for parallel: true on a leaf or imported stage.
+	XFctlParallelNotScope = define("xfctl.parallel-not-scope", Error, "parallel is only valid on a nested scope")
+	// XFctlParallelNotChain is reported when a parallel scope's start and children are not one chain of single targets through every child.
+	XFctlParallelNotChain = define("xfctl.parallel-not-chain", Error, "a parallel scope's jobs must be written as one chain")
+	// XFctlParallelGate is reported for a gate on a direct child of a parallel scope.
+	XFctlParallelGate = define("xfctl.parallel-gate", Error, "jobs of a parallel scope cannot have gates")
+	// XFctlParallelWriters is reported when more than one direct child of a parallel scope may change code.
+	XFctlParallelWriters = define("xfctl.parallel-writers", Error, "only one job of a parallel scope may change code")
 )

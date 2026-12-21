@@ -90,7 +90,7 @@ job has finished, then follows its own `to`.
 
 ```yaml
 checks:
-  worker: foreman
+  worker: builder
   x-fctl: { parallel: true }
   start: { to: lint }
   stages:

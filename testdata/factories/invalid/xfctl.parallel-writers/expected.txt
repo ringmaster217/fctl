@@ -1,0 +1,2 @@
+factory.yaml:18:9: error[xfctl.parallel-writers]: 2 jobs of parallel scope "checks" may change code ("docs" and "fix"); at most one may
+  hint: every job starts from the same code and only one job's changes can be kept: mark the others x-fctl: {readOnly: true}

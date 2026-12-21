@@ -1,0 +1,2 @@
+factory.yaml:20:9: error[xfctl.parallel-not-scope]: stage "implement" is a leaf stage, so it has no stages to run in parallel
+  hint: to run jobs in parallel, make "implement" a nested scope (start and stages) whose stages are the jobs; otherwise remove parallel

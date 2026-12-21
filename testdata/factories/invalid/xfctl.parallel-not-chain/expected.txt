@@ -1,0 +1,2 @@
+factory.yaml:18:9: error[xfctl.parallel-not-chain]: the chain of parallel scope "checks" (start → lint → end) leaves out "fix"; every job must be on the chain, or other runtimes will not run it
+  hint: fctl starts every job at once and ignores the order; write start and each job's to as a single target, so the jobs form one chain that ends at end

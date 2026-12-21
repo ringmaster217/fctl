@@ -46,6 +46,7 @@ func XFctl(f *spec.Factory, c *diag.Collector) error {
 			return err
 		}
 	}
+	checkXFctlBlueprint(f, c)
 	return nil
 }
 

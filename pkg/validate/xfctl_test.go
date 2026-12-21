@@ -17,7 +17,11 @@ import (
 var xfctlCodes = []diag.Code{
 	diag.XFctlUnknownKey, diag.XFctlWrongType, diag.XFctlInvalidValue,
 	diag.XFctlDeliveryUnknown, diag.XFctlDeliveryUpdatePR, diag.XFctlMisplaced,
+	diag.XFctlParallelNotScope, diag.XFctlParallelNotChain, diag.XFctlParallelGate, diag.XFctlParallelWriters,
 }
+
+// xfctlWarnings are the x-fctl codes that are warnings; every other one is an error.
+var xfctlWarnings = []diag.Code{}
 
 func isXFctlCode(c diag.Code) bool { return strings.HasPrefix(string(c), "xfctl.") }
 
@@ -26,8 +30,8 @@ func TestXFctlRegistry(t *testing.T) {
 		info, ok := diag.Lookup(c)
 		if !ok {
 			t.Errorf("%s is not registered", c)
-		} else if info.Severity != diag.Error {
-			t.Errorf("%s is not an error", c)
+		} else if want := map[bool]diag.Severity{true: diag.Warning, false: diag.Error}[slices.Contains(xfctlWarnings, c)]; info.Severity != want {
+			t.Errorf("%s is a %v, want %v", c, info.Severity, want)
 		}
 	}
 	n := 0
@@ -39,8 +43,8 @@ func TestXFctlRegistry(t *testing.T) {
 			}
 		}
 	}
-	if n != 6 || len(xfctlCodes) != 6 {
-		t.Errorf("%d registered, %d listed, want 6", n, len(xfctlCodes))
+	if n != len(xfctlCodes) {
+		t.Errorf("%d registered, %d listed", n, len(xfctlCodes))
 	}
 }
 
@@ -190,7 +194,7 @@ func TestXFctlCases(t *testing.T) {
 		{"nested stage position", nestedX("          x-fctl: {delivery: update-pr}\n"), []string{UP + " factory.yaml:24"}, nil},
 
 		// Parallel scopes, scripts and exit codes (values only; graph rules are in xfctl_blueprint_test.go).
-		{"stage new keys", stageX("      x-fctl: {parallel: true, readOnly: false, script: make test, timeout: 90s}\n"), none, nil},
+		{"stage new keys", stageX("      x-fctl: {parallel: false, readOnly: false, script: make test, timeout: 90s}\n"), none, nil},
 		{"stage file script", stageX("      x-fctl:\n        script: {file: scripts/check.sh}\n        timeout: 1h30m\n"), none, nil},
 		{"gate script", gateX("          x-fctl: {script: make test, timeout: 20m}\n"), none, nil},
 		{"edge codes", edgeX("          x-fctl: {exitCode: 0}\n"), none, nil},
