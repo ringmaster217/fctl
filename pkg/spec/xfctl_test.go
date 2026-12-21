@@ -1,10 +1,12 @@
 package spec_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/ringmaster217/fctl/pkg/diag"
 	"github.com/ringmaster217/fctl/pkg/spec"
@@ -87,6 +89,123 @@ func TestXFctlAccessors(t *testing.T) {
 	}
 }
 
+func TestXFctlAccessorsBlueprint(t *testing.T) {
+	f, _ := load(t, filepath.Join(validDir, "x-fctl"))
+	bp, _ := f.Blueprint()
+	stages := bp.Stages.Value()
+	triage, lint, build, review := stageNamed(stages, "triage"), stageNamed(stages, "lint"), stageNamed(stages, "build"), stageNamed(stages, "review")
+
+	bx := f.StageXFctl(build)
+	if !bx.IsParallel() || bx.Parallel.Pos().Line != 75 || bx.IsReadOnly() || bx.Script.IsSet() {
+		t.Errorf("build = %+v", bx)
+	}
+	if rx := f.StageXFctl(review); !rx.IsReadOnly() || rx.Parallel.IsSet() || rx.ReadOnly.KeyPos().Line != 68 {
+		t.Errorf("review = %+v", rx)
+	}
+	lx := f.StageXFctl(lint)
+	if lx.Script.Kind != spec.ScriptFile || lx.Script.File.Value() != "scripts/lint.sh" || lx.Script.File.Pos().Line != 52 || lx.Script.Pos.Line != 52 {
+		t.Errorf("lint script = %+v", lx.Script)
+	}
+	if lx.ScriptTimeout() != spec.ScriptTimeoutDefault || lx.Timeout.IsSet() {
+		t.Errorf("lint timeout = %v", lx.Timeout)
+	}
+
+	gates := triage.Gates.Value()
+	gx := f.GateXFctl(gates[0].Value)
+	if gx.Script.Kind != spec.ScriptInline || gx.Script.Command.Value() != "make smoke" || gx.Script.Command.KeyPos().Line != 28 {
+		t.Errorf("smoke script = %+v", gx.Script)
+	}
+	if gx.ScriptTimeout() != 5*time.Minute || gx.Timeout.Pos().Line != 29 || gx.Pos.Line != 28 {
+		t.Errorf("smoke = %+v", gx)
+	}
+	if ax := f.GateXFctl(build.Gates.Value()[0].Value); ax.Script.IsSet() || ax.Pos.Line != 73 {
+		t.Errorf("approve = %+v", ax)
+	}
+
+	want := []struct {
+		codes string
+		line  int
+		match []int
+		miss  []int
+	}{
+		{"0", 33, []int{0}, []int{1, 255}},
+		{"2, 3", 36, []int{2, 3}, []int{0, 4}},
+		{"any", 39, []int{0, 7, 255}, nil},
+	}
+	for i, e := range triage.To.Value().Conditional {
+		ex := f.EdgeXFctl(e)
+		got, ok := ex.ExitCode.Get()
+		if !ok || got.String() != want[i].codes || ex.ExitCode.Pos().Line != want[i].line {
+			t.Errorf("edge %d = %+v", i, ex)
+		}
+		for _, c := range want[i].match {
+			if !got.Match(c) {
+				t.Errorf("edge %d does not match %d", i, c)
+			}
+		}
+		for _, c := range want[i].miss {
+			if got.Match(c) {
+				t.Errorf("edge %d matches %d", i, c)
+			}
+		}
+		if of := spec.EdgeXFctlOf(e.Ext); of.ExitCode.Value().String() != want[i].codes || of.ExitCode.Pos() != (diag.Pos{}) {
+			t.Errorf("EdgeXFctlOf %d = %+v", i, of)
+		}
+	}
+
+	// The value-only readers agree with the Factory accessors, without positions.
+	if of := spec.StageXFctlOf(build.Ext); !of.IsParallel() || of.Delivery.Value() != spec.DeliveryPR || of.Parallel.Pos() != (diag.Pos{}) {
+		t.Errorf("StageXFctlOf(build) = %+v", of)
+	}
+	if of := spec.StageXFctlOf(lint.Ext); of.Script.Kind != spec.ScriptFile || of.Script.Pos != (diag.Pos{}) {
+		t.Errorf("StageXFctlOf(lint) = %+v", of)
+	}
+	if of := spec.GateXFctlOf(gates[0].Value.Ext); of.ScriptTimeout() != 5*time.Minute {
+		t.Errorf("GateXFctlOf = %+v", of)
+	}
+	if of := spec.StageXFctlOf(nil); of != (spec.StageXFctl{}) {
+		t.Errorf("StageXFctlOf(nil) = %+v", of)
+	}
+}
+
+func TestParseExitCodes(t *testing.T) {
+	for _, tc := range []struct {
+		in   any
+		want string
+		ok   bool
+	}{
+		{"any", "any", true},
+		{json.Number("0"), "0", true},
+		{json.Number("255"), "255", true},
+		{json.Number("4.0"), "4", true},
+		{[]any{json.Number("1"), json.Number("2")}, "1, 2", true},
+		{"ANY", "", false},
+		{"0", "", false},
+		{json.Number("256"), "", false},
+		{json.Number("-1"), "", false},
+		{json.Number("1.5"), "", false},
+		{[]any{}, "", false},
+		{[]any{json.Number("1"), json.Number("1")}, "", false},
+		{[]any{json.Number("1"), "2"}, "", false},
+		{true, "", false},
+		{nil, "", false},
+	} {
+		got, ok := spec.ParseExitCodes(tc.in)
+		if ok != tc.ok || (ok && got.String() != tc.want) {
+			t.Errorf("ParseExitCodes(%#v) = %v, %v", tc.in, got, ok)
+		}
+	}
+}
+
+func TestParseTimeout(t *testing.T) {
+	for in, want := range map[string]time.Duration{"90s": 90 * time.Second, "1h30m": 90 * time.Minute, "0s": 0, "-5m": 0, "soon": 0, "": 0, "30": 0} {
+		got, ok := spec.ParseTimeout(in)
+		if ok != (want > 0) || (ok && got != want) {
+			t.Errorf("ParseTimeout(%q) = %v, %v", in, got, ok)
+		}
+	}
+}
+
 func TestXFctlAccessorsDefaults(t *testing.T) {
 	f, _ := load(t, filepath.Join(validDir, "kitchen-sink"))
 	x := f.XFctl()
@@ -101,7 +220,7 @@ func TestXFctlAccessorsDefaults(t *testing.T) {
 	if empty.XFctl() != (spec.FactoryXFctl{}) {
 		t.Error("empty factory has x-fctl")
 	}
-	if empty.StageXFctl(&spec.Stage{}) != (spec.DeliveryXFctl{}) {
+	if empty.StageXFctl(&spec.Stage{}) != (spec.StageXFctl{}) {
 		t.Error("empty factory has stage x-fctl")
 	}
 }
@@ -151,6 +270,17 @@ func lenientFactory(t *testing.T, factoryX, workerX, stageX string) *spec.Factor
 	return f
 }
 
+// triageOf returns the triage stage of a lenientFactory.
+func triageOf(t *testing.T, f *spec.Factory) *spec.Stage {
+	t.Helper()
+	bp, _ := f.Blueprint()
+	s := stageNamed(bp.Stages.Value(), "triage")
+	if s == nil {
+		t.Fatal("no triage stage")
+	}
+	return s
+}
+
 func TestXFctlAccessorsLenient(t *testing.T) {
 	f := lenientFactory(t,
 		"x-fctl: {delivery: {default: update-pr}, maxStageVisits: 0}\n",
@@ -166,6 +296,15 @@ func TestXFctlAccessorsLenient(t *testing.T) {
 	bp, _ := f.Blueprint()
 	if f.StageXFctl(stageNamed(bp.Stages.Value(), "triage")).Delivery.IsSet() {
 		t.Error("stage delivery read")
+	}
+
+	f = lenientFactory(t, "", "", "      x-fctl: {parallel: \"true\", readOnly: 1, script: {path: x}, timeout: soon}\n")
+	if sx := f.StageXFctl(triageOf(t, f)); sx.Parallel.IsSet() || sx.ReadOnly.IsSet() || sx.Script.IsSet() || sx.Timeout.IsSet() || sx.Pos.Line == 0 {
+		t.Errorf("invalid stage values read: %+v", sx)
+	}
+	f = lenientFactory(t, "", "", "      x-fctl: {script: \"  \", timeout: -1m}\n")
+	if sx := f.StageXFctl(triageOf(t, f)); sx.Script.IsSet() || sx.Timeout.IsSet() {
+		t.Errorf("blank script or negative timeout read: %+v", sx)
 	}
 
 	f = lenientFactory(t, "x-fctl: {maxStageVisits: 5.0}\n", "", "")

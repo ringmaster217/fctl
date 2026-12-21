@@ -95,6 +95,20 @@ func stageX(s string) map[string]string {
 	return tree(map[string]string{"factory.yaml": withBlueprint() + s})
 }
 
+// gateX is stageX with a gate "check" on triage; s (indented by 10) starts on
+// line 23, inside the gate.
+func gateX(s string) map[string]string {
+	return stageX("      gates:\n        check:\n          prompt: Check.\n          outputs: ok\n" + s)
+}
+
+// edgeX is the base tree whose triage stage has one conditional edge to end;
+// s (indented by 10) starts on line 21, inside the edge.
+func edgeX(s string) map[string]string {
+	f := withBlueprint()
+	f = strings.Replace(f, "      to: end\n", "      to:\n        - stage: end\n          when: done\n"+s, 1)
+	return tree(map[string]string{"factory.yaml": f})
+}
+
 // nestedX has a nested scope "build" with a leaf "implement"; s is placed on implement.
 func nestedX(s string) map[string]string {
 	return tree(map[string]string{
@@ -174,6 +188,42 @@ func TestXFctlCases(t *testing.T) {
 		{"both problems", workerX("x-fctl: {delivery: reprot, bogus: 1}\n"), []string{DU + " workers/builder/worker.md:3", U + " workers/builder/worker.md:3"}, nil},
 		{"data map named x-fctl", tree(map[string]string{"factory.yaml": baseFactory + "mcpServers:\n  x-fctl:\n    command: foo\n    env:\n      x-fctl: \"1\"\n"}), none, nil},
 		{"nested stage position", nestedX("          x-fctl: {delivery: update-pr}\n"), []string{UP + " factory.yaml:24"}, nil},
+
+		// Parallel scopes, scripts and exit codes (values only; graph rules are in xfctl_blueprint_test.go).
+		{"stage new keys", stageX("      x-fctl: {parallel: true, readOnly: false, script: make test, timeout: 90s}\n"), none, nil},
+		{"stage file script", stageX("      x-fctl:\n        script: {file: scripts/check.sh}\n        timeout: 1h30m\n"), none, nil},
+		{"gate script", gateX("          x-fctl: {script: make test, timeout: 20m}\n"), none, nil},
+		{"edge codes", edgeX("          x-fctl: {exitCode: 0}\n"), none, nil},
+		{"edge code list", edgeX("          x-fctl: {exitCode: [1, 2, 255]}\n"), none, nil},
+		{"edge code any", edgeX("          x-fctl: {exitCode: any}\n"), none, nil},
+		{"edge code 3.0", edgeX("          x-fctl: {exitCode: 3.0}\n"), none, nil},
+		{"parallel quoted", stageX("      x-fctl: {parallel: \"true\"}\n"), []string{W + " factory.yaml:19"}, []string{"without quotes: true"}},
+		{"readOnly number", stageX("      x-fctl: {readOnly: 1}\n"), []string{W + " factory.yaml:19"}, nil},
+		{"script number", stageX("      x-fctl: {script: 5}\n"), []string{W + " factory.yaml:19"}, nil},
+		{"script blank", stageX("      x-fctl: {script: \"  \"}\n"), []string{I + " factory.yaml:19"}, []string{"must not be blank"}},
+		{"script no file", stageX("      x-fctl: {script: {}}\n"), []string{I + " factory.yaml:19"}, []string{"needs a file key"}},
+		{"script other key", stageX("      x-fctl:\n        script:\n          path: x.sh\n"), []string{I + " factory.yaml:21", U + " factory.yaml:21"}, []string{"needs a file key"}},
+		{"script file blank", gateX("          x-fctl: {script: {file: \"\"}}\n"), []string{I + " factory.yaml:23"}, []string{"must not be blank"}},
+		{"timeout word", stageX("      x-fctl: {script: make, timeout: soon}\n"), []string{I + " factory.yaml:19"}, []string{"positive duration", "default is 30m"}},
+		{"timeout negative", gateX("          x-fctl: {script: make, timeout: -5m}\n"), []string{I + " factory.yaml:23"}, nil},
+		{"timeout zero", gateX("          x-fctl: {script: make, timeout: 0s}\n"), []string{I + " factory.yaml:23"}, nil},
+		{"timeout number", stageX("      x-fctl: {script: make, timeout: 30}\n"), []string{W + " factory.yaml:19"}, nil},
+		{"timeout without script", stageX("      x-fctl: {timeout: 5m}\n"), []string{I + " factory.yaml:19"}, []string{"has no script to limit"}},
+		{"gate parallel", gateX("          x-fctl: {parallel: true}\n"), []string{U + " factory.yaml:23"}, []string{"parallel goes on a blueprint stage"}},
+		{"gate delivery", gateX("          x-fctl: {delivery: report}\n"), []string{U + " factory.yaml:23"}, []string{"delivery goes on the stage"}},
+		{"gate exitCode", gateX("          x-fctl: {exitCode: 0}\n"), []string{U + " factory.yaml:23"}, []string{"exitCode goes on each conditional edge"}},
+		{"stage exitCode", stageX("      x-fctl: {exitCode: 0}\n"), []string{U + " factory.yaml:19"}, []string{"exitCode goes on each conditional edge"}},
+		{"edge script", edgeX("          x-fctl: {script: make}\n"), []string{U + " factory.yaml:21"}, []string{"script goes on a blueprint stage or on one of its gates"}},
+		{"code too big", edgeX("          x-fctl: {exitCode: 256}\n"), []string{I + " factory.yaml:21"}, []string{"at most 255"}},
+		{"code negative", edgeX("          x-fctl: {exitCode: -1}\n"), []string{I + " factory.yaml:21"}, []string{"at least 0"}},
+		{"code fraction", edgeX("          x-fctl: {exitCode: 1.5}\n"), []string{W + " factory.yaml:21"}, nil},
+		{"code list empty", edgeX("          x-fctl: {exitCode: []}\n"), []string{I + " factory.yaml:21"}, []string{"must not be empty"}},
+		{"code list repeat", edgeX("          x-fctl: {exitCode: [1, 1]}\n"), []string{I + " factory.yaml:21"}, []string{"must be unique"}},
+		{"code list item", edgeX("          x-fctl: {exitCode: [1, 300]}\n"), []string{I + " factory.yaml:21"}, []string{"at most 255"}},
+		{"code word", edgeX("          x-fctl: {exitCode: all}\n"), []string{I + " factory.yaml:21"}, []string{"a list such as [1, 2]"}},
+		{"code quoted", edgeX("          x-fctl: {exitCode: \"0\"}\n"), []string{I + " factory.yaml:21"}, []string{"without quotes: 0"}},
+		{"code ANY", edgeX("          x-fctl: {exitCode: ANY}\n"), []string{I + " factory.yaml:21"}, []string{"lower case: any"}},
+		{"misplaced start edge", tree(map[string]string{"factory.yaml": strings.Replace(withBlueprint(), "    to: triage\n", "    to:\n      - stage: triage\n        when: always\n        x-fctl: {exitCode: 0}\n", 1)}), []string{M + " factory.yaml:16"}, []string{"start edges cannot route"}},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -262,7 +312,7 @@ func TestXFctlSchemaShape(t *testing.T) {
 		got = append(got, k)
 	}
 	slices.Sort(got)
-	want := []string{"deliveryMode"}
+	want := []string{"deliveryMode", "script", "timeout"} // shared definitions
 	for _, l := range schemas.XFctlLevels() {
 		want = append(want, string(l))
 	}
@@ -280,6 +330,12 @@ func TestXFctlSchemaConstants(t *testing.T) {
 					MaxStageVisits map[string]any `json:"maxStageVisits"`
 				} `json:"properties"`
 			} `json:"factory"`
+			Timeout map[string]any `json:"timeout"`
+			Edge    struct {
+				Properties struct {
+					ExitCode map[string]any `json:"exitCode"`
+				} `json:"properties"`
+			} `json:"edge"`
 		} `json:"$defs"`
 	}
 	if err := json.Unmarshal(schemas.XFctlSource(), &doc); err != nil {
@@ -291,6 +347,15 @@ func TestXFctlSchemaConstants(t *testing.T) {
 	}
 	if _, ok := m["maximum"]; ok {
 		t.Error("maxStageVisits must have no maximum")
+	}
+	if d, ok := doc.Defs.Timeout["default"].(string); !ok || d != formatDuration(spec.ScriptTimeoutDefault) {
+		t.Errorf("timeout default = %v, want %s", doc.Defs.Timeout["default"], formatDuration(spec.ScriptTimeoutDefault))
+	}
+	e := doc.Defs.Edge.Properties.ExitCode
+	for _, bounds := range []map[string]any{e, e["items"].(map[string]any)} {
+		if bounds["minimum"] != float64(spec.ExitCodeMin) || bounds["maximum"] != float64(spec.ExitCodeMax) {
+			t.Errorf("exitCode bounds = %v, want %d..%d", bounds, spec.ExitCodeMin, spec.ExitCodeMax)
+		}
 	}
 }
 

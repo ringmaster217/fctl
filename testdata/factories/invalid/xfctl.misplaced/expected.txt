@@ -1,2 +1,2 @@
-factory.yaml:10:3: error[xfctl.misplaced]: fctl does not read x-fctl in workerDefaults; it reads x-fctl only at the top of factory.yaml, at the top of a worker's frontmatter, and on blueprint stages
+factory.yaml:10:3: error[xfctl.misplaced]: fctl does not read x-fctl in workerDefaults; it reads x-fctl only at the top of factory.yaml, at the top of a worker's frontmatter, and on blueprint stages, their gates and their conditional edges
   hint: to set the default delivery mode for every worker, write x-fctl: {delivery: {default: <mode>}} at the top of factory.yaml

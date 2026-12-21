@@ -29,9 +29,11 @@ const (
 	XFctlFactory XFctlLevel = "factory" // top of factory.yaml
 	XFctlWorker  XFctlLevel = "worker"  // top of a worker's frontmatter
 	XFctlStage   XFctlLevel = "stage"   // any blueprint stage
+	XFctlGate    XFctlLevel = "gate"    // any gate of a blueprint stage
+	XFctlEdge    XFctlLevel = "edge"    // a conditional edge item of a stage's to
 )
 
-var xfctlLevels = []XFctlLevel{XFctlFactory, XFctlWorker, XFctlStage}
+var xfctlLevels = []XFctlLevel{XFctlFactory, XFctlWorker, XFctlStage, XFctlGate, XFctlEdge}
 
 // XFctlLevels returns every level.
 func XFctlLevels() []XFctlLevel { return slices.Clone(xfctlLevels) }
@@ -59,7 +61,7 @@ var loadXFctl = sync.OnceValues(compileXFctl)
 func LoadXFctl() (*XFctlSet, error) { return loadXFctl() }
 
 // XFctlSource returns a copy of the raw schema file, for tests that read its
-// annotations (default, minimum).
+// annotations (default, minimum, maximum).
 func XFctlSource() []byte { return bytes.Clone(xfctlSource) }
 
 func compileXFctl() (*XFctlSet, error) {

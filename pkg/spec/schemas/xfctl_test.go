@@ -49,6 +49,25 @@ func TestXFctlMinimal(t *testing.T) {
 		{XFctlFactory, `{"maxStageVisits":2.5}`, false},
 		{XFctlFactory, `null`, false},
 		{XFctlFactory, `{"bogus":1}`, false},
+		{XFctlStage, `{"parallel":true,"readOnly":false,"script":"make test","timeout":"5m"}`, true},
+		{XFctlStage, `{"script":{"file":"scripts/x.sh"}}`, true},
+		{XFctlStage, `{"script":{}}`, true}, // file is checked in Go
+		{XFctlStage, `{"script":{"path":"x"}}`, false},
+		{XFctlStage, `{"script":" "}`, false},
+		{XFctlStage, `{"parallel":"yes"}`, false},
+		{XFctlStage, `{"exitCode":0}`, false},
+		{XFctlGate, `{"script":"make test","timeout":"1h"}`, true},
+		{XFctlGate, `{"delivery":"report"}`, false},
+		{XFctlEdge, `{"exitCode":0}`, true},
+		{XFctlEdge, `{"exitCode":[1,2]}`, true},
+		{XFctlEdge, `{"exitCode":"any"}`, true},
+		{XFctlEdge, `{"exitCode":"all"}`, true}, // strings are checked in Go
+		{XFctlEdge, `{"exitCode":256}`, false},
+		{XFctlEdge, `{"exitCode":[]}`, false},
+		{XFctlEdge, `{"exitCode":[1,1]}`, false},
+		{XFctlEdge, `{"exitCode":[-1]}`, false},
+		{XFctlEdge, `{"exitCode":true}`, false},
+		{XFctlEdge, `{"script":"x"}`, false},
 	}
 	for _, tc := range cases {
 		err := set.Schema(tc.level).Validate(decode(t, tc.doc))

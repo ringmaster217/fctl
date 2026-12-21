@@ -1,1 +1,1 @@
-x-fctl at every level fctl reads it (T11). maxStageVisits has no upper bound; 100 is just a large value.
+x-fctl at every place fctl reads it: the factory (T11), workers, leaf and nested-scope stages at two depths, a script gate and an empty-x-fctl human gate, conditional edges with each exitCode form, a script stage with a `{file}` script, a parallel scope with one writer, and `readOnly` (T18). maxStageVisits has no upper bound; 100 is just a large value.

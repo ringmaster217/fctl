@@ -4,19 +4,28 @@ digraph blueprint {
         label="blueprint, driven by foreman";
         root_start [label="start", shape=oval];
         s1_triage [label="triage\ninline: foreman", shape=box, style=rounded];
-        subgraph cluster_s2_build {
+        s1_triage_gate1 [label="gate 1: smoke\nalways opens", shape=note];
+        s2_lint [label="lint\nchild run: builder", shape=box, peripheries=2];
+        subgraph cluster_s3_build {
             label="build, driven by builder (child run)";
-            s2_build_start [label="start", shape=oval];
-            s3_implement [label="implement\ninline: builder", shape=box, style=rounded];
-            s4_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
-            s2_build_end [label="end", shape=oval];
+            s3_build_start [label="start", shape=oval];
+            s4_implement [label="implement\ninline: builder", shape=box, style=rounded];
+            s5_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
+            s3_build_end [label="end", shape=oval];
+            s3_build_gate1 [label="gate 1: approve\nalways opens", shape=note];
         }
         root_end [label="end", shape=oval];
     }
     root_start -> s1_triage;
-    s1_triage -> s2_build_start;
-    s2_build_end -> root_end;
-    s2_build_start -> s3_implement;
-    s3_implement -> s4_review;
-    s4_review -> s2_build_end;
+    s1_triage -> s3_build_start [label="(1) the smoke test passes"];
+    s1_triage -> s2_lint [label="(2) the smoke test is flaky"];
+    s1_triage -> root_end [label="(3) the smoke test fails"];
+    s2_lint -> s3_build_start [label="(1) lint passes"];
+    s2_lint -> root_end [label="(2) lint fails"];
+    s3_build_end -> root_end;
+    s3_build_start -> s4_implement;
+    s4_implement -> s5_review;
+    s5_review -> s3_build_end;
+    s1_triage -> s1_triage_gate1 [style=dotted, arrowhead=none];
+    s3_build_end -> s3_build_gate1 [style=dotted, arrowhead=none];
 }

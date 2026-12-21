@@ -498,6 +498,14 @@ The spec schemas are vendored and pinned, so both live under `x-fctl`, which the
 
 **Done when:** `valid/x-fctl` sets every new key at every place, and value errors have hints.
 
+- Decisions made while building:
+  - The schema does as much as it can without banned keywords: `type` arrays (`script` string or object; `exitCode` integer, array or string), `pattern: "\S"` (non-blank script and file), `minimum`/`maximum` 0–255 on `exitCode` and its items, `minItems: 1` and `uniqueItems`. `pattern`, `minimum` and the array keywords apply only to their own JSON type, so one schema covers every form. Shared `$defs` `script` and `timeout` sit next to `deliveryMode`; `TestXFctlSchemaShape` lists the three shared definitions.
+  - Go checks (`checkScriptValues`, `checkExitCodeValue` in `pkg/validate/xfctl.go`), all `xfctl.invalid-value`: a `script` mapping without `file`; `timeout` that `spec.ParseTimeout` rejects (Go duration, > 0); `timeout` with no `script` beside it (not in the plan; a timeout that limits nothing is a mistake); an `exitCode` string other than `any`, with hints for `"0"` (quotes) and `ANY` (case). Delivery-mode checks now run only at the factory, worker and stage levels.
+  - Unknown-key hints name the right place for a key written at the wrong level (`placeHint`): `exitCode` on a stage or gate, `script`/`timeout` on an edge, `parallel`/`readOnly` on a gate or edge, `delivery` on a gate or edge. `xfctl.misplaced` now lists gates and conditional edges and has its own hint for `start` edges. Only `invalid/xfctl.misplaced/expected.txt` changed.
+  - Accessors: `Factory.StageXFctl` returns the new `spec.StageXFctl` (Delivery, Parallel, ReadOnly, Script, Timeout); workers keep `DeliveryXFctl`. New `GateXFctl`, `EdgeXFctl`, `Script` (`ScriptInline`/`ScriptFile`), `ExitCodes` (`Any`, `Codes`, `Match`, `String`), `ParseExitCodes`, `ParseTimeout`, and the constants `ScriptTimeoutDefault` (30m), `ExitCodeMin`, `ExitCodeMax`, `ExitCodeAny`, tied to the schema by `TestXFctlSchemaConstants`. `StageXFctlOf`/`GateXFctlOf`/`EdgeXFctlOf` read the same values from `Extensions` alone, for `pkg/blueprint`. Invalid values read as absent, as before.
+  - `valid/x-fctl` gained a script gate, exit-code edges in all three forms, a `{file}` script stage (`scripts/lint.sh`, mode 755), a parallel scope with one writer, `readOnly` and an empty-x-fctl gate; it is written to stay valid under T20–T22. Its graph goldens were regenerated (the new stages; the new shapes come in T23).
+  - No new codes.
+
 ### T19. Graph model (1 day)
 
 **Depends on:** T18 · **Package:** `pkg/blueprint`

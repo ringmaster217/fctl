@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
@@ -15,11 +16,12 @@ import (
 
 // XFctl checks fctl's own x-fctl extension key wherever it appears in f: the
 // top of factory.yaml, the top of a worker's frontmatter, and every blueprint
-// stage at any depth. Each block is validated against its level of the
-// x-fctl schema, with messages from the same converter as schema
-// validation; delivery modes are checked against spec.DeliveryModes, and
-// update-pr is rejected because it is only a run flag. x-fctl anywhere else
-// is an error. Other x-* keys are left alone. f must come from
+// stage, gate and conditional stage edge at any depth. Each block is
+// validated against its level of the x-fctl schema, with messages from the
+// same converter as schema validation; delivery modes are checked against
+// spec.DeliveryModes, and update-pr is rejected because it is only a run
+// flag. Script, timeout and exitCode values the schema cannot express are
+// checked in Go. x-fctl anywhere else is an error. Other x-* keys are left alone. f must come from
 // spec.Assemble. The error is non-nil only for internal failures.
 func XFctl(f *spec.Factory, c *diag.Collector) error {
 	set, err := schemas.LoadXFctl()
@@ -57,6 +59,14 @@ func xfctlPlaces(f *spec.Factory) map[xfctlPlace]schemas.XFctlLevel {
 		if bp, ok := f.Blueprint(); ok {
 			for _, s := range allStages(bp.Stages.Value()) {
 				out[xfctlPlace{m.Path, s.Pos.Pointer}] = schemas.XFctlStage
+				for _, g := range s.Gates.Value() {
+					out[xfctlPlace{m.Path, g.Value.Pos.Pointer}] = schemas.XFctlGate
+				}
+				if ed, ok := s.To.Get(); ok && ed.Kind == spec.EdgeConditional {
+					for _, e := range ed.Conditional {
+						out[xfctlPlace{m.Path, e.Pos.Pointer}] = schemas.XFctlEdge
+					}
+				}
 			}
 		}
 	}
@@ -105,7 +115,17 @@ func checkXFctlBlock(set *schemas.XFctlSet, doc *spec.Document, use spec.Extensi
 				Message: displayPath(doc.Value, base) + " does not match fctl's x-fctl schema"})
 		}
 	}
-	checkDeliveryMode(doc, base, level, c)
+	switch level {
+	case schemas.XFctlFactory, schemas.XFctlWorker:
+		checkDeliveryMode(doc, base, level, c)
+	case schemas.XFctlStage:
+		checkDeliveryMode(doc, base, level, c)
+		checkScriptValues(doc, base, c)
+	case schemas.XFctlGate:
+		checkScriptValues(doc, base, c)
+	case schemas.XFctlEdge:
+		checkExitCodeValue(doc, base, c)
+	}
 	return nil
 }
 
@@ -183,6 +203,9 @@ func xfctlHint(doc *spec.Document, base []string, level schemas.XFctlLevel, d di
 		if !nested && rel == "/maxStageVisits" {
 			return "maxStageVisits applies to the whole factory: set it under x-fctl at the top of factory.yaml"
 		}
+		if h := placeHint(level, rel); h != "" {
+			return h
+		}
 	case diag.XFctlInvalidValue:
 		if rel == "/maxStageVisits" {
 			return fmt.Sprintf("maxStageVisits is how many times one stage may start in a single run (default %d); use a whole number of %d or more",
@@ -190,6 +213,85 @@ func xfctlHint(doc *spec.Document, base []string, level schemas.XFctlLevel, d di
 		}
 	}
 	return ""
+}
+
+// placeHint explains a key that x-fctl defines at another place.
+func placeHint(level schemas.XFctlLevel, rel string) string {
+	switch {
+	case rel == "/exitCode" && level != schemas.XFctlEdge:
+		return "exitCode goes on each conditional edge of the stage: an item of its to list, next to stage and when"
+	case (rel == "/script" || rel == "/timeout") && level != schemas.XFctlStage && level != schemas.XFctlGate:
+		return rel[1:] + " goes on a blueprint stage or on one of its gates"
+	case (rel == "/parallel" || rel == "/readOnly") && level != schemas.XFctlStage:
+		return rel[1:] + " goes on a blueprint stage"
+	case rel == "/delivery" && (level == schemas.XFctlGate || level == schemas.XFctlEdge):
+		return "delivery goes on the stage, a worker, or the factory (delivery.default)"
+	}
+	return ""
+}
+
+// checkScriptValues checks what the schema cannot say about script and
+// timeout on a stage or a gate: a script mapping needs file, a timeout is a
+// positive Go duration, and timeout needs script. Wrong types are left to the
+// schema, so nothing is reported twice.
+func checkScriptValues(doc *spec.Document, base []string, c *diag.Collector) {
+	scriptAt, timeoutAt := child(base, "script"), child(base, "timeout")
+	script, hasScript := valueAt(doc.Value, scriptAt)
+	if m, ok := script.(map[string]any); ok {
+		if _, ok := m["file"]; !ok {
+			c.Add(diag.Diagnostic{Code: diag.XFctlInvalidValue, Pos: doc.Pos(pointer(scriptAt)),
+				Message: displayPath(doc.Value, scriptAt) + " needs a file key",
+				Hint:    "write script: {file: <path relative to the factory root>} or script: <shell command>"})
+		}
+	}
+	t, hasTimeout := valueAt(doc.Value, timeoutAt)
+	s, isStr := t.(string)
+	if !hasTimeout || !isStr {
+		return
+	}
+	if _, ok := spec.ParseTimeout(s); !ok {
+		c.Add(diag.Diagnostic{Code: diag.XFctlInvalidValue, Pos: doc.Pos(pointer(timeoutAt)),
+			Message: fmt.Sprintf("%s must be a positive duration, not %s", displayPath(doc.Value, timeoutAt), strconv.Quote(s)),
+			Hint:    "write a number and a unit, such as 90s, 20m or 1h; the default is " + formatDuration(spec.ScriptTimeoutDefault)})
+	}
+	if !hasScript {
+		c.Add(diag.Diagnostic{Code: diag.XFctlInvalidValue, Pos: doc.KeyPos(pointer(timeoutAt)),
+			Message: displayPath(doc.Value, timeoutAt) + " has no script to limit",
+			Hint:    "timeout limits how long a script runs: set script next to it, or remove timeout"})
+	}
+}
+
+// formatDuration writes d the way a factory would: 30m rather than 30m0s.
+func formatDuration(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
+}
+
+// checkExitCodeValue checks an exitCode string: only any is allowed. Numbers
+// and lists are checked by the schema.
+func checkExitCodeValue(doc *spec.Document, base []string, c *diag.Collector) {
+	at := child(base, "exitCode")
+	v, _ := valueAt(doc.Value, at)
+	s, isStr := v.(string)
+	if !isStr || s == spec.ExitCodeAny {
+		return
+	}
+	hint := fmt.Sprintf("use a code from %d to %d, a list such as [1, 2], or %s to match every code", spec.ExitCodeMin, spec.ExitCodeMax, spec.ExitCodeAny)
+	switch t := strings.TrimSpace(s); {
+	case intLiteral.MatchString(t):
+		hint = "write it without quotes: " + t
+	case strings.EqualFold(t, spec.ExitCodeAny):
+		hint = "write it in lower case: " + spec.ExitCodeAny
+	}
+	c.Add(diag.Diagnostic{Code: diag.XFctlInvalidValue, Pos: doc.Pos(pointer(at)),
+		Message: fmt.Sprintf("%s must be an exit code, a list of exit codes or %q, not %s", displayPath(doc.Value, at), spec.ExitCodeAny, strconv.Quote(s)),
+		Hint:    hint})
 }
 
 // checkDeliveryMode runs for every block, whatever the schema result, and
@@ -243,6 +345,9 @@ func reportXFctlMisplaced(doc *spec.Document, use spec.ExtensionUse, c *diag.Col
 		where = kindFiles(doc.Kind)
 	}
 	hint := "move these settings to one of those places, or remove the key"
+	if isStartEdge(use.Object) {
+		hint = "a scope's start edges cannot route on a script's exit code; put the script on a stage or gate and exitCode on that stage's edges"
+	}
 	switch use.Object {
 	case "/workerDefaults":
 		hint = "to set the default delivery mode for every worker, write x-fctl: {delivery: {default: <mode>}} at the top of factory.yaml"
@@ -250,8 +355,15 @@ func reportXFctlMisplaced(doc *spec.Document, use spec.ExtensionUse, c *diag.Col
 		hint = "set x-fctl.delivery.default at the top of factory.yaml, or x-fctl.delivery on a stage"
 	}
 	c.Add(diag.Diagnostic{Code: diag.XFctlMisplaced, Pos: use.KeyPos,
-		Message: fmt.Sprintf("fctl does not read x-fctl in %s; it reads x-fctl only at the top of factory.yaml, at the top of a worker's frontmatter, and on blueprint stages", where),
+		Message: fmt.Sprintf("fctl does not read x-fctl in %s; it reads x-fctl only at the top of factory.yaml, at the top of a worker's frontmatter, and on blueprint stages, their gates and their conditional edges", where),
 		Hint:    hint})
+}
+
+// isStartEdge reports whether ptr is an item of a start's to list.
+func isStartEdge(ptr string) bool {
+	parts := splitPointer(ptr)
+	n := len(parts)
+	return n >= 3 && parts[n-3] == "start" && parts[n-2] == "to"
 }
 
 func kindFiles(k spec.ResourceKind) string {
