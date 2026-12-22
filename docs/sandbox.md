@@ -108,9 +108,23 @@ image the factory picks:
 The Docker tests sit behind a build tag:
 
 ```sh
-go test -tags docker ./pkg/sandbox/... ./pkg/workspace/...
+go test -tags docker ./pkg/sandbox/... ./pkg/workspace/... ./pkg/harness/...
 ```
 
 They pull a tiny busybox image pinned by digest
 (`docker.io/library/busybox@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028`)
 and the git helper image.
+The workspace and Claude Code tests also pull `node:24-trixie` pinned by digest,
+and the Claude Code test downloads the pinned binary into the tools volume the
+first time it runs.
+
+The live Claude Code tests call the API, so they need a setup-token as well as
+Docker, and they skip without one:
+
+```sh
+CLAUDE_CODE_OAUTH_TOKEN=... go test -tags live ./pkg/harness/claudecode
+```
+
+They run a short headless session on Haiku (`FCTL_LIVE_MODEL` overrides the
+model), resume it in a fresh container on the same volumes, and check that a bad
+token is reported as a sign-in failure.

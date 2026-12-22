@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/ringmaster217/fctl/pkg/events"
@@ -121,3 +122,13 @@ type Install struct {
 	Env    map[string]string // container environment
 	Binary string            // path checked by the image preflight; "" to skip
 }
+
+// Failure classes. Adapters wrap one of these so the engine and the CLI can
+// explain a failed session without knowing the harness.
+var (
+	ErrAuth      = errors.New("the harness could not sign in")
+	ErrRateLimit = errors.New("the harness hit a rate limit")
+	ErrNoResult  = errors.New("the harness exited without a result")
+	ErrTimeout   = errors.New("the harness did not finish in time")
+	ErrFailed    = errors.New("the harness reported a failure")
+)
