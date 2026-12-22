@@ -104,7 +104,9 @@ and when its terminal closes.
 
 If fctl itself is killed, the run is left marked `running` with no process
 behind it. The next `fctl run` marks such runs `failed` with reason
-`interrupted` and removes their containers and volumes. To clean up by hand:
+`interrupted` and removes their containers and workspace volumes. From M2 the
+harness-state (home) volumes stay, so `fctl runs resume` can continue the
+sessions; they are removed when the run succeeds or by `fctl runs cancel`. To clean up by hand:
 
 ```sh
 docker rm -f $(docker ps -aq --filter label=fctl.run)
@@ -112,6 +114,31 @@ docker volume rm $(docker volume ls -q --filter label=fctl.run)
 ```
 
 The tools volume has no run label and is kept on purpose: later runs reuse it.
+
+## Session resume
+
+Blueprint runs (M2) resume a scope worker's Claude Code session across stage
+containers, gates and crashes. Each scope instance keeps its own home volume,
+`fctl-<run>-home-<scope key>`, mounted at `/fctl/home`, and every stage gets a
+new workspace volume cloned from the latest bundle at the same path.
+
+Checked against Claude Code 2.1.353 on 2026-12-22:
+
+- `--resume <id>` finds the session by ID in any project directory under
+  `$HOME/.claude/projects`. A session started in one working directory resumes
+  from another, and from a directory that was deleted and created again with
+  different files. Claude Code does not key sessions by working directory, so
+  a new workspace volume at the same path does not stop a resume.
+  `TestLiveResumeNewWorkspace` checks this in Docker: it resumes a session in a
+  new container on a new workspace volume, with a file changed in between.
+- When the session is missing (a new or removed home volume, or a wrong ID),
+  Claude Code prints `No conversation found with session ID: <id>` on stderr,
+  exits 1 and writes one `result` line with `"subtype":"error_during_execution"`,
+  `"is_error":true`, `"num_turns":0`, the message in `errors`, and
+  `"startup_failure_reason":"resume_target_not_found"`. The adapter classifies
+  that as `harness.ErrResumeFailed`, and the engine falls back to a fresh
+  session with a handoff (`testdata/2.1.353/resume-not-found.jsonl` is the
+  recorded stream).
 
 ## The tools volume
 
@@ -185,8 +212,9 @@ CLAUDE_CODE_OAUTH_TOKEN=... go test -tags live ./pkg/harness/claudecode
 ```
 
 They run a short headless session on Haiku (`FCTL_LIVE_MODEL` overrides the
-model), resume it in a fresh container on the same volumes, and check that a bad
-token is reported as a sign-in failure.
+model), resume it in a fresh container on the same volumes and again on a new
+workspace volume at the same path (see [Session resume](#session-resume)), and
+check that a bad token is reported as a sign-in failure.
 
 `make e2e` runs the whole of `fctl run` against a real GitHub repository in
 every delivery mode, and scans the state directory and a kept sandbox for

@@ -149,6 +149,72 @@ func TestLiveHeadlessAndResume(t *testing.T) {
 	_ = sb.Remove(ctx)
 }
 
+// TestLiveResumeNewWorkspace is what M2's inline stages do: the session is
+// resumed in a new container whose workspace volume is new (cloned again from
+// a bundle) but mounted at the same path, with a file changed by another
+// stage in between. The home volume, which holds the session, is kept.
+func TestLiveResumeNewWorkspace(t *testing.T) {
+	l := liveSetup(t)
+	ctx, b, token, model := l.ctx, l.b, l.token, l.model
+
+	sb := liveBox(t, l)
+	write := func(sb sandbox.Sandbox, content string) {
+		t.Helper()
+		code, err := sb.Exec(ctx, sandbox.ExecRequest{Cmd: []string{"sh", "-c", "printf '%s\\n' \"$1\" > /workspace/note.txt", "sh", content}})
+		if err != nil || code != 0 {
+			t.Fatalf("writing note.txt: %d %v", code, err)
+		}
+	}
+	write(sb, "first")
+	s, err := New().Start(ctx, sb, harness.SessionRequest{
+		SystemPrompt: "Answer in one word.",
+		Prompt:       "Remember the word 'heron'. Reply with just: ok",
+		Model:        model,
+		WorkDir:      "/workspace",
+		Credential:   token,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range s.Events() {
+	}
+	res, err := s.Wait()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sb.Remove(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// A new workspace volume at the same path, with the file changed.
+	ws := sandbox.VolumeName(l.runID, "workspace")
+	if err := b.RemoveVolume(ctx, ws); err != nil {
+		t.Fatal(err)
+	}
+	sb = liveBox(t, l)
+	write(sb, "second")
+	s, err = New().Start(ctx, sb, harness.SessionRequest{
+		Prompt:     "Reply with the word I asked you to remember, then a space, then the contents of /workspace/note.txt.",
+		Model:      model,
+		WorkDir:    "/workspace",
+		Credential: token,
+		ResumeID:   res.SessionID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range s.Events() {
+	}
+	res2, err := s.Wait()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.ToLower(res2.FinalMessage)
+	if !strings.Contains(got, "heron") || !strings.Contains(got, "second") {
+		t.Fatalf("resumed answer = %q", res2.FinalMessage)
+	}
+	_ = sb.Remove(ctx)
+}
+
 func TestLiveBadToken(t *testing.T) {
 	l := liveSetup(t)
 	ctx, model := l.ctx, l.model
