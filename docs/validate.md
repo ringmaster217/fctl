@@ -138,4 +138,28 @@ worker builder (workers/builder/worker.md)
 
 Value formats: an empty string is `""` (the harness default); lists are joined with `, `; `harness.auth` is `secret: NAME` or the source; MCP servers are `name (url)` or `name (command args)`; a network policy is `deny all` or `allow ...; deny ...`; hooks are `format path`, with ` in owner/name` for a repository. `(unset)` means no level set it and `(cleared)` means a level cleared it explicitly. Repositories list a `required by` row per matching `requiredRepos` entry; skills list a `shadows` row for each skill they hide.
 
-The text leaves out `requiredRepos`, and MCP `env` and `headers`. JSON has everything: `{workers, automations, scorers}`, where each setting is `{state: "set"|"unset"|"cleared", value?, source?}` and a source is `{level, file?, line?, column?, pointer?, shorthand?}`.
+For a factory with a blueprint, the text ends with a `blueprint` block giving the visit limit (`x-fctl.maxStageVisits`), then one `stage` block per stage, named by its scope path, in walk order. `runs` says how the stage runs: `inline` (in its scope worker's session), `child`, `script`, `scope` or `parallel scope`, with `, parallel job` for a job of a parallel scope. Then come its worker, its delivery mode, `readOnly` when set on it or a scope around it, and its script or each script gate with its timeout. Sources name the stage or worker that set the value; an inherited delivery says `scope stage <name>`. From `testdata/factories/valid/scripts`:
+
+```text
+blueprint
+  maxStageVisits          5                           (default)
+
+stage implement
+  runs                    child
+  worker                  builder                     factory.yaml:16:15 (stage)
+  delivery                draft-pr                    (default)
+  gate tests              {file: scripts/test.sh}     (x-fctl.script)
+    timeout               20m0s                       (x-fctl.timeout)
+
+stage lint
+  runs                    script
+  worker                  builder                     factory.yaml:37:15 (stage)
+  delivery                draft-pr                    (default)
+  script                  make lint                   (x-fctl.script)
+    timeout               30m0s                       (default)
+...
+```
+
+How a run uses these is in [blueprints.md](blueprints.md).
+
+The text leaves out `requiredRepos`, and MCP `env` and `headers`. JSON has everything: `{workers, automations, scorers, blueprint}`, where each setting is `{state: "set"|"unset"|"cleared", value?, source?}` and a source is `{level, file?, line?, column?, pointer?, shorthand?}`. `blueprint` is absent for a factory without one; otherwise it is `{maxStageVisits, maxStageVisitsSource, stages}`, and each stage has the fields of its text block, with sources as text.

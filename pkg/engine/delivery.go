@@ -26,23 +26,8 @@ func (p *plan) stageMode(req TaskRequest, stage string) deliver.Mode {
 	if s == nil {
 		return p.mode
 	}
-	in := deliver.ModeInput{Flag: req.Deliver, PR: req.PR, Factory: p.f.XFctl()}
-	for at := s; at != nil; {
-		if d := p.f.StageXFctl(at).Delivery; d.IsSet() {
-			in.Stage = d
-			break
-		}
-		sc := p.g.Parent(at)
-		if sc == nil {
-			break
-		}
-		at = sc.ScopeStage()
-	}
-	if name, ok := p.g.Worker(s); ok {
-		if sw, ok := p.f.Worker(name); ok {
-			in.Worker = p.f.WorkerXFctl(sw)
-		}
-	}
+	in, _ := deliver.StageModeInput(p.f, p.g, s)
+	in.Flag, in.PR = req.Deliver, req.PR
 	m, err := deliver.ResolveMode(in)
 	if err != nil {
 		return p.mode // the run's flags already resolved without error

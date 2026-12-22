@@ -79,3 +79,9 @@ Instead: use `github` everywhere. The plan names no milestone for other forges.
 fctl v1 parses and validates automations and webhooks but does not run them. It has no trigger runtime and no `fctl serve`, so an enabled automation never fires and an enabled webhook never receives a delivery. Both are warnings, and warnings alone do not fail validation unless you pass `--strict`. A file with `enabled: false` is not reported.
 
 Instead: start the work from the terminal. Set `enabled: false` to silence the warning. Event, cron and webhook triggers, and `fctl serve`, are deferred.
+
+## Blueprint runs
+
+- Codes: none
+
+fctl v1 runs every blueprint that validates, so no `policy.*` code covers blueprints beyond the shared blueprints above. A few limits apply at run time without failing validation. Gates are asked on the terminal running fctl, or answered later with `fctl runs resume <id> --answer`; nothing answers them from a pull request, a webhook or chat. Parallel scopes start every job at once, with no cap on how many sandboxes run side by side. Routing and gate decisions use the foreman's model and system prompt. [blueprints.md](blueprints.md) describes how a run walks a blueprint.

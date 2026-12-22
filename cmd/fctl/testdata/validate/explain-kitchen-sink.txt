@@ -62,6 +62,34 @@ scorer quality (scorers/quality/scorer.md)
   secrets                 SENTRY_TOKEN                           scorers/quality/scorer.md:19:1 (scorer)
   mcpServers              (cleared)                              scorers/quality/scorer.md:20:1 (scorer)
 
+blueprint
+  maxStageVisits          5                                      (default)
+
+stage triage
+  runs                    inline
+  worker                  foreman                                factory.yaml:67:15 (stage)
+  delivery                draft-pr                               (default)
+
+stage build
+  runs                    scope
+  worker                  builder                                factory.yaml:77:15 (stage)
+  delivery                draft-pr                               (default)
+
+stage build/plan
+  runs                    inline
+  worker                  builder                                factory.yaml:84:19 (stage)
+  delivery                draft-pr                               (default)
+
+stage build/code
+  runs                    inline
+  worker                  builder                                factory.yaml:93:19 (stage)
+  delivery                draft-pr                               (default)
+
+stage handoff
+  runs                    inline
+  worker                  foreman                                factory.yaml:98:15 (stage)
+  delivery                draft-pr                               (default)
+
 automations/nightly/automation.md:14:1: warning[policy.automation-will-not-fire]: automation "nightly" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
   hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
 webhooks/sentry.yaml:1:1: warning[policy.webhook-will-not-fire]: webhook "sentry" is valid Open Factory Spec but will not receive deliveries in fctl v1: v1 runs no webhook server

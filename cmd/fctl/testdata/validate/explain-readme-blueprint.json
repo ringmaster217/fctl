@@ -153,6 +153,48 @@
       }
     ],
     "automations": [],
-    "scorers": []
+    "scorers": [],
+    "blueprint": {
+      "maxStageVisits": 5,
+      "maxStageVisitsSource": "(default)",
+      "stages": [
+        {
+          "stage": "triage",
+          "scope": "",
+          "runs": "child",
+          "worker": "task-worker",
+          "workerSource": "factory.yaml:16:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "spec",
+          "scope": "",
+          "runs": "child",
+          "worker": "task-worker",
+          "workerSource": "factory.yaml:28:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "implement",
+          "scope": "",
+          "runs": "child",
+          "worker": "task-worker",
+          "workerSource": "factory.yaml:43:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "handoff",
+          "scope": "",
+          "runs": "inline",
+          "worker": "foreman",
+          "workerSource": "factory.yaml:50:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        }
+      ]
+    }
   }
 }

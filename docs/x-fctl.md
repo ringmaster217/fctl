@@ -4,8 +4,9 @@ The Open Factory Spec lets core objects carry keys that start with `x-` and
 leaves their meaning to each runtime. fctl reads its own settings from the
 `x-fctl` key. Other tools ignore it, and fctl ignores every other `x-` key.
 
-`fctl validate` checks these settings today. Delivery runs from M1; the loop
-limit, parallel scopes, scripts and exit-code routing apply from M2.
+`fctl validate` checks these settings, `fctl validate --explain` shows what
+each blueprint stage ends up with, and `fctl run` applies them. How a run uses
+them is in [blueprints.md](blueprints.md).
 
 ## Where it goes
 

@@ -587,6 +587,57 @@
           }
         }
       }
-    ]
+    ],
+    "blueprint": {
+      "maxStageVisits": 5,
+      "maxStageVisitsSource": "(default)",
+      "stages": [
+        {
+          "stage": "triage",
+          "scope": "",
+          "runs": "inline",
+          "worker": "foreman",
+          "workerSource": "factory.yaml:67:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "build",
+          "scope": "",
+          "runs": "scope",
+          "worker": "builder",
+          "workerSource": "factory.yaml:77:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "plan",
+          "scope": "build",
+          "runs": "inline",
+          "worker": "builder",
+          "workerSource": "factory.yaml:84:19 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "code",
+          "scope": "build",
+          "runs": "inline",
+          "worker": "builder",
+          "workerSource": "factory.yaml:93:19 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "handoff",
+          "scope": "",
+          "runs": "inline",
+          "worker": "foreman",
+          "workerSource": "factory.yaml:98:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        }
+      ]
+    }
   }
 }

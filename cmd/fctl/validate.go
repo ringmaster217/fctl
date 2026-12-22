@@ -32,8 +32,10 @@ Errors fail validation. Warnings (automations and webhooks, which v1 does not
 run) do not, unless you pass --strict.
 
 --explain prints each worker's, automation's and scorer's effective
-configuration and where every value came from (rules: docs/resolution.md). It
-only runs when validation passes.
+configuration and where every value came from (rules: docs/resolution.md),
+then how fctl runs each blueprint stage: inline or as a child run, its
+worker, delivery mode, script and timeout, and the visit limit
+(docs/blueprints.md). It only runs when validation passes.
 
 --output json prints one object with summary, diagnostics and, with --explain,
 explain. Exit codes: 0 valid, 1 invalid (or warnings with --strict), 2 usage or
@@ -54,14 +56,15 @@ internal error. See docs/validate.md.`,
 			}
 			pass := r.Summary.Passes(vf.strict)
 			var res *resolve.Resolution
+			var bp *blueprintExplain
 			if vf.explain && pass {
-				res = resolve.Resolve(r.Factory)
+				res, bp = resolve.Resolve(r.Factory), explainBlueprint(r.Factory)
 			}
 			out := cmd.OutOrStdout()
 			if gf.output == outputJSON {
-				err = writeValidateJSON(out, r, vf, pass, res)
+				err = writeValidateJSON(out, r, vf, pass, res, bp)
 			} else {
-				err = writeValidateText(out, r, vf, res)
+				err = writeValidateText(out, r, vf, res, bp)
 			}
 			if err != nil {
 				return err
@@ -79,10 +82,10 @@ internal error. See docs/validate.md.`,
 
 // writeValidateText writes the explain block (if any), the report and, when
 // explain was asked for but validation failed, the skip line, in one write.
-func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res *resolve.Resolution) error {
+func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res *resolve.Resolution, bp *blueprintExplain) error {
 	var b strings.Builder
 	if res != nil {
-		if err := writeExplainText(&b, res); err != nil {
+		if err := writeExplainText(&b, res, bp); err != nil {
 			return err
 		}
 		b.WriteString("\n")
@@ -97,7 +100,7 @@ func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res 
 	return err
 }
 
-func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass bool, res *resolve.Resolution) error {
+func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass bool, res *resolve.Resolution, bp *blueprintExplain) error {
 	rep := jsonReport{
 		Summary: jsonSummary{
 			Valid:    pass,
@@ -111,7 +114,7 @@ func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass
 	if vf.explain {
 		rep.Explain = json.RawMessage("null")
 		if res != nil {
-			raw, err := json.Marshal(res)
+			raw, err := explainJSON(res, bp)
 			if err != nil {
 				return err
 			}
@@ -119,4 +122,13 @@ func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass
 		}
 	}
 	return writeReportJSON(out, rep)
+}
+
+// explainJSON is the explain object: the resolution's fields, plus
+// "blueprint" when the factory has one.
+func explainJSON(res *resolve.Resolution, bp *blueprintExplain) (json.RawMessage, error) {
+	return json.Marshal(struct {
+		*resolve.Resolution
+		Blueprint *blueprintExplain `json:"blueprint,omitempty"`
+	}{res, bp})
 }

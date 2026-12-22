@@ -1,0 +1,79 @@
+worker builder (workers/builder/worker.md)
+  role                    implement
+  harness.type            claude-code              factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5        factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app                 factory.yaml:4:5 (factory)
+  skills                  (none)
+
+worker foreman (workers/foreman/worker.md)
+  role                    foreman
+  harness.type            claude-code              factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5        factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app                 factory.yaml:4:5 (factory)
+  skills                  (none)
+
+worker reviewer (workers/reviewer/worker.md)
+  role                    review
+  harness.type            claude-code              factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5        factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app                 factory.yaml:4:5 (factory)
+  skills                  (none)
+
+blueprint
+  maxStageVisits          100                      factory.yaml:13:19 (x-fctl.maxStageVisits)
+
+stage triage
+  runs                    inline
+  worker                  foreman                  factory.yaml:21:15 (stage)
+  delivery                report                   factory.yaml:40:26 (stage)
+  gate smoke              make smoke               (x-fctl.script)
+    timeout               5m0s                     (x-fctl.timeout)
+
+stage lint
+  runs                    script
+  worker                  builder                  factory.yaml:42:15 (stage)
+  delivery                draft-pr                 workers/builder/worker.md:4:13 (worker builder)
+  script                  {file: scripts/lint.sh}  (x-fctl.script)
+    timeout               30m0s                    (default)
+
+stage build
+  runs                    parallel scope
+  worker                  builder                  factory.yaml:54:15 (stage)
+  delivery                pr                       factory.yaml:75:26 (stage)
+
+stage build/implement
+  runs                    child, parallel job
+  worker                  builder                  factory.yaml:59:19 (stage)
+  delivery                local                    factory.yaml:63:23 (stage)
+
+stage build/review
+  runs                    child, parallel job
+  worker                  reviewer                 factory.yaml:65:19 (stage)
+  delivery                pr                       factory.yaml:75:26 (scope stage build)
+  readOnly                true
+
+valid: 0 errors, 0 warnings in 4 files

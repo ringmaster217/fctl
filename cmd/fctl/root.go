@@ -46,14 +46,16 @@ sandboxes on this machine.
 
 Start with fctl init and fctl validate. Before the first run, store a Claude
 Code token (fctl auth login) and a GitHub token (fctl auth github), and check
-them with fctl auth check. Then fctl run "a task" runs it on the foreman and
-delivers the result as a pull request, a local bundle or a report; fctl runs
-lists past runs and shows their logs. The docs directory in the fctl
-repository covers each command.
+them with fctl auth check. Then fctl run "a task" runs it on the foreman, or
+walks the factory's blueprint stage by stage, and delivers the result as a
+pull request, a local bundle or a report. fctl runs lists past runs, shows
+the path a run took and its logs, and resumes or cancels a stopped run. The
+docs directory in the fctl repository covers each command.
 
 Exit codes: 0 success; 1 a failed check: an invalid factory, a failed run or
 preflight, nothing graph can draw, files in init's way; 2 usage or internal
-error; 130 a run interrupted with Ctrl-C.`,
+error; 3 a run waiting at a gate (answer it with fctl runs resume); 130 a run
+interrupted with Ctrl-C.`,
 		Version:       buildVersion(),
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,

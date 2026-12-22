@@ -41,6 +41,7 @@ picks among conditional edges and decides whether a gate's `when` holds, and
 open gates are asked on the terminal. With no terminal, the run stops at the
 first open gate, waiting for an answer (`awaiting_gate`), and fctl exits 3.
 `--worker <name>` runs that one worker alone and ignores the blueprint.
+[blueprints.md](blueprints.md) describes the walk step by step.
 
 Three flags pick blueprint stages: `--stage <name>` runs one stage alone (with
 its gates, and for a scope stage its inner walk), `--start-at <name>` starts

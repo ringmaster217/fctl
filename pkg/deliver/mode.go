@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ringmaster217/fctl/pkg/blueprint"
 	"github.com/ringmaster217/fctl/pkg/spec"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
@@ -171,4 +172,28 @@ func (r PRRef) Resolve(repos []workspace.Repo) (PRRef, error) {
 		}
 	}
 	return PRRef{}, fmt.Errorf("%w: %s is not one of the worker's repositories", ErrUsage, r)
+}
+
+// StageModeInput is blueprint stage s's mode input without the run's
+// flags: its own x-fctl.delivery or its nearest enclosing scope stage's
+// (from names the stage it came from), its worker's, and the factory's.
+func StageModeInput(f *spec.Factory, g *blueprint.Graph, s *spec.Stage) (in ModeInput, from string) {
+	in.Factory = f.XFctl()
+	for at := s; at != nil; {
+		if d := f.StageXFctl(at).Delivery; d.IsSet() {
+			in.Stage, from = d, at.Name
+			break
+		}
+		sc := g.Parent(at)
+		if sc == nil {
+			break
+		}
+		at = sc.ScopeStage()
+	}
+	if name, ok := g.Worker(s); ok {
+		if sw, ok := f.Worker(name); ok {
+			in.Worker = f.WorkerXFctl(sw)
+		}
+	}
+	return in, from
 }
