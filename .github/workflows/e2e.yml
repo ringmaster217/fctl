@@ -1,8 +1,9 @@
 name: E2E
 
 # End-to-end acceptance (make e2e, testdata/e2e/README.md): real runs against
-# the target repository with Claude Code and Docker. Each pass costs four agent
-# runs, so it runs on pushes to main and on demand, not on pull requests.
+# the target repository with Claude Code and Docker. Each pass costs about a
+# dozen agent runs plus router calls, so it runs on pushes to main and on
+# demand, not on pull requests.
 on:
   push:
     branches: [main]
@@ -12,8 +13,8 @@ permissions:
   contents: read
 
 # One pass at a time. Never cancel a pass midway: its cleanup (closing the
-# pull request and deleting its branch on the target repository) runs at the
-# end of the test.
+# pull requests and deleting their branches on the target repository) runs at
+# the end of each test.
 concurrency:
   group: e2e
   cancel-in-progress: false
@@ -21,7 +22,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 100 # above make e2e's 90m go test timeout
+    timeout-minutes: 190 # above make e2e's 180m go test timeout
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

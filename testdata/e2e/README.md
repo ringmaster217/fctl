@@ -1,12 +1,16 @@
 # End-to-end acceptance
 
-`make e2e` is M1's exit condition. It builds fctl and drives it the way a person
+`make e2e` is the exit condition of M1 (`TestEndToEnd`) and M2
+(`TestBlueprintEndToEnd`). It builds fctl and drives it the way a person
 would, against a real GitHub repository, Claude Code and the local Docker
-daemon. It never runs as part of `make test`.
+daemon. It never runs as part of `make test`; `make test` only checks the
+factories below.
 
 | Path | What it is |
 | --- | --- |
 | `factory/` | the output of `fctl init --repo ringmaster217/fctl-e2e-target`, unedited. `TestE2EFactoryIsInitOutput` (in `make test`) fails when the scaffold changes; regenerate with `make update-golden`. |
+| `blueprint/` | the README blueprint (`testdata/factories/spec-examples/readme-blueprint`) with only its repository set to the target, its model set to `fctl init`'s default, and `fctl init`'s runner added, since the README defines none. `TestE2EBlueprintIsReadmeFixture` (in `make test`) fails on any other difference. |
+| `xfctl/` | a small factory using `x-fctl`: an inline `assess` stage on the foreman with a script gate that runs `npm test` and routes on its exit code, back through a parallel scope with one writer (`fix`) and one `readOnly` reviewer. `TestE2EFactoriesValidate` (in `make test`) checks that both factories pass `fctl validate --strict`. |
 | `target/` | the target repository's contents: a small Node.js project whose `mean` divides by the wrong count, so one test fails, and a CI workflow that runs `npm test` |
 | `create-target.sh` | creates the target repository from `target/` with the `gh` CLI |
 
@@ -21,7 +25,8 @@ daemon. It never runs as part of `make test`.
 
    To use another repository, create it the same way and set
    `FCTL_E2E_REPO=owner/name`; the test then runs `fctl init --repo` for it
-   instead of using `factory/`. Never merge the pull requests the test opens:
+   instead of using `factory/`, and points the copies of `blueprint/` and
+   `xfctl/` at it. Never merge the pull requests the test opens:
    it expects `main` to keep the failing test.
 
 2. Create a fine-grained GitHub token for the target repository only, with
@@ -78,5 +83,32 @@ The test uses a fresh state directory and gives fctl the tokens only through
 8. closes the pull request, deletes its branch and removes the kept volumes,
    whether or not the steps passed.
 
-A full pass costs four agent runs on that model plus a few one-turn preflight
-calls on Haiku.
+`TestBlueprintEndToEnd` then, in a fresh state directory:
+
+1. runs the README blueprint with a task that asks for a spec and a change to
+   the exported API, without a terminal, and checks that it pauses at
+   `schema_signoff` of `spec` with exit code 3;
+2. resumes with `--answer "revise: ..."` and checks that `spec` runs again and
+   pauses at the gate again;
+3. resumes with `--answer approved`, watches the JSON stream for `implement`
+   starting, SIGKILLs fctl, runs `fctl runs resume` and checks that the run
+   succeeds;
+4. checks the path (triage → spec → spec → implement → handoff), that the draft
+   pull request is open and its checks pass, and that the handoff report links
+   it;
+5. runs the `xfctl` factory and checks that the `tests` gate failed and then
+   passed, that the run went back through the parallel scope on the exit code,
+   that `fix` changed code while the reviewer's changes (if any) were
+   discarded, that the second `assess` resumed the foreman's session and
+   quotes the fixed code, and that its draft pull request's checks pass;
+6. scans the state directory for either token, checks that no container or
+   volume is left, and closes the pull requests and deletes their branches,
+   whether or not the steps passed.
+
+When the router takes another path in step 1 or 2, the failure prints the
+run's path with every route and gate decision and its reason (`fctl runs
+show`), so a wording problem is easy to tell apart from an engine bug.
+
+A full `make e2e` costs about a dozen agent runs on that model, a few router
+calls, and a few one-turn preflight calls on Haiku, and takes up to an hour
+or more, most of it waiting for agents and CI.

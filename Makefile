@@ -16,9 +16,10 @@ test-docker:
 	go test -race -tags docker ./...
 
 # End-to-end acceptance against a real GitHub repository, Claude Code and
-# Docker (testdata/e2e/README.md). Never part of make test.
+# Docker (testdata/e2e/README.md). Never part of make test, which only checks
+# the e2e factories.
 e2e:
-	go test -tags e2e -count=1 -timeout 90m -v ./internal/e2e/
+	go test -tags e2e -count=1 -timeout 180m -v ./internal/e2e/
 
 lint:
 	go vet ./...

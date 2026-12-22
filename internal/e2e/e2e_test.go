@@ -56,6 +56,14 @@ func firstEnv(names ...string) string {
 
 func setup(t *testing.T) *env {
 	t.Helper()
+	return setupWith(t, factoryDir)
+}
+
+// setupWith builds fctl and copies the factory at src, which is written
+// for defaultRepo. For another FCTL_E2E_REPO, fctl init's factory is
+// generated for it, and any other factory has its repository rewritten.
+func setupWith(t *testing.T, src string) *env {
+	t.Helper()
 	e := &env{
 		repo:   firstEnv("FCTL_E2E_REPO"),
 		claude: firstEnv("FCTL_E2E_CLAUDE_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"),
@@ -88,18 +96,57 @@ func setup(t *testing.T) *env {
 		e.childEnv = append(e.childEnv, kv)
 	}
 
-	// The factory: the committed fctl init output, or a fresh one for another repository.
-	e.factory = filepath.Join(t.TempDir(), "factory")
-	if e.repo == "" || e.repo == defaultRepo {
+	if e.repo == "" {
 		e.repo = defaultRepo
-		copyDir(t, factoryDir, e.factory)
-	} else if out, code := e.fctl(t, "", "init", e.factory, "--repo", e.repo); code != 0 {
-		t.Fatalf("fctl init --repo %s: exit %d\n%s", e.repo, code, out)
+	}
+	e.factory = e.copyFactory(t, src)
+	return e
+}
+
+// copyFactory copies the factory at src to a temporary directory for this
+// run, pointed at e.repo and FCTL_E2E_MODEL, and returns its path. The
+// committed factories stay as they are.
+func (e *env) copyFactory(t *testing.T, src string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "factory")
+	switch {
+	case e.repo == defaultRepo:
+		copyDir(t, src, dir)
+	case src == factoryDir:
+		// The committed fctl init output, generated afresh for another repository.
+		gen := *e
+		gen.factory = dir
+		if out, code := gen.fctl(t, "", "init", dir, "--repo", e.repo); code != 0 {
+			t.Fatalf("fctl init --repo %s: exit %d\n%s", e.repo, code, out)
+		}
+	default:
+		copyDir(t, src, dir)
+		setRepo(t, dir, e.repo)
 	}
 	if m := firstEnv("FCTL_E2E_MODEL"); m != "" {
-		setModel(t, e.factory, m)
+		setModel(t, dir, m)
 	}
-	return e
+	return dir
+}
+
+// setRepo points a copied factory written for defaultRepo at repo.
+func setRepo(t *testing.T, dir, repo string) {
+	t.Helper()
+	p := filepath.Join(dir, "factory.yaml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dOwner, dName, _ := strings.Cut(defaultRepo, "/")
+	owner, name, _ := strings.Cut(repo, "/")
+	old := "  - owner: " + dOwner + "\n    name: " + dName + "\n"
+	if bytes.Count(b, []byte(old)) != 1 {
+		t.Fatalf("%s does not name %s once", p, defaultRepo)
+	}
+	b = bytes.Replace(b, []byte(old), []byte("  - owner: "+owner+"\n    name: "+name+"\n"), 1)
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // modelRE matches workerDefaults.harness.model in fctl init's factory.yaml.
@@ -160,6 +207,8 @@ type summary struct {
 		Status   string `json:"status"`
 		Reason   string `json:"reason"`
 		Error    string `json:"error"`
+		Stage    string `json:"stage"` // where a paused run waits
+		Gate     string `json:"gate"`
 		Delivery struct {
 			Outcome  string   `json:"outcome"`
 			PRs      []string `json:"prs"`
@@ -221,19 +270,7 @@ func TestEndToEnd(t *testing.T) {
 	owner, name, _ := strings.Cut(e.repo, "/")
 	t.Logf("target %s, state %s", e.repo, e.state)
 
-	// Sign in the way a person would, then check the preflight.
-	if out, code := e.fctl(t, e.claude+"\n", "auth", "login"); code != 0 {
-		t.Fatalf("auth login: exit %d\n%s", code, out)
-	}
-	if out, code := e.fctl(t, e.github+"\n", "auth", "github"); code != 0 {
-		t.Fatalf("auth github: exit %d\n%s", code, out)
-	}
-	if out, code := e.fctl(t, "", "validate", "--strict"); code != 0 {
-		t.Fatalf("validate: exit %d\n%s", code, out)
-	}
-	if out, code := e.fctl(t, "", "auth", "check"); code != 0 {
-		t.Fatalf("auth check: exit %d\n%s", code, out)
-	}
+	e.login(t)
 
 	// Cleanups on GitHub and Docker belong to the whole test, not to the
 	// step that created the resource: later steps use them.
@@ -322,27 +359,8 @@ func TestEndToEnd(t *testing.T) {
 	// 5. Canary: neither token appears in the state directory (outside the
 	// secrets file that holds them) or in the kept run's volumes.
 	t.Run("canary", func(t *testing.T) {
-		needles := canaries(map[string]string{"Claude Code token": e.claude, "GitHub token": e.github})
-		scanned := 0
-		err := filepath.WalkDir(e.state, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || filepath.Base(path) == "secrets.yaml" {
-				return err
-			}
-			b, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			scanned++
-			for label, n := range needles {
-				if bytes.Contains(b, n) {
-					t.Errorf("%s found in %s", label, path)
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+		needles := e.needles()
+		scanned := e.scanState(t, needles)
 		if keptRun == "" {
 			t.Fatal("no kept run to scan")
 		}
@@ -353,20 +371,75 @@ func TestEndToEnd(t *testing.T) {
 	})
 
 	// Nothing is left behind by the runs that did not keep their sandbox.
-	t.Run("leftovers", func(t *testing.T) {
-		for _, id := range e.runs {
-			for _, kind := range []string{"ps -aq", "volume ls -q"} {
-				if id == keptRun && kind == "volume ls -q" {
-					continue
-				}
-				args := append(strings.Fields(kind), "--filter", "label=fctl.run="+id)
-				out, err := exec.Command("docker", args...).Output()
-				if err != nil || strings.TrimSpace(string(out)) != "" {
-					t.Errorf("docker %s for run %s: %q %v", kind, id, out, err)
-				}
+	t.Run("leftovers", func(t *testing.T) { e.checkLeftovers(t, keptRun) })
+}
+
+// login signs in the way a person would, then checks the factory and the
+// preflight.
+func (e *env) login(t *testing.T) {
+	t.Helper()
+	if out, code := e.fctl(t, e.claude+"\n", "auth", "login"); code != 0 {
+		t.Fatalf("auth login: exit %d\n%s", code, out)
+	}
+	if out, code := e.fctl(t, e.github+"\n", "auth", "github"); code != 0 {
+		t.Fatalf("auth github: exit %d\n%s", code, out)
+	}
+	if out, code := e.fctl(t, "", "validate", "--strict"); code != 0 {
+		t.Fatalf("validate: exit %d\n%s", code, out)
+	}
+	if out, code := e.fctl(t, "", "auth", "check"); code != 0 {
+		t.Fatalf("auth check: exit %d\n%s", code, out)
+	}
+}
+
+func (e *env) needles() map[string][]byte {
+	return canaries(map[string]string{"Claude Code token": e.claude, "GitHub token": e.github})
+}
+
+// scanState checks every file in the state directory, except the secrets
+// file that holds the tokens on purpose, for the needles. It returns how
+// many files it read.
+func (e *env) scanState(t *testing.T, needles map[string][]byte) int {
+	t.Helper()
+	scanned := 0
+	err := filepath.WalkDir(e.state, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Base(path) == "secrets.yaml" {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		scanned++
+		for label, n := range needles {
+			if bytes.Contains(b, n) {
+				t.Errorf("%s found in %s", label, path)
 			}
 		}
+		return nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scanned
+}
+
+// checkLeftovers fails when a run left a container behind, or volumes
+// unless it is kept.
+func (e *env) checkLeftovers(t *testing.T, kept string) {
+	t.Helper()
+	for _, id := range e.runs {
+		for _, kind := range []string{"ps -aq", "volume ls -q"} {
+			if id == kept && kind == "volume ls -q" {
+				continue
+			}
+			args := append(strings.Fields(kind), "--filter", "label=fctl.run="+id)
+			out, err := exec.Command("docker", args...).Output()
+			if err != nil || strings.TrimSpace(string(out)) != "" {
+				t.Errorf("docker %s for run %s: %q %v", kind, id, out, err)
+			}
+		}
+	}
 }
 
 func ciTimeout() time.Duration {
