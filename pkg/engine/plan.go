@@ -197,7 +197,13 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		return nil, fmt.Errorf("%w: %w", ErrUsage, err)
 	}
 
-	r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task})
+	if r.resume != nil {
+		if err := r.replay(p); err != nil {
+			return nil, err
+		}
+	} else {
+		r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task})
+	}
 	r.phase(ctx, events.PhasePreflight, 0)
 
 	for _, n := range names {

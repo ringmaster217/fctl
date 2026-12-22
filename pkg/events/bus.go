@@ -96,6 +96,19 @@ func (b *Bus) Subscribe(opts SubscribeOptions) *Subscription {
 	return s
 }
 
+// Continue makes runID's next event number seq+1: a resumed run's events
+// follow those already stored.
+func (b *Bus) Continue(runID string, seq int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.seq == nil {
+		b.seq = map[string]int64{}
+	}
+	if seq > b.seq[runID] {
+		b.seq[runID] = seq
+	}
+}
+
 // Publish stamps ev with its run's next sequence number (starting at 1) and
 // the current time, delivers it, and returns the stamped event. Publishing on
 // a closed bus stamps and returns the event without delivering it.

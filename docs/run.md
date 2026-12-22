@@ -155,7 +155,8 @@ The final result goes to stdout: the pull request URLs, the export directory and
 its commands, or the report. Progress and errors go to stderr.
 
 The first Ctrl-C stops the run, records it as `cancelled` and removes its
-sandbox. A second Ctrl-C exits at once.
+containers and workspaces; the volumes holding saved agent sessions stay, so
+`fctl runs resume` can continue it. A second Ctrl-C exits at once.
 
 ## Exit codes
 
@@ -170,8 +171,9 @@ sandbox. A second Ctrl-C exits at once.
 A failed run records a reason: `setup-failed`, `clone-failed`, `sandbox-failed`,
 `auth`, `rate-limited`, `timeout`, `agent-failed`, `commit-failed`,
 `delivery-failed`, `route-failed` (the router gave no valid answer), or
-`interrupted` for a run whose fctl process died (found and
-cleaned up by the next `fctl run`).
+`interrupted` for a run whose fctl process died (found and cleaned up by the
+next `fctl run`). A run thrown away with `fctl runs cancel` is `cancelled` with
+reason `cancelled-by-user`.
 
 ## Looking at runs
 
@@ -187,6 +189,42 @@ Every command takes `--output json`. Runs, events and artifacts (`setup.log`,
 `transcript.jsonl`, `result.json`, bundles and patches) live under the state
 directory, `~/.fctl` by default (`--state-dir` or `$FCTL_STATE_DIR`). Secret
 values are masked before anything is written there ([secrets.md](secrets.md)).
+
+## Resuming and cancelling a run
+
+```sh
+fctl runs resume 0abcdef                       # continue a failed or Ctrl-C'd run
+fctl runs resume 0abcdef --answer "yes"        # answer the gate it is waiting at
+fctl runs resume 0abcdef --answer-file reply.md  # or - for standard input
+fctl runs cancel 0abcdef                       # throw it away
+```
+
+`fctl runs resume` continues a run that is `awaiting_gate`, `failed` (including
+`interrupted`, a run whose fctl process died) or `cancelled`. It takes the
+run's lock, replays its event log to find where the walk stopped, runs
+preflight again and walks on under the same run ID, appending to the same
+event log. A stage that was in flight starts over from the commits it started
+from; inline stages resume their scope's agent session (or fall back to a
+handoff prompt when the session is gone). Pull requests are not opened twice:
+before opening one, delivery looks for an open pull request from the run's
+branch that names the run.
+
+A run waiting at a gate needs its answer. `--answer` and `--answer-file` give
+it; without either, a terminal asks the gate again and anything else pauses
+the run again (exit 3). A succeeded run cannot be resumed (exit 1), and a run
+whose fctl process is still alive is refused (exit 2).
+
+Resume compares a hash of the factory directory with the one recorded when the
+run started and refuses (exit 1) when it changed. `--allow-factory-change`
+resumes anyway as long as every stage the run already went through still
+exists. `--timeout` defaults to what is left of the run's own timeout, counting
+only the time it was running; `--keep-sandbox` keeps its volumes afterwards.
+
+`fctl runs cancel` throws a run away: if it is still running in another fctl
+process, that process is interrupted as with Ctrl-C and cancel waits for it to
+stop. The run is then marked `cancelled` with reason `cancelled-by-user` and all
+its volumes are removed, saved sessions included. A cancelled-by-user run can
+still be resumed, but its stages start fresh sessions.
 
 ## Debugging a runner
 

@@ -33,6 +33,8 @@ const exitInterrupted = 130
 // taskRunner runs one task; *engine.Engine is the real one.
 type taskRunner interface {
 	Run(ctx context.Context, req engine.TaskRequest) (*store.Run, error)
+	Resume(ctx context.Context, runID string, opts engine.ResumeOptions) (*store.Run, error)
+	Cancel(ctx context.Context, runID string) (*store.Run, error)
 }
 
 // newTaskRunner builds the engine with Docker, the store under the state
@@ -201,6 +203,19 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 	if err != nil {
 		return err
 	}
+	return drive(cmd, gf, func(ctx context.Context, runner taskRunner) (*store.Run, error) {
+		return runner.Run(ctx, engine.TaskRequest{
+			FactoryDir: dir, Task: task, TaskSource: src, Worker: rf.worker, Deliver: rf.deliver, PR: rf.pr,
+			OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
+		})
+	})
+}
+
+// drive runs a run in the foreground, as fctl run and fctl runs resume do:
+// Ctrl-C stops it, gates are asked on the terminal when there is one, the
+// live, line or JSON view shows its events, and the outcome maps to an exit
+// code.
+func drive(cmd *cobra.Command, gf *globalFlags, start func(ctx context.Context, runner taskRunner) (*store.Run, error)) error {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 
 	ctx, cancel := context.WithCancel(cmd.Context())
@@ -258,10 +273,7 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 		}
 	}()
 
-	rec, runErr := runner.Run(ctx, engine.TaskRequest{
-		FactoryDir: dir, Task: task, TaskSource: src, Worker: rf.worker, Deliver: rf.deliver, PR: rf.pr,
-		OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
-	})
+	rec, runErr := start(ctx, runner)
 	bus.Close()
 	<-viewDone
 	v.done()
@@ -318,6 +330,8 @@ func runResult(gf *globalFlags, stdout, stderr io.Writer, rec *store.Run, err er
 		return failed(errReported)
 	case errors.Is(err, engine.ErrUsage):
 		return err
+	case errors.Is(err, engine.ErrNotResumable), errors.Is(err, engine.ErrFactoryChanged):
+		return failed(err)
 	case rec == nil:
 		return err
 	case rec.Status == store.StatusAwaitingGate:

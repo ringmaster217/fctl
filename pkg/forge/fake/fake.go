@@ -130,6 +130,18 @@ func (f *Forge) PullRequest(_ context.Context, owner, name string, number int) (
 	return forge.PR{}, notFound(fmt.Sprintf("%s/%s#%d", owner, name, number))
 }
 
+// OpenPullRequestFor implements forge.Forge.
+func (f *Forge) OpenPullRequestFor(_ context.Context, owner, name, branch string) (forge.PR, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, pr := range f.prs[key(owner, name)] {
+		if pr.State == "open" && pr.HeadRef == branch && strings.EqualFold(pr.HeadOwner, owner) {
+			return pr, true, nil
+		}
+	}
+	return forge.PR{}, false, nil
+}
+
 // CreatePullRequest implements forge.Forge.
 func (f *Forge) CreatePullRequest(_ context.Context, n forge.NewPR) (forge.PR, error) {
 	f.mu.Lock()

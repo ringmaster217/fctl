@@ -482,6 +482,27 @@ func (s *Store) Lock(_ context.Context, runID string) (func() error, error) {
 	}, nil
 }
 
+// LockHolder implements store.Store.
+func (s *Store) LockHolder(_ context.Context, runID string) (int, error) {
+	held, err := s.lockHeld(runID)
+	if err != nil || !held {
+		return 0, err
+	}
+	p, err := s.artifactPath(runID, lockFile)
+	if err != nil {
+		return 0, err
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return 0, err
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil {
+		return 0, fmt.Errorf("lock file of run %s: %w", runID, err)
+	}
+	return pid, nil
+}
+
 // lockHeld reports whether some live process holds runID's lock.
 func (s *Store) lockHeld(runID string) (bool, error) {
 	s.mu.Lock()

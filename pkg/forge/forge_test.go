@@ -129,6 +129,18 @@ func TestCreatePullRequestAndEdit(t *testing.T) {
 	}
 }
 
+func TestOpenPullRequestFor(t *testing.T) {
+	g, _ := server(t, map[string]route{"GET /repos/acme/widget/pulls": {200, "pr-list.json"}})
+	pr, ok, err := g.OpenPullRequestFor(context.Background(), "acme", "widget", "fctl/abc1234-fix")
+	if err != nil || !ok || pr.Number != 44 || pr.HeadRef != "fctl/abc1234-fix" {
+		t.Fatalf("%+v %v %v", pr, ok, err)
+	}
+	g, _ = server(t, map[string]route{"GET /repos/acme/widget/pulls": {200, "pr-list-empty.json"}})
+	if _, ok, err := g.OpenPullRequestFor(context.Background(), "acme", "widget", "x"); ok || err != nil {
+		t.Fatalf("%v %v", ok, err)
+	}
+}
+
 func TestCommentOnPullRequest(t *testing.T) {
 	g, bodies := server(t, map[string]route{
 		"POST /repos/acme/widget/issues/44/comments": {201, "comment-created.json"},

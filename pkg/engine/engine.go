@@ -89,6 +89,9 @@ type Engine struct {
 	// Gates asks a person to answer an open gate; nil means nobody can, so
 	// a run pauses at its first open gate.
 	Gates GateResponder
+	// Signal stops a live run's fctl process for Cancel; nil sends it
+	// os.Interrupt.
+	Signal func(pid int) error
 	// Router builds a blueprint run's router on the utility container's
 	// model calls; nil means router.New.
 	Router func(c llm.Completer, cfg router.Config) router.Router
@@ -146,6 +149,8 @@ type run struct {
 	rt      router.Router
 	// answer is the gate answer supplied on resume, used once.
 	answer *Answer
+	// resume is set when the run continues a stored one.
+	resume *resumeState
 
 	// usageDone is the usage of every finished stage and model call; the
 	// record's Usage adds the running stage's to it.
@@ -240,6 +245,9 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	rec := r.rec
 	rec.Factory = p.lf.Factory.Manifest().Name.Value()
 	rec.FactoryCommit, rec.FactoryDirty = factoryVersion(ctx, req.FactoryDir)
+	if h, err := FactoryHash(req.FactoryDir); err == nil {
+		rec.FactoryHash = h
+	}
 	rec.Worker = p.root.name
 	rec.Mode, rec.ModeSource = string(p.mode.Mode), p.mode.Source
 	rec.TargetPR = p.target.Number
@@ -263,8 +271,15 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	r.pending = nil
 	r.mu.Unlock()
 
-	err = r.loop(ctx)
-	e.finish(parent, ctx, r, err)
+	return r.execute(parent, ctx)
+}
+
+// execute walks the run until it finishes, fails or pauses, records how it
+// ended and cleans up.
+func (r *run) execute(parent, ctx context.Context) (*store.Run, error) {
+	rec := r.rec
+	err := r.loop(ctx)
+	r.e.finish(parent, ctx, r, err)
 	r.stop(ctx)
 	if rec.Status == store.StatusAwaitingGate {
 		return rec, ErrPaused

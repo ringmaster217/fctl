@@ -319,6 +319,9 @@ type Store interface {
 	// Lock marks runID as owned by this process until unlock is called (or
 	// the process dies).
 	Lock(ctx context.Context, runID string) (unlock func() error, err error)
+	// LockHolder returns the process ID of the live process holding
+	// runID's lock, or 0 when no live process holds it.
+	LockHolder(ctx context.Context, runID string) (int, error)
 	// RecoverOrphans marks every running run whose lock is not held as
 	// failed with reason "interrupted", and returns those runs so the caller
 	// can sweep their containers and workspace volumes. Such a run can be

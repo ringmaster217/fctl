@@ -56,6 +56,9 @@ type Harness struct {
 	Script Script
 	// Scripts are used in order, one per session.
 	Scripts []Script
+	// Choose, when set, picks each session's script from its request
+	// instead (so a restarted stage gets the same script again).
+	Choose func(harness.SessionRequest) Script
 	// Install is returned by Prepare.
 	Install harness.Install
 
@@ -101,7 +104,12 @@ func (h *Harness) Start(ctx context.Context, sb sandbox.Sandbox, req harness.Ses
 	h.mu.Lock()
 	h.requests = append(h.requests, req)
 	h.mu.Unlock()
-	sc := h.next()
+	var sc Script
+	if h.Choose != nil {
+		sc = h.Choose(req)
+	} else {
+		sc = h.next()
+	}
 	if sc.StartErr != nil {
 		return nil, sc.StartErr
 	}

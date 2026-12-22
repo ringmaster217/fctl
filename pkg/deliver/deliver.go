@@ -395,6 +395,13 @@ func (d *Deliverer) openPRs(ctx context.Context, req Request, del store.Delivery
 		if baseBranch == "" {
 			baseBranch = repo.DefaultBranch
 		}
+		// A run resumed after a crash may have opened this pull request
+		// already, before it could record it.
+		if pr, ok, err := d.Forge.OpenPullRequestFor(ctx, repo.Owner, repo.Name, branch); err == nil && ok && strings.Contains(pr.Body, req.RunID) {
+			done = append(done, opened{repo: repo, pr: pr, body: body})
+			del.PRs = append(del.PRs, pr.URL)
+			continue
+		}
 		pr, err := d.Forge.CreatePullRequest(ctx, forge.NewPR{
 			Owner: repo.Owner, Name: repo.Name, Head: branch, Base: baseBranch,
 			Title: title, Body: renderBody(req, body, nil), Draft: req.Mode == spec.DeliveryDraftPR,

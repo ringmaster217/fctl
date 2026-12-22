@@ -70,6 +70,9 @@ type Forge interface {
 	BranchSHA(ctx context.Context, owner, name, branch string) (string, error)
 	// PullRequest returns one pull request.
 	PullRequest(ctx context.Context, owner, name string, number int) (PR, error)
+	// OpenPullRequestFor returns the open pull request whose head is
+	// branch in owner/name, if there is one.
+	OpenPullRequestFor(ctx context.Context, owner, name, branch string) (PR, bool, error)
 	// CreatePullRequest opens a pull request.
 	CreatePullRequest(ctx context.Context, pr NewPR) (PR, error)
 	// EditPullRequestBody replaces a pull request's body.

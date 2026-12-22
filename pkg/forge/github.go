@@ -148,6 +148,18 @@ func (g *GitHub) PullRequest(ctx context.Context, owner, name string, number int
 	return toPR(p), nil
 }
 
+// OpenPullRequestFor implements Forge.
+func (g *GitHub) OpenPullRequestFor(ctx context.Context, owner, name, branch string) (PR, bool, error) {
+	ps, _, err := g.c.PullRequests.List(ctx, owner, name, &github.PullRequestListOptions{State: "open", Head: owner + ":" + branch})
+	if err != nil {
+		return PR{}, false, apiError(err, owner+"/"+name, "list pull requests of", "Pull requests: read")
+	}
+	if len(ps) == 0 {
+		return PR{}, false, nil
+	}
+	return toPR(ps[0]), true, nil
+}
+
 // CreatePullRequest implements Forge.
 func (g *GitHub) CreatePullRequest(ctx context.Context, pr NewPR) (PR, error) {
 	p, _, err := g.c.PullRequests.Create(ctx, pr.Owner, pr.Name, github.CreatePullRequest{

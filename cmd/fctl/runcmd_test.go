@@ -28,6 +28,9 @@ type fakeRunner struct {
 	err  error
 	req  engine.TaskRequest
 	wait bool // block until ctx is cancelled
+
+	resumed, cancelled string
+	opts               engine.ResumeOptions
 }
 
 func (f *fakeRunner) Run(ctx context.Context, req engine.TaskRequest) (*store.Run, error) {
@@ -39,6 +42,16 @@ func (f *fakeRunner) Run(ctx context.Context, req engine.TaskRequest) (*store.Ru
 	if f.wait {
 		<-ctx.Done()
 	}
+	return f.rec, f.err
+}
+
+func (f *fakeRunner) Resume(ctx context.Context, runID string, opts engine.ResumeOptions) (*store.Run, error) {
+	f.resumed, f.opts = runID, opts
+	return f.Run(ctx, engine.TaskRequest{})
+}
+
+func (f *fakeRunner) Cancel(_ context.Context, runID string) (*store.Run, error) {
+	f.cancelled = runID
 	return f.rec, f.err
 }
 
