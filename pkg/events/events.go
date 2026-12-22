@@ -32,12 +32,34 @@ const (
 	UsageUpdated    Type = "harness.usage"
 	ResultCollected Type = "result.collected"
 	DeliveryDone    Type = "delivery.done"
+
+	// Blueprint runs (M2). Every stage event names the stage, its scope path
+	// and the attempt number.
+	StageStarted   Type = "stage.started"
+	StageFinished  Type = "stage.finished"
+	StageFailed    Type = "stage.failed"
+	StageSkipped   Type = "stage.skipped"
+	ScopeEntered   Type = "scope.entered"
+	ScopeExited    Type = "scope.exited"
+	SessionResumed Type = "session.resumed"
+	SessionHandoff Type = "session.handoff"
+	RouteDecided   Type = "route.decided"
+	GateEvaluated  Type = "gate.evaluated"
+	GateOpened     Type = "gate.opened"
+	GateAnswered   Type = "gate.answered"
+	ScriptOutput   Type = "script.output"
+	ScriptFinished Type = "script.finished"
+	RunPaused      Type = "run.paused"
+	RunResumed     Type = "run.resumed"
 )
 
 // Types returns every event type, in a fixed order.
 func Types() []Type {
 	return []Type{RunStarted, RunFinished, PhaseStarted, PhaseFinished, PhaseFailed, SetupOutput,
-		HarnessMessage, ToolStarted, ToolFinished, UsageUpdated, ResultCollected, DeliveryDone}
+		HarnessMessage, ToolStarted, ToolFinished, UsageUpdated, ResultCollected, DeliveryDone,
+		StageStarted, StageFinished, StageFailed, StageSkipped, ScopeEntered, ScopeExited,
+		SessionResumed, SessionHandoff, RouteDecided, GateEvaluated, GateOpened, GateAnswered,
+		ScriptOutput, ScriptFinished, RunPaused, RunResumed}
 }
 
 // Phase is one step of a single-worker run.
@@ -131,6 +153,9 @@ type PhaseData struct {
 	Phase Phase  `json:"phase"`
 	Error string `json:"error,omitempty"` // PhaseFailed only
 	Note  string `json:"note,omitempty"`  // such as "skipped: setup already done"
+	// Attempt is the stage attempt the phase belongs to in a blueprint run;
+	// 0 for run-level phases (preflight) and M1 logs.
+	Attempt int `json:"attempt,omitempty"`
 }
 
 func (d PhaseData) mapStrings(f func(string) string) Data {
@@ -144,6 +169,7 @@ type OutputData struct {
 	Command string `json:"command"`
 	Stream  string `json:"stream"` // stdout or stderr
 	Line    string `json:"line"`
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (d OutputData) mapStrings(f func(string) string) Data {
@@ -153,8 +179,9 @@ func (d OutputData) mapStrings(f func(string) string) Data {
 
 // MessageData is the payload of HarnessMessage.
 type MessageData struct {
-	Role string `json:"role"` // assistant, user or system
-	Text string `json:"text"`
+	Role    string `json:"role"` // assistant, user or system
+	Text    string `json:"text"`
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (d MessageData) mapStrings(f func(string) string) Data {
@@ -169,6 +196,7 @@ type ToolData struct {
 	Input   string `json:"input,omitempty"`  // ToolStarted: a short summary of the input
 	Output  string `json:"output,omitempty"` // ToolFinished: a short summary of the output
 	IsError bool   `json:"isError,omitempty"`
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (d ToolData) mapStrings(f func(string) string) Data {
@@ -178,8 +206,9 @@ func (d ToolData) mapStrings(f func(string) string) Data {
 
 // UsageData is the payload of UsageUpdated: the session's usage so far.
 type UsageData struct {
-	Usage Usage `json:"usage"`
-	Turns int   `json:"turns,omitempty"`
+	Usage   Usage `json:"usage"`
+	Turns   int   `json:"turns,omitempty"`
+	Attempt int   `json:"attempt,omitempty"`
 }
 
 func (d UsageData) mapStrings(func(string) string) Data { return d }
@@ -189,6 +218,7 @@ type ResultData struct {
 	Summary string `json:"summary"`
 	Source  string `json:"source"`         // "result.json" or "final-message"
 	Note    string `json:"note,omitempty"` // why result.json was not used
+	Attempt int    `json:"attempt,omitempty"`
 }
 
 func (d ResultData) mapStrings(f func(string) string) Data {
@@ -203,9 +233,19 @@ type DeliveryData struct {
 	PRs      []string `json:"prs,omitempty"`
 	Branches []string `json:"branches,omitempty"`
 	PatchDir string   `json:"patchDir,omitempty"`
+	// Blueprint runs deliver after a stage: the stage, its attempt, where the
+	// mode came from, and a note (such as why a PR mode ended as a report).
+	Stage      string `json:"stage,omitempty"`
+	Attempt    int    `json:"attempt,omitempty"`
+	ModeSource string `json:"modeSource,omitempty"`
+	Error      string `json:"error,omitempty"`
+	Note       string `json:"note,omitempty"`
 }
 
-func (d DeliveryData) mapStrings(func(string) string) Data { return d }
+func (d DeliveryData) mapStrings(f func(string) string) Data {
+	d.Error, d.Note = f(d.Error), f(d.Note)
+	return d
+}
 
 // newData returns a zero payload for t, or nil for an unknown type.
 func newData(t Type) Data {
@@ -228,6 +268,30 @@ func newData(t Type) Data {
 		return &ResultData{}
 	case DeliveryDone:
 		return &DeliveryData{}
+	case StageStarted:
+		return &StageStartedData{}
+	case StageFinished:
+		return &StageFinishedData{}
+	case StageFailed:
+		return &StageFailedData{}
+	case StageSkipped:
+		return &StageSkippedData{}
+	case ScopeEntered, ScopeExited:
+		return &ScopeData{}
+	case SessionResumed, SessionHandoff:
+		return &SessionData{}
+	case RouteDecided:
+		return &RouteData{}
+	case GateEvaluated, GateOpened, GateAnswered:
+		return &GateData{}
+	case ScriptOutput:
+		return &ScriptOutputData{}
+	case ScriptFinished:
+		return &ScriptData{}
+	case RunPaused:
+		return &RunPausedData{}
+	case RunResumed:
+		return &RunResumedData{}
 	}
 	return nil
 }
@@ -308,6 +372,30 @@ func deref(d Data) Data {
 	case *ResultData:
 		return *v
 	case *DeliveryData:
+		return *v
+	case *StageStartedData:
+		return *v
+	case *StageFinishedData:
+		return *v
+	case *StageFailedData:
+		return *v
+	case *StageSkippedData:
+		return *v
+	case *ScopeData:
+		return *v
+	case *SessionData:
+		return *v
+	case *RouteData:
+		return *v
+	case *GateData:
+		return *v
+	case *ScriptOutputData:
+		return *v
+	case *ScriptData:
+		return *v
+	case *RunPausedData:
+		return *v
+	case *RunResumedData:
 		return *v
 	}
 	return d

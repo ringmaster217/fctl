@@ -230,11 +230,24 @@ func sweep(t *testing.T, cfg Config) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Sweep(ctx(t), id); err != nil {
+	kept := sandbox.VolumeName(id, "home-root")
+	if err := b.CreateVolume(ctx(t), sandbox.Volume{Name: kept, RunID: id, Keep: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Sweep(ctx(t), id, sandbox.SweepOptions{KeepMarked: true}); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.VolumeExists(t, b, vol) {
 		t.Error("swept volume still exists")
+	}
+	if !cfg.VolumeExists(t, b, kept) {
+		t.Error("a sweep with KeepMarked removed a volume created with Keep")
+	}
+	if err := b.Sweep(ctx(t), id); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.VolumeExists(t, b, kept) {
+		t.Error("a full sweep left a volume created with Keep")
 	}
 	if !cfg.VolumeExists(t, b, otherVol) {
 		t.Error("sweep removed another run's volume")

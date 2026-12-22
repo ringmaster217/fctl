@@ -12,8 +12,12 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/events"
@@ -23,17 +27,31 @@ import (
 // Status is a run's state.
 type Status string
 
-// The run statuses. M2 adds awaiting_gate.
+// The run statuses. A blueprint run stopped at an open gate is
+// awaiting_gate until someone answers with fctl runs resume.
 const (
-	StatusRunning   Status = "running"
-	StatusSucceeded Status = "succeeded"
-	StatusFailed    Status = "failed"
-	StatusCancelled Status = "cancelled"
+	StatusRunning      Status = "running"
+	StatusAwaitingGate Status = "awaiting_gate"
+	StatusSucceeded    Status = "succeeded"
+	StatusFailed       Status = "failed"
+	StatusCancelled    Status = "cancelled"
 )
 
-// Terminal reports whether s is a final status.
+// Statuses returns every status, in lifecycle order.
+func Statuses() []Status {
+	return []Status{StatusRunning, StatusAwaitingGate, StatusSucceeded, StatusFailed, StatusCancelled}
+}
+
+// Terminal reports whether s is a status a run ends in. A failed or
+// cancelled run can still be resumed (Resumable).
 func (s Status) Terminal() bool {
 	return s == StatusSucceeded || s == StatusFailed || s == StatusCancelled
+}
+
+// Resumable reports whether fctl runs resume continues a run in status s:
+// any run that stopped without succeeding.
+func (s Status) Resumable() bool {
+	return s == StatusAwaitingGate || s == StatusFailed || s == StatusCancelled
 }
 
 // ReasonInterrupted is the Reason of a run found running with no live process.
@@ -86,6 +104,47 @@ type Run struct {
 	Bases         []Base       `json:"bases,omitempty"`
 	Delivery      Delivery     `json:"delivery"`
 	KeepSandbox   bool         `json:"keepSandbox,omitempty"`
+
+	// Blueprint runs (M2).
+
+	// Blueprint is set when the run walks the factory's blueprint (rather
+	// than one worker: a foreman-only factory or --worker).
+	Blueprint bool `json:"blueprint,omitempty"`
+	// Stage and Scope are the stage running now, or the last one, and its
+	// scope path.
+	Stage string `json:"stage,omitempty"`
+	Scope string `json:"scope,omitempty"`
+	// Gate is the open gate of an awaiting_gate run.
+	Gate string `json:"gate,omitempty"`
+	// FactoryHash is a content hash of the factory tree when the run
+	// started; resume refuses a changed factory.
+	FactoryHash string `json:"factoryHash,omitempty"`
+	// Stages lists usage per stage attempt, in order.
+	Stages []StageUsage `json:"stages,omitempty"`
+	// Request holds the run's options that resume needs again.
+	Request Request `json:"request,omitzero"`
+}
+
+// StageUsage is one stage attempt's usage and cost, including the router
+// calls made after it.
+type StageUsage struct {
+	Attempt int          `json:"attempt"`
+	Stage   string       `json:"stage"`
+	Scope   string       `json:"scope,omitempty"`
+	Usage   events.Usage `json:"usage"`
+}
+
+// Request is what a run was asked to do beyond its task, kept so resume can
+// carry on the same way.
+type Request struct {
+	Worker  string   `json:"worker,omitempty"`
+	Deliver string   `json:"deliver,omitempty"`
+	PR      string   `json:"pr,omitempty"`
+	OutDir  string   `json:"outDir,omitempty"`
+	Stage   string   `json:"stage,omitempty"`
+	StartAt string   `json:"startAt,omitempty"`
+	Skip    []string `json:"skip,omitempty"`
+	Timeout int64    `json:"timeoutMs,omitempty"`
 }
 
 // Duration returns how long the run took, or has taken so far.
@@ -125,6 +184,87 @@ var artifactRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // ValidArtifactName reports whether name is a plain file name a store accepts.
 func ValidArtifactName(name string) bool { return artifactRE.MatchString(name) && len(name) <= 128 }
+
+// Kinds of per-stage artifacts (see AttemptArtifact).
+const (
+	KindResult     = "result.json"
+	KindTranscript = "transcript.jsonl"
+	KindSetupLog   = "setup.log"
+	KindBundle     = "bundle"
+	KindScriptLog  = "script.log"
+	KindPrompt     = "prompt.md"
+)
+
+// maxStageSlug bounds the stage part of an attempt artifact name.
+const maxStageSlug = 64
+
+// AttemptArtifact names one stage attempt's artifact: the attempt number,
+// zero-padded to three digits, the stage name made safe for a file name, and
+// the kind, such as "003-implement.result.json". With several repositories a
+// bundle's kind carries the directory: "003-implement.app.bundle".
+func AttemptArtifact(attempt int, stage, kind string) string {
+	return fmt.Sprintf("%03d-%s.%s", attempt, stageSlug(stage), kind)
+}
+
+func stageSlug(stage string) string {
+	safe := func(c byte) bool {
+		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-'
+	}
+	b := []byte(stage)
+	for i, c := range b {
+		if !safe(c) {
+			b[i] = '-'
+		}
+	}
+	s := string(b)
+	if len(s) > maxStageSlug {
+		s = s[:maxStageSlug]
+	}
+	if s == "" {
+		s = "-"
+	}
+	return s
+}
+
+// Attempt is one stage attempt as its artifacts show it.
+type Attempt struct {
+	N     int    // the attempt number
+	Stage string // the stage name as written in artifact names (made safe)
+	// Files maps each artifact kind to its artifact name.
+	Files map[string]string
+}
+
+// Attempts groups a run's per-stage artifacts by attempt, in attempt order.
+// Run-level artifacts (transcript.jsonl, final.bundle, ...) are left out.
+func Attempts(infos []ArtifactInfo) []Attempt {
+	byN := map[int]*Attempt{}
+	for _, a := range infos {
+		num, rest, ok := strings.Cut(a.Name, "-")
+		if !ok || len(num) < 3 {
+			continue
+		}
+		n, err := strconv.Atoi(num)
+		if err != nil || n <= 0 {
+			continue
+		}
+		stage, kind, ok := strings.Cut(rest, ".")
+		if !ok || kind == "" {
+			continue
+		}
+		at := byN[n]
+		if at == nil {
+			at = &Attempt{N: n, Stage: stage, Files: map[string]string{}}
+			byN[n] = at
+		}
+		at.Files[kind] = a.Name
+	}
+	out := make([]Attempt, 0, len(byN))
+	for _, at := range byN {
+		out = append(out, *at)
+	}
+	slices.SortFunc(out, func(a, b Attempt) int { return a.N - b.N })
+	return out
+}
 
 // ArtifactInfo describes one stored artifact.
 type ArtifactInfo struct {
@@ -170,7 +310,8 @@ type Store interface {
 	Lock(ctx context.Context, runID string) (unlock func() error, err error)
 	// RecoverOrphans marks every running run whose lock is not held as
 	// failed with reason "interrupted", and returns those runs so the caller
-	// can sweep their sandboxes.
+	// can sweep their containers and workspace volumes. Such a run can be
+	// resumed, so the caller keeps its harness-state volumes.
 	RecoverOrphans(ctx context.Context) ([]*Run, error)
 
 	Close() error

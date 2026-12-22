@@ -130,7 +130,11 @@ func labels(runID, role string) map[string]string {
 // CreateVolume implements sandbox.Backend. Ownership of the volume's root is
 // set when a container first mounts it (see chownMounts).
 func (b *Backend) CreateVolume(ctx context.Context, v sandbox.Volume) error {
-	_, err := b.cli.VolumeCreate(ctx, client.VolumeCreateOptions{Name: v.Name, Labels: labels(v.RunID, "")})
+	l := labels(v.RunID, "")
+	if v.Keep {
+		l[sandbox.LabelKeep] = "true"
+	}
+	_, err := b.cli.VolumeCreate(ctx, client.VolumeCreateOptions{Name: v.Name, Labels: l})
 	if err != nil {
 		return fmt.Errorf("creating volume %s: %w", v.Name, err)
 	}
@@ -311,7 +315,8 @@ func (b *Backend) Start(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox
 }
 
 // Sweep implements sandbox.Backend.
-func (b *Backend) Sweep(ctx context.Context, runID string) error {
+func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.SweepOptions) error {
+	keep := len(opts) > 0 && opts[0].KeepMarked
 	if runID == "" {
 		return errors.New("docker: Sweep needs a run ID")
 	}
@@ -331,6 +336,9 @@ func (b *Backend) Sweep(ctx context.Context, runID string) error {
 		return fmt.Errorf("listing volumes of run %s: %w", runID, err)
 	}
 	for _, v := range vs.Items {
+		if keep && v.Labels[sandbox.LabelKeep] == "true" {
+			continue
+		}
 		if err := b.RemoveVolume(ctx, v.Name); err != nil {
 			errs = append(errs, err)
 		}

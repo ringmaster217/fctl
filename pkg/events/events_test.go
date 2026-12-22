@@ -11,6 +11,7 @@ import (
 )
 
 func sample(t Type) Data {
+	ref := StageRef{Stage: "implement", Scope: "build", Attempt: 3}
 	switch t {
 	case RunStarted:
 		return RunStartedData{Factory: "f", Worker: "foreman", Mode: "draft-pr", ModeSource: "factory", Task: "fix it"}
@@ -33,7 +34,42 @@ func sample(t Type) Data {
 	case ResultCollected:
 		return ResultData{Summary: "done", Source: "final-message", Note: "result.json missing"}
 	case DeliveryDone:
-		return DeliveryData{Mode: "pr", Outcome: "opened", PRs: []string{"https://x/1"}, Branches: []string{"fctl/a"}, PatchDir: "p"}
+		return DeliveryData{Mode: "pr", Outcome: "opened", PRs: []string{"https://x/1"}, Branches: []string{"fctl/a"}, PatchDir: "p",
+			Stage: "implement", Attempt: 3, ModeSource: "stage x-fctl.delivery", Note: "n"}
+	case StageStarted:
+		return StageStartedData{StageRef: ref, Visit: 2, Worker: "task-worker", Kind: KindChild, From: "002-spec.bundle", Restarts: 2, Job: true, Parent: 1}
+	case StageFinished:
+		return StageFinishedData{StageRef: ref, Result: StageResult{Summary: "s", Artifacts: map[string]string{"spec": "docs/spec.md"}, PRTitle: "t", PRBody: "b"},
+			Source: "result.json", Note: "n", Changed: true, Bundle: "003-implement.bundle", Heads: map[string]string{"app": "abc"},
+			SessionID: "sess", Usage: Usage{InputTokens: 4}, Turns: 2, Duration: 1500}
+	case StageFailed:
+		return StageFailedData{StageRef: ref, Reason: "agent-failed", Error: "boom", Usage: Usage{OutputTokens: 1}}
+	case StageSkipped:
+		return StageSkippedData{StageRef: ref, Note: "--skip"}
+	case ScopeEntered, ScopeExited:
+		return ScopeData{Scope: "checks", Stage: "checks", Attempt: 4, Parallel: true, Jobs: []string{"lint", "review"}}
+	case SessionResumed:
+		return SessionData{StageRef: ref, SessionID: "sess"}
+	case SessionHandoff:
+		return SessionData{StageRef: ref, SessionID: "sess", Reason: HandoffResumeFailed}
+	case RouteDecided:
+		code := 1
+		return RouteData{StageRef: ref, Candidates: []string{"implement", "spec"}, Target: "spec", Reason: "revise", Model: "m",
+			Usage: Usage{InputTokens: 9, CostUSD: 0.001}, ExitCode: &code, Skipped: true, Retried: true}
+	case GateEvaluated:
+		return GateData{StageRef: ref, Gate: "signoff", Opens: true, Reason: "API change", Model: "m", Usage: Usage{InputTokens: 1}}
+	case GateOpened:
+		return GateData{StageRef: ref, Gate: "signoff", Prompt: "Approve?", Outputs: "approved or revise"}
+	case GateAnswered:
+		return GateData{StageRef: ref, Gate: "signoff", Answer: "approved", Source: AnswerFlag}
+	case ScriptOutput:
+		return ScriptOutputData{StageRef: ref, Gate: "tests", Stream: "stdout", Line: "ok"}
+	case ScriptFinished:
+		return ScriptData{StageRef: ref, Gate: "tests", ExitCode: 124, Tail: "timeout", Duration: 30, TimedOut: true, Log: "003-tests.script.log"}
+	case RunPaused:
+		return RunPausedData{StageRef: ref, Gate: "signoff"}
+	case RunResumed:
+		return RunResumedData{From: "failed", Reason: "interrupted", FactoryChanged: true}
 	}
 	return nil
 }
@@ -85,6 +121,38 @@ func TestUnmarshalRefusals(t *testing.T) {
 	}
 	if _, err := json.Marshal(Event{Type: "nope"}); err == nil {
 		t.Error("Marshal of unknown type succeeded")
+	}
+}
+
+// TestMapStringsReachesEveryFreeTextField checks that redaction reaches
+// every string field of every payload that carries text a run produced.
+func TestMapStringsReachesEveryFreeTextField(t *testing.T) {
+	// Fields that hold names, enums, paths or IDs rather than free text.
+	structural := map[string]bool{
+		"Factory": true, "Worker": true, "Mode": true, "ModeSource": true, "Status": true, "Reason": true,
+		"Phase": true, "Command": true, "Stream": true, "Role": true, "ID": true, "Name": true, "Source": true,
+		"Outcome": true, "PatchDir": true, "Stage": true, "Scope": true, "Kind": true, "From": true, "Bundle": true,
+		"SessionID": true, "Target": true, "Model": true, "Gate": true, "Log": true, "Candidates": true, "Jobs": true,
+		"PRs": true, "Branches": true, "Heads": true,
+	}
+	for _, typ := range Types() {
+		orig := sample(typ)
+		got := orig.mapStrings(func(string) string { return "X" })
+		checkMapped(t, string(typ), reflect.ValueOf(orig), reflect.ValueOf(got), structural)
+	}
+}
+
+func checkMapped(t *testing.T, where string, orig, got reflect.Value, structural map[string]bool) {
+	t.Helper()
+	for i := 0; i < orig.NumField(); i++ {
+		f := orig.Type().Field(i)
+		o, g := orig.Field(i), got.Field(i)
+		switch {
+		case f.Anonymous || f.Type.Kind() == reflect.Struct:
+			checkMapped(t, where+"."+f.Name, o, g, structural)
+		case f.Type.Kind() == reflect.String && o.String() != "" && !structural[f.Name] && g.String() != "X":
+			t.Errorf("%s.%s is not redacted", where, f.Name)
+		}
 	}
 }
 

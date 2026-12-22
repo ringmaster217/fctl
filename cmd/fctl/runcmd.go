@@ -57,15 +57,11 @@ var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, 
 			_ = c.Close()
 		}
 	}
-	// Runs whose fctl died: mark them failed and remove their sandboxes.
-	if orphans, err := st.RecoverOrphans(ctx); err == nil {
-		for _, o := range orphans {
-			_, _ = fmt.Fprintf(diag, "fctl: run %s was interrupted; removing its sandbox\n", events.ShortID(o.ID))
-			sctx, cancel := context.WithTimeout(ctx, sweepTimeout)
-			_ = b.Sweep(sctx, o.ID)
-			cancel()
-		}
-	}
+	// Runs whose fctl died: mark them failed and remove their containers
+	// and workspaces, keeping their sessions for fctl runs resume.
+	_, _ = engine.RecoverOrphans(ctx, st, b, func(o *store.Run) {
+		_, _ = fmt.Fprintf(diag, "fctl: run %s was interrupted; removing its sandbox (resume it with: fctl runs resume %s)\n", events.ShortID(o.ID), events.ShortID(o.ID))
+	})
 	reg := harness.NewRegistry()
 	if err := reg.Register(hcc.New()); err != nil {
 		cleanup()

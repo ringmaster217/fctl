@@ -30,7 +30,7 @@ import (
 
 // Call records one backend or sandbox operation.
 type Call struct {
-	Op   string // EnsureImage, CreateVolume, RemoveVolume, RunOnce, Start, Exec, CopyIn, CopyOut, Remove, Sweep
+	Op   string // EnsureImage, CreateVolume, RemoveVolume, RunOnce, Start, Exec, CopyIn, CopyOut, Remove, Sweep, SweepKeep
 	Spec sandbox.Spec
 	Cmd  []string
 	Env  map[string]string // Exec only
@@ -49,6 +49,7 @@ type Backend struct {
 
 	mu      sync.Mutex
 	volumes map[string]string // name -> run ID
+	keep    map[string]bool   // volumes created with Keep
 	images  map[string]bool
 	calls   []Call
 	live    map[string]*box
@@ -57,7 +58,7 @@ type Backend struct {
 
 // New returns a backend that keeps its volumes under root.
 func New(root string) *Backend {
-	return &Backend{root: root, volumes: map[string]string{}, images: map[string]bool{}, live: map[string]*box{}}
+	return &Backend{root: root, volumes: map[string]string{}, keep: map[string]bool{}, images: map[string]bool{}, live: map[string]*box{}}
 }
 
 var _ sandbox.Backend = (*Backend)(nil)
@@ -116,6 +117,9 @@ func (b *Backend) CreateVolume(_ context.Context, v sandbox.Volume) error {
 	defer b.mu.Unlock()
 	if _, ok := b.volumes[v.Name]; !ok {
 		b.volumes[v.Name] = v.RunID
+		if v.Keep {
+			b.keep[v.Name] = true
+		}
 	}
 	return nil
 }
@@ -125,6 +129,7 @@ func (b *Backend) RemoveVolume(_ context.Context, name string) error {
 	b.record(Call{Op: "RemoveVolume", Path: name})
 	b.mu.Lock()
 	delete(b.volumes, name)
+	delete(b.keep, name)
 	b.mu.Unlock()
 	return os.RemoveAll(b.VolumePath(name))
 }
@@ -284,11 +289,19 @@ func (b *Backend) Start(_ context.Context, spec sandbox.Spec) (sandbox.Sandbox, 
 }
 
 // Sweep implements sandbox.Backend.
-func (b *Backend) Sweep(ctx context.Context, runID string) error {
-	b.record(Call{Op: "Sweep", Spec: sandbox.Spec{RunID: runID}})
+func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.SweepOptions) error {
+	keep := len(opts) > 0 && opts[0].KeepMarked
+	op := "Sweep"
+	if keep {
+		op = "SweepKeep"
+	}
+	b.record(Call{Op: op, Spec: sandbox.Spec{RunID: runID}})
 	b.mu.Lock()
 	var vols []string
 	for n, r := range b.volumes {
+		if keep && b.keep[n] {
+			continue
+		}
 		if r == runID && runID != "" {
 			vols = append(vols, n)
 		}

@@ -2,10 +2,12 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -45,7 +47,7 @@ func TestMigrationsFromEmpty(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
 	v, err := s.SchemaVersion(ctx)
-	if err != nil || v != 1 {
+	if err != nil || v != 2 {
 		t.Fatalf("version %d %v", v, err)
 	}
 	if fi, err := os.Stat(filepath.Join(dir, DBFile)); err != nil || fi.Size() == 0 {
@@ -57,7 +59,7 @@ func TestMigrationsFromEmpty(t *testing.T) {
 	}
 	_ = s.Close()
 	s2 := open(t, dir) // reopening applies nothing new
-	if v, _ := s2.SchemaVersion(ctx); v != 1 {
+	if v, _ := s2.SchemaVersion(ctx); v != 2 {
 		t.Errorf("version after reopen %d", v)
 	}
 	if _, err := s2.db.ExecContext(ctx, "PRAGMA user_version = 99"); err != nil {
@@ -66,6 +68,126 @@ func TestMigrationsFromEmpty(t *testing.T) {
 	_ = s2.Close()
 	if _, err := Open(ctx, dir); err == nil || !strings.Contains(err.Error(), "newer") {
 		t.Errorf("newer schema: %v", err)
+	}
+}
+
+// TestMigrationFromM1 opens a database written by M1 (schema version 1,
+// records without the blueprint fields) and checks that it migrates and its
+// runs and events still read.
+func TestMigrationFromM1(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, DBFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m1, err := migrations.ReadFile("migrations/0001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const rec = `{"id":"20261221-100000-abcdef","factory":"f","factoryDir":"/f","factoryDirty":false,"task":"fix it","taskSource":"argument",` +
+		`"worker":"foreman","mode":"draft-pr","modeSource":"default","status":"failed","reason":"interrupted","phase":"agent",` +
+		`"startedAt":"2026-12-21T10:00:00Z","endedAt":"2026-12-21T10:05:00Z","usage":{"inputTokens":1,"outputTokens":2,"cacheReadTokens":0,"cacheWriteTokens":0,"costUsd":0.1},` +
+		`"sessionId":"sess-1","delivery":{"changed":false}}`
+	const ev = `{"v":1,"type":"phase.started","run":"20261221-100000-abcdef","seq":1,"time":"2026-12-21T10:00:01Z","data":{"phase":"agent"}}`
+	for _, q := range []string{string(m1), "PRAGMA user_version = 1",
+		`INSERT INTO runs VALUES ('20261221-100000-abcdef', 'f', 'foreman', 'failed', 'draft-pr', '2026-12-21T10:00:00Z', '2026-12-21T10:05:00Z', '` + rec + `')`,
+		`INSERT INTO events VALUES ('20261221-100000-abcdef', 1, 'phase.started', '2026-12-21T10:00:01Z', '` + ev + `')`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	_ = db.Close()
+
+	s := open(t, dir)
+	if v, _ := s.SchemaVersion(ctx); v != 2 {
+		t.Fatalf("version %d", v)
+	}
+	r, err := s.GetRun(ctx, "20261221-100000-abcdef")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Status != store.StatusFailed || r.Reason != store.ReasonInterrupted || r.SessionID != "sess-1" || r.Blueprint || r.Stage != "" || len(r.Stages) != 0 {
+		t.Errorf("M1 run read as %+v", r)
+	}
+	if !r.Status.Resumable() {
+		t.Error("an interrupted M1 run is not resumable")
+	}
+	evs, err := s.Events(ctx, r.ID, 0)
+	if err != nil || len(evs) != 1 || evs[0].Data.(events.PhaseData).Phase != events.PhaseAgent {
+		t.Errorf("events %v %v", evs, err)
+	}
+	got, err := s.ListRuns(ctx, store.ListOptions{Status: []store.Status{store.StatusFailed, store.StatusAwaitingGate}})
+	if err != nil || len(got) != 1 {
+		t.Errorf("list %v %v", got, err)
+	}
+}
+
+// TestBlueprintRecord round-trips the fields blueprint runs add.
+func TestBlueprintRecord(t *testing.T) {
+	s := open(t, t.TempDir())
+	t0 := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	r := newRun(t, s, t0, "foreman", store.StatusRunning)
+	r.Blueprint, r.Stage, r.Scope, r.Gate, r.FactoryHash = true, "spec", "", "schema_signoff", "sha256:abc"
+	r.Status = store.StatusAwaitingGate
+	r.Stages = []store.StageUsage{{Attempt: 1, Stage: "triage", Usage: events.Usage{InputTokens: 3, CostUSD: 0.2}}, {Attempt: 2, Stage: "spec", Scope: "", Usage: events.Usage{OutputTokens: 1}}}
+	r.Request = store.Request{Deliver: "report", Skip: []string{"lint"}, StartAt: "spec", Timeout: 60000}
+	if err := s.UpdateRun(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetRun(ctx, r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, r) {
+		t.Errorf("round trip:\n got %+v\nwant %+v", got, r)
+	}
+	list, _ := s.ListRuns(ctx, store.ListOptions{Status: []store.Status{store.StatusAwaitingGate}})
+	if len(list) != 1 || list[0].Gate != "schema_signoff" {
+		t.Errorf("awaiting_gate list %v", list)
+	}
+}
+
+func TestAttemptArtifacts(t *testing.T) {
+	s := open(t, t.TempDir())
+	r := newRun(t, s, time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC), "foreman", store.StatusRunning)
+	names := []string{
+		store.AttemptArtifact(1, "triage", store.KindResult),
+		store.AttemptArtifact(1, "triage", store.KindTranscript),
+		store.AttemptArtifact(3, "implement", store.KindBundle),
+		store.AttemptArtifact(2, "spec review/é", store.KindResult),
+		store.AttemptArtifact(12, "tests", store.KindScriptLog),
+		store.ArtifactTranscript,
+	}
+	if names[0] != "001-triage.result.json" || names[3] != "002-spec-review---.result.json" || names[4] != "012-tests.script.log" {
+		t.Errorf("names %q", names)
+	}
+	for _, n := range names {
+		if !store.ValidArtifactName(n) {
+			t.Errorf("%q is not a valid artifact name", n)
+		}
+		w, err := s.CreateArtifact(ctx, r.ID, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = w.Close()
+	}
+	if long := store.AttemptArtifact(999, strings.Repeat("x", 300), store.KindTranscript); !store.ValidArtifactName(long) {
+		t.Errorf("long stage name gives an invalid name %q", long)
+	}
+	infos, err := s.Artifacts(ctx, r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := store.Attempts(infos)
+	if len(at) != 4 || at[0].N != 1 || at[1].N != 2 || at[2].N != 3 || at[3].N != 12 {
+		t.Fatalf("attempts %+v", at)
+	}
+	if at[0].Stage != "triage" || at[0].Files[store.KindResult] != "001-triage.result.json" || at[0].Files[store.KindTranscript] == "" {
+		t.Errorf("first attempt %+v", at[0])
+	}
+	if at[2].Files[store.KindBundle] != "003-implement.bundle" {
+		t.Errorf("bundle attempt %+v", at[2])
 	}
 }
 

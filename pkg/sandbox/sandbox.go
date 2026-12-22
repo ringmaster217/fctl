@@ -33,6 +33,9 @@ const (
 const (
 	LabelRun  = "fctl.run"
 	LabelRole = "fctl.role"
+	// LabelKeep marks a volume a sweep with KeepMarked leaves in place:
+	// a blueprint run's harness-state volumes, which resume needs.
+	LabelKeep = "fctl.keep"
 )
 
 // Roles name what a container is for.
@@ -154,6 +157,16 @@ func PlatformFor(arch string) (string, error) {
 type Volume struct {
 	Name  string
 	RunID string // labels the volume fctl.run=<RunID>; "" for shared volumes such as the tools volume
+	// Keep labels the volume fctl.keep=true, so a sweep with KeepMarked
+	// leaves it in place.
+	Keep bool
+}
+
+// SweepOptions changes what Sweep removes.
+type SweepOptions struct {
+	// KeepMarked leaves volumes created with Keep in place. Containers are
+	// always removed.
+	KeepMarked bool
 }
 
 // VolumeName returns the name of a run's volume for purpose, such as
@@ -175,8 +188,9 @@ type Backend interface {
 	RunOnce(ctx context.Context, spec Spec, s Streams) (int, error)
 	// Start starts a long-lived container. The caller must Remove it.
 	Start(ctx context.Context, spec Spec) (Sandbox, error)
-	// Sweep removes every container and volume labelled with runID.
-	Sweep(ctx context.Context, runID string) error
+	// Sweep removes every container and volume labelled with runID. At most
+	// one SweepOptions may be given.
+	Sweep(ctx context.Context, runID string, opts ...SweepOptions) error
 }
 
 // Size is a terminal size.
