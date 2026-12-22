@@ -45,6 +45,15 @@ FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_GITHUB_TOKEN=github_pat_... make
 `FCTL_E2E_CI_TIMEOUT` (default `15m`) bounds the wait for the pull request's
 checks.
 
+### In GitHub Actions
+
+`.github/workflows/e2e.yml` runs `make e2e` on every push to `main`, and on
+demand from the Actions tab (Run workflow). It reads two repository secrets,
+`FCTL_E2E_CLAUDE_TOKEN` and `FCTL_E2E_GITHUB_TOKEN`, with the same contents and
+permissions as above, and commits as `github-actions[bot]`. Only one pass runs
+at a time, and a pass is never cancelled partway through, because cleanup on
+the target repository happens at the end.
+
 The test uses a fresh state directory and gives fctl the tokens only through
 `fctl auth login` and `fctl auth github`. Then it:
 

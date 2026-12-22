@@ -1,0 +1,37 @@
+name: E2E
+
+# End-to-end acceptance (make e2e, testdata/e2e/README.md): real runs against
+# the target repository with Claude Code and Docker. Each pass costs four agent
+# runs, so it runs on pushes to main and on demand, not on pull requests.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One pass at a time. Never cancel a pass midway: its cleanup (closing the
+# pull request and deleting its branch on the target repository) runs at the
+# end of the test.
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100 # above make e2e's 90m go test timeout
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # fctl commits as the host's git identity.
+      - run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - run: make e2e
+        env:
+          FCTL_E2E_CLAUDE_TOKEN: ${{ secrets.FCTL_E2E_CLAUDE_TOKEN }}
+          FCTL_E2E_GITHUB_TOKEN: ${{ secrets.FCTL_E2E_GITHUB_TOKEN }}
