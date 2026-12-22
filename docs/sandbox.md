@@ -1,0 +1,116 @@
+# Sandboxes
+
+`fctl run` and `fctl runner shell` run every piece of untrusted work in Docker
+containers on your machine. The container is the security boundary: Claude Code
+runs inside it with permission prompts turned off, so the rules below protect the
+host, your credentials and your repositories from an agent that does something
+unexpected.
+
+## What a runner image must contain
+
+A runner's `platform.linux.dockerImage` needs only:
+
+- **glibc** (Debian, Ubuntu, Fedora and most language images qualify; Alpine
+  and other musl images do not, because Claude Code's native binary is built
+  against glibc);
+- **`sh`** at `/bin/sh` or on `PATH`;
+- **`git`** on `PATH`.
+
+It does **not** need Claude Code, Node.js or a particular user. fctl brings
+Claude Code itself (see "The tools volume" below) and runs every container as
+uid:gid 1000:1000 whatever user the image names.
+
+`fctl init` writes `node:24-trixie`, which meets all of this and whose `node`
+user already has uid 1000.
+
+Before setup, fctl checks the image from inside the container: that `sh` and
+`git` exist, that uid 1000 can write to `/workspace` and to `$HOME`, and that
+`claude --version` starts. Each failure names the cause and what to change in the
+image.
+
+## Container hardening
+
+Every container fctl starts, whatever its role (clone, setup, agent, commit,
+push, tools install):
+
+| Rule | Setting |
+| --- | --- |
+| User | uid:gid 1000:1000, `HOME=/fctl/home` |
+| Capabilities | all dropped (`--cap-drop ALL`) |
+| Privilege escalation | `no-new-privileges` |
+| Processes | at most 1024 (`--pids-limit`) |
+| CPU and memory | from the runner's `instanceShape`; 2 vCPUs and 4 GB when it is absent |
+| Mounts | named volumes only: no bind mounts, never the Docker socket or your home directory |
+| Network | Docker's default bridge, full egress (v1 rejects every `networkPolicy`) |
+| Labels | `fctl.run=<run id>` and `fctl.role=<role>`, which the sweep uses |
+
+Containers are always removed when their step ends. A run's volumes are removed
+when the run ends, unless you pass `--keep-sandbox`. Anything needed later (git
+bundles, logs, transcripts) is copied into the run store first, so nothing lives
+only in a volume.
+
+## Volumes in a run
+
+| Volume | Mounted at | Holds |
+| --- | --- | --- |
+| `fctl-<run>-workspace` | `/workspace` | the cloned repositories, one directory each |
+| `fctl-<run>-home` | `/fctl/home` | `$HOME`, and Claude Code's config directory (`/fctl/home/.claude`) with skills and sessions |
+| `fctl-<run>-state` | `/fctl/state` | fctl's markers (`setup-done`) and bundles, outside every git tree |
+| `fctl-<run>-out` | `/factory/out` | `result.json` written by the agent |
+| `fctl-tools-claude-code-<version>-<arch>` | `/opt/fctl/bin` (read-only) | the pinned Claude Code binary, shared by every run |
+
+Each repository is cloned to `/workspace/<name>`, or `/workspace/<owner>-<name>`
+when two repositories share a name. The agent's working directory is the
+repository when the worker has one, and `/workspace` when it has several.
+
+## The tools volume
+
+fctl installs a pinned Claude Code native binary into a shared, read-only tools
+volume the first time a version is used, and mounts it at `/opt/fctl/bin` in
+every agent container.
+
+- **Pinned version:** Claude Code **2.1.353**, set in `pkg/harness/claudecode`.
+- **Why this version:** it was the version installed on the development machine
+  when M1 started, it passes the recorded stream-json contract tests, and its
+  `linux-x64` checksum matched the locally installed binary. (The release channel
+  called `stable` pointed at 2.1.352 that day; 2.1.353 was the newer build the
+  team was already running.)
+- **How it is checked:** the install container downloads the binary from Claude
+  Code's release bucket and compares its SHA-256 with the value compiled into
+  fctl. A mismatch fails the run.
+- **Bumping it** is a deliberate change: update the version and checksums in
+  `pkg/harness/claudecode`, re-record the contract streams under its
+  `testdata/`, and update this page.
+
+On Kubernetes this becomes an init container that copies the binary.
+
+## The git helper image
+
+Every container that touches a GitHub token (clone and push), and the commit and
+bundle step, runs from one small image that fctl pins by digest, never from an
+image the factory picks:
+
+- **Image:** `docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5`
+  (git 2.56.1 on Alpine 3.25.1), set in `pkg/workspace`.
+- **Why this image:** it is small (about 30 MB), maintained, contains `git`,
+  `sh`, `wget` with TLS and `sha256sum` (enough for the tools install too), and
+  nothing else fctl does not need. Pinning by digest means the token only ever
+  enters an image whose contents fctl knows.
+- **How the token is used:** it reaches the container as an environment
+  variable and goes into each git command with `git -c http.extraHeader=...`, so
+  it never lands in `.git/config`, a credential store or a remote URL. Before the
+  clone container exits it resets every `origin` to the plain HTTPS URL and scans
+  the volume for the token (plain and base64) and for any `extraheader` or
+  credential-helper setting, and fails closed if it finds one.
+
+## Running the integration tests
+
+The Docker tests sit behind a build tag:
+
+```sh
+go test -tags docker ./pkg/sandbox/... ./pkg/workspace/...
+```
+
+They pull a tiny busybox image pinned by digest
+(`docker.io/library/busybox@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028`)
+and the git helper image.

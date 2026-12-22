@@ -83,7 +83,9 @@ fctl/
 ├── pkg/engine/            # run orchestration: tasks, stages, child runs, gates
 ├── pkg/llm/              # Completer interface; claudecode/ and anthropic/ backends
 ├── pkg/router/            # LLM-backed transition and gate decisions
-├── pkg/sandbox/           # Sandbox interface; docker/ implementation
+├── pkg/sandbox/           # Sandbox interface; docker/ and fake/ implementations
+├── pkg/workspace/         # clone, setup, commit and bundle containers; the pinned git helper image
+├── pkg/auth/              # setup-token and GitHub token storage, preflight checks
 ├── pkg/harness/           # Harness interface + registry; claudecode/; fake/; harnesstest/ conformance suite
 ├── pkg/deliver/          # delivery modes: checks, push, PR creation, patch export
 ├── pkg/forge/             # GitHub: checkout auth, branches, PRs
@@ -103,8 +105,9 @@ fctl/
 | CLI framework | `github.com/spf13/cobra` |
 | YAML with duplicate-key rejection and node access | `gopkg.in/yaml.v3` |
 | JSON Schema 2020-12 | `github.com/santhosh-tekuri/jsonschema/v6` |
-| Docker | `github.com/docker/docker/client` |
-| GitHub API | `github.com/google/go-github` |
+| Docker | `github.com/moby/moby/client` (pinned, used only in `pkg/sandbox/docker`; see [docs/dependencies.md](docs/dependencies.md)) |
+| GitHub API | `github.com/google/go-github/v93` |
+| Raw terminal for `runner shell` and the live view | `golang.org/x/term` |
 | Anthropic API backend for model calls (once keys exist) | `github.com/anthropics/anthropic-sdk-go` |
 | Embedded database | `modernc.org/sqlite` (pure Go, no cgo) |
 | Cron (after v1) | `github.com/robfig/cron/v3` |
@@ -141,12 +144,14 @@ The CLI is the controller on the host; agents only ever run inside sandboxes. Ea
 
 **Sandbox lifecycle (per worker run)**
 
-1. Pull or reuse the runner's `dockerImage`; apply `instanceShape` as CPU and memory limits.
+1. Pull or reuse the runner's `dockerImage`; apply `instanceShape` as CPU and memory limits (2 vCPUs and 4 GB when it is absent, and always a 1024-process limit). Every container in a run (clone, setup, agent, commit and push) runs as uid:gid 1000:1000 with `HOME=/fctl/home`, whatever user the image names, so all of them agree on file ownership in the shared volumes.
 2. Create a workspace volume, then run a short-lived clone container that receives the GitHub token, clones the worker's effective repositories into the volume (from GitHub for a task's first run, or from the previous run's git bundle after that), and exits before the agent container starts. Those are the factory's eager repos plus `requiredRepos` from the worker and automation; deferred repos are cloned only when listed or requested.
 3. Run `setupCommands` in order, once per workspace volume rather than on every container start; any non-zero exit fails the run before the agent starts.
 4. Inject secrets the worker is allowed as environment variables, never written to disk.
 5. Leave the container on Docker's default bridge network with full egress, which Claude Code needs to reach Anthropic's API. v1 rejects any `networkPolicy`, including deny-all `{}` and domain allowlists, with a clear validation error until the egress proxy lands in M4.
 6. Start the harness, stream its events, collect its result, and stop the container. Containers are disposable; everything a later stage needs lives in volumes, as described under State between stages.
+
+**Claude Code in the sandbox.** Runner images do not need Claude Code installed. fctl downloads a pinned Claude Code native binary, checks its SHA-256, and keeps it in a shared **tools volume**, one per version and architecture, which every agent container mounts read-only at `/opt/fctl/bin`. A runner image therefore needs only glibc, `sh` and `git`. The version is pinned in `pkg/harness/claudecode` and bumped on purpose together with the recorded stream-json contract tests ([docs/sandbox.md](docs/sandbox.md)). On Kubernetes, an init container copies the binary instead.
 
 **Cloning without leaking the token.** The clone container passes the token per command, for example with `git -c http.extraHeader=...`, so it never lands in `.git/config`, a credential store or a remote URL. Before it exits, it sets each `origin` to the plain HTTPS URL and checks that no credential remains anywhere in the volume. The agent container mounts the volume only after the clone container has exited and receives no GitHub credentials, so it cannot fetch from or push to private repositories. Delivery works the same way: a short-lived push container gets the token, pushes the branch, and exits. On Kubernetes, the clone step becomes an init container on the worker's pod.
 
@@ -324,7 +329,7 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | `fctl validate [--strict] [--explain]` | Schema and invariant checks; `--strict` fails on warnings; `--explain` prints effective configs and their sources ([docs/validate.md](docs/validate.md)) | M0 |
 | `fctl graph [--format mermaid\|dot] [--force]` | Print the blueprint as a diagram; `--force` draws an invalid factory ([docs/graph.md](docs/graph.md)) | M0 |
 | `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images | M1 |
-| `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or the blueprint; `--worker`, `--stage`, `--start-at`, `--skip` | M1–M2 |
+| `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or the blueprint; `--worker`, `--stage`, `--start-at`, `--skip`. In M1, a factory with a blueprint is refused unless `--worker <name>` runs one worker alone ([docs/run.md](docs/run.md)) | M1–M2 |
 | `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons and transcripts | M1 |
 | `fctl runs resume <id>` / `cancel <id>` | Continue a stopped run from its last saved step, re-asking any open gate, or stop one | M2 |
 | `fctl score <run-id>` | Score or re-score a finished run | M3 |
@@ -349,9 +354,9 @@ OpenTelemetry export is deferred to the hosted service, but event types should m
 
 The container is the security boundary, because agents run with permission prompts turned off. Everything below protects the host, the credentials and the repositories from an agent that does something unexpected.
 
-- **Containers.** Run as a non-root user, drop Linux capabilities, never mount the Docker socket or the host home directory, and set CPU, memory and process limits from `instanceShape`.
+- **Containers.** Run as uid:gid 1000:1000 whatever the image says, drop all Linux capabilities, set `no-new-privileges`, never mount the Docker socket or the host home directory, and set CPU, memory and process limits from `instanceShape`.
 - **Secrets.** Values come from a provider (environment variables or a local file in v1) and are injected only into the containers of workers that list them. The event log and transcripts pass through a redactor that masks every injected value.
-- **GitHub access.** Use a fine-grained token or GitHub App limited to the factory's repositories, with contents and pull request write only. Only fctl holds this token. It pushes branches and opens PRs after a stage, never to the default branch, and agent containers receive no GitHub credentials.
+- **GitHub access.** Use a fine-grained token or GitHub App limited to the factory's repositories, with contents and pull request write only. `fctl auth github` stores it with the secrets provider; otherwise fctl reads `GH_TOKEN` or `GITHUB_TOKEN`. fctl never falls back to `gh auth token`, whose token is far broader ([docs/auth.md](docs/auth.md)). Only fctl holds this token, and it enters only containers built from the git helper image fctl pins by digest. It pushes branches and opens PRs after a stage, never to the default branch, and agent containers receive no GitHub credentials.
 - **Network.** v1 runs every container with full egress and rejects any `networkPolicy` until the egress proxy lands in M4, rather than enforce a policy that would cut Claude Code off from Anthropic's API. Once the proxy exists, deny-all will mean no egress except the model API, and allowlists add to that.
 - **Untrusted input.** Task text, repository files and, later, issue and webhook payloads reach agents as context. They should be clearly marked as data in prompts, and routing decisions should never be driven by instructions found inside them.
 - **Hooks and shared components.** Both are rejected in v1, as the spec requires when a runtime cannot enforce them.
