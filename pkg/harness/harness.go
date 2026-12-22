@@ -131,4 +131,8 @@ var (
 	ErrNoResult  = errors.New("the harness exited without a result")
 	ErrTimeout   = errors.New("the harness did not finish in time")
 	ErrFailed    = errors.New("the harness reported a failure")
+	// ErrResumeFailed is a session that could not continue ResumeID: the
+	// harness has no such session (its state is gone). Nothing ran, so the
+	// engine can start a fresh session instead.
+	ErrResumeFailed = errors.New("the harness could not resume the session")
 )

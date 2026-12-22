@@ -187,6 +187,21 @@ func TestAuth(t *testing.T) {
 	}
 }
 
+func TestResumeNotFound(t *testing.T) {
+	box := &replayBox{stream: recording(t, "resume-not-found"), code: 1,
+		stderr: "No conversation found with session ID: 00000000-0000-4000-8000-000000000000\n"}
+	_, res, err := run(t, box, harness.SessionRequest{Prompt: "x", ResumeID: "00000000-0000-4000-8000-000000000000"})
+	if !errors.Is(err, harness.ErrResumeFailed) || errors.Is(err, harness.ErrFailed) || !strings.Contains(err.Error(), "No conversation found") {
+		t.Fatalf("err = %v", err)
+	}
+	if res.Turns != 0 || res.Usage.Total() != 0 {
+		t.Fatalf("result = %+v", res)
+	}
+	if !slices.Contains(box.req.Cmd, "--resume") {
+		t.Fatalf("args %q", box.req.Cmd)
+	}
+}
+
 func TestRateLimited(t *testing.T) {
 	stream := `{"type":"system","subtype":"init","session_id":"s1"}
 {"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}

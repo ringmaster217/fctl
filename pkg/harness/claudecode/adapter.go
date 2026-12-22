@@ -92,7 +92,10 @@ func Args(req harness.SessionRequest) ([]string, error) {
 		args = append(args, "--effort", effort)
 	}
 	if req.ResumeID != "" {
-		args = append(args, "--resume", req.ResumeID)
+		// Fork, so the resumed session gets a new ID and the one resumed
+		// stays as it was: a stage restarted after a crash resumes the
+		// last finished stage's session, not the crashed attempt's.
+		args = append(args, "--resume", req.ResumeID, "--fork-session")
 	}
 	return args, nil
 }
@@ -217,6 +220,8 @@ func classify(ctx context.Context, p *parser, code int, execErr, parseErr error,
 		return res, ctx.Err()
 	case execErr != nil:
 		return res, fmt.Errorf("running Claude Code: %w", execErr)
+	case p.resumeGone:
+		return res, fmt.Errorf("%w: %s", harness.ErrResumeFailed, p.errorText())
 	case p.authFailed():
 		return res, fmt.Errorf("%w: Claude Code could not sign in with the setup-token (%s); it may be expired or revoked: run `claude setup-token` and `fctl auth login`", harness.ErrAuth, p.errorText())
 	case p.rateLimited():

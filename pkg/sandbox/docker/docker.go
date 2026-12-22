@@ -150,6 +150,18 @@ func (b *Backend) RemoveVolume(ctx context.Context, name string) error {
 	return nil
 }
 
+// VolumeExists implements sandbox.Backend.
+func (b *Backend) VolumeExists(ctx context.Context, name string) (bool, error) {
+	_, err := b.cli.VolumeInspect(ctx, name, client.VolumeInspectOptions{})
+	switch {
+	case err == nil:
+		return true, nil
+	case cerrdefs.IsNotFound(err):
+		return false, nil
+	}
+	return false, fmt.Errorf("inspecting volume %s: %w", name, err)
+}
+
 func (b *Backend) create(ctx context.Context, spec sandbox.Spec, cmd []string, stdin bool) (string, error) {
 	if spec.Image == "" {
 		return "", errors.New("docker: spec has no image")
@@ -344,15 +356,6 @@ func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.Sweep
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// VolumeExists reports whether a volume exists (for tests and doctor checks).
-func (b *Backend) VolumeExists(ctx context.Context, name string) (bool, error) {
-	_, err := b.cli.VolumeInspect(ctx, name, client.VolumeInspectOptions{})
-	if cerrdefs.IsNotFound(err) {
-		return false, nil
-	}
-	return err == nil, err
 }
 
 type box struct {

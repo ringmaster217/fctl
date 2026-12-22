@@ -234,8 +234,14 @@ func sweep(t *testing.T, cfg Config) {
 	if err := b.CreateVolume(ctx(t), sandbox.Volume{Name: kept, RunID: id, Keep: true}); err != nil {
 		t.Fatal(err)
 	}
+	if ok, err := b.VolumeExists(ctx(t), kept); err != nil || !ok {
+		t.Errorf("VolumeExists(%s) = %v, %v after creating it", kept, ok, err)
+	}
 	if err := b.Sweep(ctx(t), id, sandbox.SweepOptions{KeepMarked: true}); err != nil {
 		t.Fatal(err)
+	}
+	if ok, err := b.VolumeExists(ctx(t), vol); err != nil || ok {
+		t.Errorf("VolumeExists(%s) = %v, %v after a sweep", vol, ok, err)
 	}
 	if cfg.VolumeExists(t, b, vol) {
 		t.Error("swept volume still exists")

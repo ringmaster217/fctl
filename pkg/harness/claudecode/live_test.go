@@ -208,6 +208,9 @@ func TestLiveResumeNewWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if res2.SessionID == "" || res2.SessionID == res.SessionID {
+		t.Errorf("--fork-session: resumed session ID %q, original %q", res2.SessionID, res.SessionID)
+	}
 	got := strings.ToLower(res2.FinalMessage)
 	if !strings.Contains(got, "heron") || !strings.Contains(got, "second") {
 		t.Fatalf("resumed answer = %q", res2.FinalMessage)

@@ -52,6 +52,8 @@ type workerPlan struct {
 	token   auth.Token
 	tokErr  error
 	secrets map[string]string
+	// canResume is set when the harness can resume a session.
+	canResume bool
 }
 
 // singleStage is the one-stage blueprint of a run without a blueprint:
@@ -279,6 +281,9 @@ func (e *Engine) workerPlan(f *spec.Factory, wp *workerPlan) error {
 	}
 	if wp.harness, err = e.Harnesses.Lookup(w.Config.Harness.Type.Value); err != nil {
 		return err
+	}
+	if d, ok := e.Harnesses.Describe(w.Config.Harness.Type.Value); ok {
+		wp.canResume = d.Capabilities.Resume
 	}
 	var a resolve.HarnessAuth
 	if w.Config.Harness.Auth.State == resolve.Set {

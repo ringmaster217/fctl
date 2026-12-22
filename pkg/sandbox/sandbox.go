@@ -182,6 +182,8 @@ type Backend interface {
 	CreateVolume(ctx context.Context, v Volume) error
 	// RemoveVolume removes a volume. A missing volume is not an error.
 	RemoveVolume(ctx context.Context, name string) error
+	// VolumeExists reports whether a volume exists.
+	VolumeExists(ctx context.Context, name string) (bool, error)
 	// RunOnce runs spec.Cmd in a new container, streams its output, waits
 	// for it to exit, removes the container, and returns the exit code. A
 	// cancelled context kills the container.

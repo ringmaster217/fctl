@@ -155,6 +155,9 @@ func (r *run) leaf(ctx context.Context, a walk.Action, n int) (stageOutput, erro
 	if a.StageKind == events.KindInline {
 		in.home = homeVolume(r.rec.ID, a.Scope)
 		in.resumeID = r.w.Session(a.Scope)
+		if in.resumeID != "" {
+			in.handoff = r.handoffReason(ctx, wp, in.home)
+		}
 	} else {
 		in.home = homeVolume(r.rec.ID, fmt.Sprintf("%d", n)) + "-child"
 	}
@@ -163,6 +166,19 @@ func (r *run) leaf(ctx context.Context, a walk.Action, n int) (stageOutput, erro
 		_ = r.e.Backend.RemoveVolume(context.WithoutCancel(ctx), in.home)
 	}
 	return out, err
+}
+
+// handoffReason says why an inline stage cannot resume its scope's session,
+// or "" when it can: the harness cannot resume, or the scope's home volume,
+// which holds the session, is gone (removed, or the run resumed elsewhere).
+func (r *run) handoffReason(ctx context.Context, wp *workerPlan, home string) string {
+	if !wp.canResume {
+		return events.HandoffNoResume
+	}
+	if ok, err := r.e.Backend.VolumeExists(ctx, home); err == nil && !ok {
+		return events.HandoffNoSession
+	}
+	return ""
 }
 
 // prompt builds a stage's prompt. A run without a blueprint uses M1's task
@@ -175,7 +191,7 @@ func (r *run) prompt(a walk.Action, n int, readOnly bool) (string, error) {
 	if s == nil {
 		return "", fmt.Errorf("stage %s is not in the blueprint", a.Stage)
 	}
-	text, err := readStagePrompt(r.req.FactoryDir, s)
+	text, err := readStagePrompt(r.p.f.Root(), s)
 	if err != nil {
 		return "", err
 	}

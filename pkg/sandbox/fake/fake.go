@@ -134,6 +134,14 @@ func (b *Backend) RemoveVolume(_ context.Context, name string) error {
 	return os.RemoveAll(b.VolumePath(name))
 }
 
+// VolumeExists implements sandbox.Backend.
+func (b *Backend) VolumeExists(_ context.Context, name string) (bool, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	_, ok := b.volumes[name]
+	return ok, nil
+}
+
 // mapping rewrites container paths to host paths for one container.
 type mapping struct {
 	pairs []pair // longest target first

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/events"
@@ -31,6 +32,7 @@ type message struct {
 	Usage     *apiUsage      `json:"usage"`
 	Errors    []string       `json:"errors"`
 	Terminal  string         `json:"terminal_reason"`
+	Startup   string         `json:"startup_failure_reason"`
 }
 
 type apiMessage struct {
@@ -86,6 +88,7 @@ type parser struct {
 	authErr    bool
 	rateErr    bool
 	errText    string
+	resumeGone bool // the result says --resume found no session
 }
 
 func newParser(transcript io.Writer, emit func(harness.Event)) *parser {
@@ -204,6 +207,9 @@ func (p *parser) user(m message) {
 
 func (p *parser) resultLine(m message) {
 	p.gotResult = true
+	if m.Startup == "resume_target_not_found" || (m.NumTurns == 0 && slices.ContainsFunc(m.Errors, isResumeNotFound)) {
+		p.resumeGone = true
+	}
 	u := m.Usage.usage()
 	u.CostUSD = m.CostUSD
 	p.res = harness.Result{SessionID: m.SessionID, Turns: m.NumTurns, Usage: u, IsError: m.IsError}
@@ -234,6 +240,12 @@ func (p *parser) result() harness.Result {
 		return p.res
 	}
 	return harness.Result{SessionID: p.sessionID, FinalMessage: p.lastText, Usage: p.total(), Turns: p.turns}
+}
+
+// isResumeNotFound matches Claude Code's error for a --resume session it
+// cannot find (2.1.353: "No conversation found with session ID: <id>").
+func isResumeNotFound(s string) bool {
+	return strings.HasPrefix(s, "No conversation found with session ID")
 }
 
 func (p *parser) authFailed() bool  { return p.authErr }

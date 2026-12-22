@@ -140,6 +140,20 @@ Checked against Claude Code 2.1.353 on 2026-12-22:
   session with a handoff (`testdata/2.1.353/resume-not-found.jsonl` is the
   recorded stream).
 
+fctl resumes with `--resume <id> --fork-session`, so every resumed stage gets
+a new session ID and the session it resumed stays as it was. A stage
+restarted after a crash therefore resumes the last finished stage's session,
+not the half-finished conversation of the attempt that crashed.
+
+An inline stage starts a fresh session with a handoff prompt (the task, the
+previous stage's result, the outputs so far and the diff since the task
+began, `git format-patch`, cut at 32 KB) instead of resuming when:
+
+- the scope's home volume no longer exists (`session.handoff` reason
+  `no-session`), so fctl does not try a resume it knows will fail;
+- the worker's harness cannot resume sessions (`harness-no-resume`);
+- the harness reports that it cannot find the session (`resume-failed`).
+
 ## The tools volume
 
 fctl installs a pinned Claude Code native binary into a shared, read-only tools

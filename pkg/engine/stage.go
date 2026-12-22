@@ -56,6 +56,9 @@ type stageInput struct {
 	// (inline stages only).
 	home     string
 	resumeID string
+	// handoff, when set, is why resumeID cannot be resumed: the stage
+	// starts a fresh session with a handoff prompt instead.
+	handoff string
 	// fromHeads are the HEADs the attempt starts from (the walk's latest).
 	fromHeads map[string]string
 }
@@ -362,13 +365,12 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 	if err != nil {
 		return out, fail(ReasonAgent, events.PhaseAgent, err)
 	}
-	sreq.ResumeID = in.resumeID
 	tw, err := r.e.Store.CreateArtifact(ctx, r.rec.ID, r.artifact(n, stage, store.KindTranscript))
 	if err != nil {
 		return out, fail(ReasonAgent, events.PhaseAgent, err)
 	}
 	sreq.Transcript = tw
-	res, agentErr := r.agent(ctx, wp.harness, sb, sreq, n)
+	res, agentErr := r.session(ctx, in, vols, sb, sreq)
 	_ = tw.Close()
 	out.res = res
 	r.mu.Lock()
@@ -517,6 +519,76 @@ func (r *run) agent(ctx context.Context, h harness.Harness, sb sandbox.Sandbox, 
 		}
 	}
 	return s.Wait()
+}
+
+// session runs an attempt's agent session. An inline stage resumes its
+// scope's session; when it cannot, or the harness finds no such session, it
+// starts a fresh one whose prompt begins with a handoff.
+func (r *run) session(ctx context.Context, in stageInput, vols workspace.Volumes, sb sandbox.Sandbox, sreq harness.SessionRequest) (harness.Result, error) {
+	n := in.n
+	ref := events.StageRef{Stage: in.a.Stage, Scope: in.a.Scope, Attempt: n}
+	handoff := func(reason string) error {
+		r.emit(ctx, events.SessionHandoff, events.SessionData{StageRef: ref, SessionID: in.resumeID, Reason: reason})
+		pre, err := r.handoffPrompt(ctx, in, vols, reason)
+		if err != nil {
+			return err
+		}
+		sreq.ResumeID, sreq.Prompt = "", pre+in.prompt
+		r.storePrompt(ctx, n, in.a.Stage, sreq.Prompt)
+		return nil
+	}
+	if in.resumeID == "" {
+		return r.agent(ctx, in.wp.harness, sb, sreq, n)
+	}
+	if in.handoff != "" {
+		if err := handoff(in.handoff); err != nil {
+			return harness.Result{}, err
+		}
+		return r.agent(ctx, in.wp.harness, sb, sreq, n)
+	}
+	sreq.ResumeID = in.resumeID
+	res, err := r.agent(ctx, in.wp.harness, sb, sreq, n)
+	if !errors.Is(err, harness.ErrResumeFailed) {
+		if err == nil || res.Turns > 0 {
+			r.emit(ctx, events.SessionResumed, events.SessionData{StageRef: ref, SessionID: in.resumeID})
+		}
+		return res, err
+	}
+	if herr := handoff(events.HandoffResumeFailed); herr != nil {
+		return res, herr
+	}
+	again, err := r.agent(ctx, in.wp.harness, sb, sreq, n)
+	again.Usage = again.Usage.Add(res.Usage)
+	return again, err
+}
+
+// handoffPrompt builds the preamble of a fresh session that replaces a
+// scope's session: the task, the previous stage's result, the outputs so
+// far and the diff since the task began.
+func (r *run) handoffPrompt(ctx context.Context, in stageInput, vols workspace.Volumes, reason string) (string, error) {
+	diff, err := workspace.Diff(ctx, r.e.Backend, workspace.DiffRequest{RunID: r.rec.ID, Volumes: vols, Bases: r.bases(),
+		Image: r.e.HelperImage, Max: MaxDiffBytes})
+	if err != nil {
+		return "", err
+	}
+	hi := HandoffInput{Task: r.req.Task, Diff: diff, Reason: handoffReasons[reason], ResultArtifact: r.resultArtifact}
+	r.mu.Lock()
+	hi.Outputs, hi.DiffArtifact = r.w.Results(), r.w.Bundle()
+	r.mu.Unlock()
+	for i := len(hi.Outputs) - 1; i >= 0; i-- {
+		if o := hi.Outputs[i]; o.Attempt < in.n {
+			hi.Previous = &o
+			break
+		}
+	}
+	return HandoffPrompt(hi), nil
+}
+
+// handoffReasons explain a handoff in its prompt.
+var handoffReasons = map[string]string{
+	events.HandoffResumeFailed: "the harness no longer had it",
+	events.HandoffNoResume:     "this harness cannot resume sessions",
+	events.HandoffNoSession:    "its saved state is gone",
 }
 
 // readResult copies result.json out of the agent container.
