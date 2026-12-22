@@ -54,9 +54,9 @@ func secretsChain(gf *globalFlags) (secrets.Chain, error) {
 	return secrets.Chain{secrets.EnvProvider{}, fp}, nil
 }
 
-// terminalFd returns the file descriptor of r when it is a terminal.
-func terminalFd(r io.Reader) (int, bool) {
-	f, ok := r.(*os.File)
+// terminalFd returns the file descriptor of v (a stream) when it is a terminal.
+func terminalFd(v any) (int, bool) {
+	f, ok := v.(*os.File)
 	if !ok {
 		return 0, false
 	}

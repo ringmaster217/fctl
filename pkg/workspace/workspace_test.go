@@ -362,3 +362,25 @@ func TestHostIdentity(t *testing.T) {
 		t.Error("Env")
 	}
 }
+
+func TestRunnerFor(t *testing.T) {
+	if _, err := RunnerFor(nil); err == nil {
+		t.Fatal("nil runner accepted")
+	}
+}
+
+func TestPickRepos(t *testing.T) {
+	all := []resolve.Repository{{Owner: "acme", Name: "widget"}, {Owner: "acme", Name: "docs", Deferred: true}}
+	got, err := PickRepos(all, []string{"ACME/docs"})
+	if err != nil || len(got) != 1 || got[0].Name != "docs" || got[0].Deferred {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, bad := range []string{"widget", "acme/", "acme/x/y", "acme/other"} {
+		if _, err := PickRepos(all, []string{bad}); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if FactoryRepos(nil) != nil {
+		t.Error("nil manifest")
+	}
+}

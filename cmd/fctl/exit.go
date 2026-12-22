@@ -45,9 +45,19 @@ func (f failure) Unwrap() []error { return []error{f.err, errInvalidFactory} }
 // exits 1 and prints nothing.
 func failed(err error) error { return failure{err} }
 
+// exitStatus makes run exit with that code and print nothing: the exit code
+// of a command fctl ran for the user, such as runner shell's.
+type exitStatus int
+
+func (e exitStatus) Error() string        { return fmt.Sprintf("exit status %d", int(e)) }
+func (e exitStatus) Is(target error) bool { return target == errReported }
+
 // exitCode maps the error returned by command execution to a process exit code.
 func exitCode(err error) int {
+	var es exitStatus
 	switch {
+	case errors.As(err, &es):
+		return int(es)
 	case err == nil:
 		return exitOK
 	case errors.Is(err, errInvalidFactory):
