@@ -63,6 +63,8 @@ func (r *run) perform(ctx context.Context, a walk.Action) (done bool, err error)
 		return false, r.evaluateGate(ctx, a)
 	case walk.ActAskGate:
 		return false, r.askGate(ctx, a)
+	case walk.ActRunScript:
+		return false, r.scriptGate(ctx, a)
 	case walk.ActRoute:
 		return false, r.route(ctx, a)
 	case walk.ActFinish:
@@ -136,7 +138,13 @@ func (r *run) start(ctx context.Context, a walk.Action) error {
 	r.emit(ctx, events.StageStarted, started)
 	r.startMu.Unlock()
 	t0 := r.e.now()
-	out, err := r.leaf(ctx, a, n)
+	var out stageOutput
+	var err error
+	if a.StageKind == events.KindScript {
+		out, err = r.scriptStage(ctx, a, n)
+	} else {
+		out, err = r.leaf(ctx, a, n)
+	}
 	r.addStageUsage(n, a.Stage, a.Scope, out.res.Usage)
 	if err != nil {
 		reason := ReasonAgent

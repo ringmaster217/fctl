@@ -90,7 +90,7 @@ type Action struct {
 	Scope   string // the scope path that lists Stage, or whose start is routed
 	Attempt int    // the stage's attempt (deliver, gates, route, exit-scope); the scope stage's attempt for a start route
 
-	// ActStart and ActSkip.
+	// ActStart and ActSkip (Worker, From and FromHeads also for ActRunScript).
 	StageKind string // events.KindInline, KindChild, KindScript or KindScope
 	Worker    string
 	Visit     int
@@ -613,6 +613,11 @@ func (w *Walk) after(t *thread, f *frame) Action {
 	}
 	if g, kind := w.pendingGate(at); g != "" {
 		ref.Kind, ref.Gate = kind, g
+		if kind == ActRunScript {
+			// A script gate runs on the code as the stage left it, with the
+			// stage's worker (a scope stage's is the scope's).
+			ref.Worker, ref.From, ref.FromHeads = w.worker(at.stage), t.bundle, maps.Clone(t.heads)
+		}
 		return ref
 	}
 	return w.route(at)

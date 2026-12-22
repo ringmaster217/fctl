@@ -172,6 +172,7 @@ A failed run records a reason: `setup-failed`, `clone-failed`, `sandbox-failed`,
 `auth`, `rate-limited`, `timeout`, `agent-failed`, `commit-failed`,
 `delivery-failed`, `route-failed` (the router gave no valid answer),
 `visit-limit` (a stage would start more often than `x-fctl.maxStageVisits`),
+`exit-code-unmatched` (a script's exit code matched none of its stage's edges),
 `parallel-job-failed` (a job of a parallel scope failed; the others were
 stopped), or
 `interrupted` for a run whose fctl process died (found and cleaned up by the

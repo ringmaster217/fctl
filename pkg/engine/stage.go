@@ -269,6 +269,141 @@ func (r *run) bases() []store.Base {
 	return r.rec.Bases
 }
 
+// boxRequest is a container to start on a fresh workspace: an agent's or a
+// script's.
+type boxRequest struct {
+	n        int
+	name     string // the stage (or gate) the setup log is named for
+	wp       *workerPlan
+	from     string // the bundle to restore; "" for the bases
+	vols     workspace.Volumes
+	keepHome bool
+	// agent prepares the harness and mounts its install; a script's
+	// container gets neither.
+	agent bool
+	// quiet emits no phase events (a gate's script, which belongs to an
+	// attempt whose phases already ran).
+	quiet bool
+}
+
+// box is a started container on a fresh, set-up workspace.
+type box struct {
+	sb      sandbox.Sandbox
+	workDir string
+	inst    harness.Install
+}
+
+// openBox clones (or restores) a fresh workspace and starts a container on
+// it from the worker's runner, after setupCommands. The caller removes the
+// container.
+func (r *run) openBox(ctx context.Context, br boxRequest) (*box, error) {
+	n, wp, vols := br.n, br.wp, br.vols
+	phase := func(p events.Phase) {
+		if !br.quiet {
+			r.phase(ctx, p, n)
+		}
+	}
+	done := func(p events.Phase, note string) {
+		if !br.quiet {
+			r.phaseDone(ctx, p, n, note)
+		}
+	}
+
+	// Clone.
+	phase(events.PhaseClone)
+	if err := r.resetVolumes(ctx, vols, br.keepHome); err != nil {
+		return nil, fail(ReasonSandbox, events.PhaseClone, err)
+	}
+	if err := r.pull(ctx, wp.runner); err != nil {
+		return nil, fail(ReasonSandbox, events.PhaseClone, err)
+	}
+	restore, err := r.restores(ctx, br.from)
+	if err != nil {
+		return nil, fail(ReasonClone, events.PhaseClone, err)
+	}
+	repos := r.p.repos
+	if restore != nil {
+		repos = r.restoreRepos()
+	}
+	bases, err := workspace.Clone(ctx, r.e.Backend, workspace.CloneRequest{RunID: r.rec.ID, Volumes: vols, Repos: repos, Token: r.e.GitHubToken,
+		Image: r.e.HelperImage, Restore: restore})
+	if err != nil {
+		return nil, fail(ReasonClone, events.PhaseClone, err)
+	}
+	if restore == nil {
+		// The first clone records the bases. Parallel jobs that clone
+		// together keep the first one's.
+		r.mu.Lock()
+		if len(r.rec.Bases) == 0 {
+			r.rec.Bases = bases
+		}
+		r.mu.Unlock()
+		r.save(ctx)
+	}
+	done(events.PhaseClone, plural(len(bases), "repository", "repositories"))
+
+	// Setup, in the agent (or script) container.
+	phase(events.PhaseSetup)
+	b := &box{workDir: workspace.WorkDir(r.p.repos)}
+	env := map[string]string{}
+	mounts := []sandbox.Mount{
+		{Volume: vols.Workspace, Target: workspace.WorkspaceRoot},
+		{Volume: vols.Home, Target: sandbox.Home},
+		{Volume: vols.State, Target: workspace.StateRoot},
+		{Volume: vols.Out, Target: path.Dir(deliver.ResultPath)},
+	}
+	if br.agent {
+		if b.inst, err = r.prepare(ctx, wp.harness, wp.runner.Platform); err != nil {
+			return nil, fail(ReasonSandbox, events.PhaseSetup, err)
+		}
+		maps.Copy(env, b.inst.Env)
+		mounts = append(mounts, b.inst.Mounts...)
+	}
+	maps.Copy(env, r.p.ident.Env())
+	b.sb, err = r.e.Backend.Start(ctx, sandbox.Spec{RunID: r.rec.ID, Role: sandbox.RoleAgent, Image: wp.runner.Image, Platform: wp.runner.Platform,
+		Mounts: mounts, Env: env, WorkDir: b.workDir, Limits: wp.runner.Limits})
+	if err != nil {
+		return nil, fail(ReasonSandbox, events.PhaseSetup, err)
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			_ = b.sb.Remove(context.WithoutCancel(ctx))
+		}
+	}()
+	if err := workspace.PreflightImage(ctx, b.sb, wp.runner.Image, b.inst.Binary); err != nil {
+		return nil, fail(ReasonSandbox, events.PhaseSetup, err)
+	}
+	logw, err := r.e.Store.CreateArtifact(ctx, r.rec.ID, r.artifact(n, br.name, store.KindSetupLog))
+	if err != nil {
+		return nil, fail(ReasonSandbox, events.PhaseSetup, err)
+	}
+	skipped, err := workspace.RunSetup(ctx, workspace.SetupRequest{Sandbox: b.sb, Commands: wp.runner.Setup, WorkDir: b.workDir, Env: r.setupEnv(wp, br.agent), Log: logw,
+		OnLine: func(c workspace.SetupCommand, stream, line string) {
+			r.emit(ctx, events.SetupOutput, events.OutputData{Index: c.Index, Command: c.Command, Stream: stream, Line: line, Attempt: n})
+		}})
+	_ = logw.Close()
+	if err != nil {
+		return nil, fail(ReasonSetup, events.PhaseSetup, err)
+	}
+	note := plural(len(wp.runner.Setup), "command", "commands")
+	if skipped {
+		note = "skipped: setup already done"
+	}
+	done(events.PhaseSetup, note)
+	ok = true
+	return b, nil
+}
+
+// setupEnv is the environment of setup commands: the worker's secrets, and
+// for a script's container never a token (see scriptEnv).
+func (r *run) setupEnv(wp *workerPlan, agent bool) map[string]string {
+	if agent {
+		return wp.secrets
+	}
+	return r.scriptEnv(wp)
+}
+
 // stageRun runs one attempt of a leaf stage: clone, setup, agent, commit.
 // The workspace is kept in the output for delivery; the caller removes it.
 func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err error) {
@@ -285,61 +420,11 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 			err = &attemptError{n: n, err: err}
 		}
 	}()
-
-	// Clone.
-	r.phase(ctx, events.PhaseClone, n)
-	if err := r.resetVolumes(ctx, vols, in.a.StageKind == events.KindInline); err != nil {
-		return out, fail(ReasonSandbox, events.PhaseClone, err)
-	}
-	if err := r.pull(ctx, wp.runner); err != nil {
-		return out, fail(ReasonSandbox, events.PhaseClone, err)
-	}
-	restore, err := r.restores(ctx, in.a.From)
+	b, err := r.openBox(ctx, boxRequest{n: n, name: stage, wp: wp, from: in.a.From, vols: vols, keepHome: in.a.StageKind == events.KindInline, agent: true})
 	if err != nil {
-		return out, fail(ReasonClone, events.PhaseClone, err)
+		return out, err
 	}
-	repos := r.p.repos
-	if restore != nil {
-		repos = r.restoreRepos()
-	}
-	bases, err := workspace.Clone(ctx, r.e.Backend, workspace.CloneRequest{RunID: r.rec.ID, Volumes: vols, Repos: repos, Token: r.e.GitHubToken,
-		Image: r.e.HelperImage, Restore: restore})
-	if err != nil {
-		return out, fail(ReasonClone, events.PhaseClone, err)
-	}
-	if restore == nil {
-		// The first clone records the bases. Parallel jobs that clone
-		// together keep the first one's.
-		r.mu.Lock()
-		if len(r.rec.Bases) == 0 {
-			r.rec.Bases = bases
-		}
-		r.mu.Unlock()
-		r.save(ctx)
-	}
-	r.phaseDone(ctx, events.PhaseClone, n, plural(len(bases), "repository", "repositories"))
-
-	// Setup, in the agent container.
-	r.phase(ctx, events.PhaseSetup, n)
-	inst, err := r.prepare(ctx, wp.harness, wp.runner.Platform)
-	if err != nil {
-		return out, fail(ReasonSandbox, events.PhaseSetup, err)
-	}
-	workDir := workspace.WorkDir(r.p.repos)
-	env := map[string]string{}
-	maps.Copy(env, inst.Env)
-	maps.Copy(env, r.p.ident.Env())
-	mounts := []sandbox.Mount{
-		{Volume: vols.Workspace, Target: workspace.WorkspaceRoot},
-		{Volume: vols.Home, Target: sandbox.Home},
-		{Volume: vols.State, Target: workspace.StateRoot},
-		{Volume: vols.Out, Target: path.Dir(deliver.ResultPath)},
-	}
-	sb, err := r.e.Backend.Start(ctx, sandbox.Spec{RunID: r.rec.ID, Role: sandbox.RoleAgent, Image: wp.runner.Image, Platform: wp.runner.Platform,
-		Mounts: append(mounts, inst.Mounts...), Env: env, WorkDir: workDir, Limits: wp.runner.Limits})
-	if err != nil {
-		return out, fail(ReasonSandbox, events.PhaseSetup, err)
-	}
+	sb, workDir := b.sb, b.workDir
 	removed := false
 	removeAgent := func() {
 		if !removed {
@@ -348,26 +433,6 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 		}
 	}
 	defer removeAgent()
-	if err := workspace.PreflightImage(ctx, sb, wp.runner.Image, inst.Binary); err != nil {
-		return out, fail(ReasonSandbox, events.PhaseSetup, err)
-	}
-	logw, err := r.e.Store.CreateArtifact(ctx, r.rec.ID, r.artifact(n, stage, store.KindSetupLog))
-	if err != nil {
-		return out, fail(ReasonSandbox, events.PhaseSetup, err)
-	}
-	skipped, err := workspace.RunSetup(ctx, workspace.SetupRequest{Sandbox: sb, Commands: wp.runner.Setup, WorkDir: workDir, Env: wp.secrets, Log: logw,
-		OnLine: func(c workspace.SetupCommand, stream, line string) {
-			r.emit(ctx, events.SetupOutput, events.OutputData{Index: c.Index, Command: c.Command, Stream: stream, Line: line, Attempt: n})
-		}})
-	_ = logw.Close()
-	if err != nil {
-		return out, fail(ReasonSetup, events.PhaseSetup, err)
-	}
-	note := plural(len(wp.runner.Setup), "command", "commands")
-	if skipped {
-		note = "skipped: setup already done"
-	}
-	r.phaseDone(ctx, events.PhaseSetup, n, note)
 
 	// Agent.
 	r.phase(ctx, events.PhaseAgent, n)
