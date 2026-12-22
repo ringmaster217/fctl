@@ -2,6 +2,7 @@ package validate
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint"
@@ -171,6 +172,82 @@ func checkHarnessPolicy(env *checkEnv, c *diag.Collector) {
 		for _, cfg := range s.Configurations.Value() {
 			for _, wo := range cfg.Workers.Value() {
 				reportHarness(c, wo.Harness)
+			}
+		}
+	}
+}
+
+// envNameRE is what a secret name must match: fctl v1 injects each secret
+// as an environment variable of the same name.
+var envNameRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+func reportSecretName(c *diag.Collector, owner string, name spec.Field[string]) {
+	v, ok := name.Get()
+	if !ok || envNameRE.MatchString(v) {
+		return
+	}
+	addPolicy(c, diag.PolicySecretNameNotEnv, name.Pos(),
+		fmt.Sprintf("%s uses secret %q, which is %s: fctl v1 injects each secret as an environment variable of the same name, so names must match %s",
+			owner, v, unsupportedV1, envNameRE),
+		"rename the secret to letters, digits and underscores, not starting with a digit (such as "+envName(v)+")")
+}
+
+// envName suggests an environment variable name for a secret name.
+func envName(v string) string {
+	b := []byte(strings.ToUpper(v))
+	for i, ch := range b {
+		if (ch < 'A' || ch > 'Z') && (ch < '0' || ch > '9') {
+			b[i] = '_'
+		}
+	}
+	s := string(b)
+	if s == "" || (s[0] >= '0' && s[0] <= '9') {
+		s = "_" + s
+	}
+	return s
+}
+
+func reportSecretList(c *diag.Collector, owner string, f spec.Field[[]spec.Field[string]]) {
+	for _, n := range f.Value() {
+		reportSecretName(c, owner, n)
+	}
+}
+
+func reportAuthSecret(c *diag.Collector, owner string, f spec.Field[spec.Harness]) {
+	if h, ok := f.Get(); ok {
+		if a, ok := h.Auth.Get(); ok {
+			reportSecretName(c, owner+"'s harness.auth", a.SecretName)
+		}
+	}
+}
+
+func checkSecretNamePolicy(env *checkEnv, c *diag.Collector) {
+	if m := env.manifest; m != nil {
+		if wd, ok := m.WorkerDefaults.Get(); ok {
+			reportSecretList(c, "workerDefaults", wd.Secrets)
+			reportAuthSecret(c, "workerDefaults", wd.Harness)
+		}
+		if sd, ok := m.ScorerDefaults.Get(); ok {
+			reportSecretList(c, "scorerDefaults", sd.Secrets)
+		}
+	}
+	for _, w := range env.f.Workers() {
+		owner := fmt.Sprintf("worker %q", w.Name)
+		reportSecretList(c, owner, w.Secrets)
+		reportAuthSecret(c, owner, w.Harness)
+	}
+	for _, a := range env.f.Automations() {
+		owner := fmt.Sprintf("automation %q", a.Name)
+		reportSecretList(c, owner, a.Secrets)
+		reportAuthSecret(c, owner, a.Harness)
+	}
+	for _, s := range env.f.Scorers() {
+		reportSecretList(c, fmt.Sprintf("scorer %q", s.Slug), s.Secrets)
+	}
+	for _, s := range env.f.Suites() {
+		for _, cfg := range s.Configurations.Value() {
+			for _, wo := range cfg.Workers.Value() {
+				reportAuthSecret(c, fmt.Sprintf("benchmark suite %q", s.Slug), wo.Harness)
 			}
 		}
 	}

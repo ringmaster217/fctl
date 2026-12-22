@@ -9,9 +9,9 @@ platform:
   os: linux
   linux:
     # node:24-trixie is Debian 13 (trixie), the current Debian stable, with
-    # git, curl, a C toolchain and Node.js 24, an LTS release. Every checkout
-    # needs git and a shell, Claude Code's npm package runs on Node.js, and the
-    # image has a non-root "node" user. The tag pins the Node.js major version
-    # and the Debian release; add a digest (node:24-trixie@sha256:...) for fully
-    # repeatable runs, or switch to your project's own build image.
+    # git, curl, a C toolchain and Node.js 24, an LTS release. fctl needs git, a
+    # shell and glibc (it brings Claude Code itself), and the image's "node"
+    # user has uid 1000, the user fctl runs as. The tag pins the Node.js major
+    # version and the Debian release; add a digest (node:24-trixie@sha256:...)
+    # for fully repeatable runs, or switch to your project's own build image.
     dockerImage: node:24-trixie

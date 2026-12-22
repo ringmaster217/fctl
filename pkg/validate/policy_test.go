@@ -53,8 +53,8 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("invariant %q has the policy domain", ck.code)
 		}
 	}
-	if len(policies) != 12 || len(policyAnchors) != 12 {
-		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 12", len(policies), len(policyAnchors))
+	if len(policies) != 13 || len(policyAnchors) != 13 {
+		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 13", len(policies), len(policyAnchors))
 	}
 }
 
@@ -121,6 +121,7 @@ func TestPolicyLevels(t *testing.T) {
 		netpol   = "policy.network-policy-unsupported"
 		harnessC = "policy.harness-unsupported"
 		auto     = "policy.automation-will-not-fire"
+		secretC  = "policy.secret-name-not-env"
 	)
 	bp := func(root, stages string) string {
 		return baseFactory + "blueprint:\n  worker: " + root + "\n  start:\n    to: s\n  stages:\n" + stages
@@ -202,6 +203,22 @@ func TestPolicyLevels(t *testing.T) {
 			[]string{harnessC + " benchmarks/s/suite.yaml:8"}, nil},
 		{"harness did you mean", tree(map[string]string{"workers/builder/worker.md": workerMD("harness:\n  type: claude_code\n")}),
 			[]string{harnessC + " workers/builder/worker.md:4"}, []string{`did you mean "claude-code"?`}},
+		// secret names
+		{"secret worker", tree(map[string]string{"workers/builder/worker.md": workerMD("secrets:\n  - NPM_TOKEN\n  - _x1\n  - sentry-dsn\n  - 1PASS\n")}),
+			[]string{secretC + " workers/builder/worker.md:6", secretC + " workers/builder/worker.md:7"}, []string{"such as SENTRY_DSN", "such as _1PASS"}},
+		{"secret workerDefaults", tree(map[string]string{"factory.yaml": baseFactory + "  secrets: [a.b]\n"}),
+			[]string{secretC + " factory.yaml:10"}, []string{"workerDefaults uses secret \"a.b\""}},
+		{"secret auth", tree(map[string]string{"workers/builder/worker.md": workerMD("harness:\n  auth:\n    source: secret\n    secretName: fctl.claude-code-token\n")}),
+			[]string{secretC + " workers/builder/worker.md:6"}, []string{"harness.auth"}},
+		{"secret auth environment", tree(map[string]string{"workers/builder/worker.md": workerMD("harness:\n  auth:\n    source: environment\n")}), []string{}, nil},
+		{"secret automation", tree(map[string]string{"automations/a/automation.md": "---\nenabled: false\nsecrets: [my-key]\ntriggers:\n  - provider: github\n    event: issue_labeled\n---\nGo.\n"}),
+			[]string{secretC + " automations/a/automation.md:3"}, nil},
+		{"secret scorer", tree(map[string]string{
+			"factory.yaml":        baseFactory + "scorerDefaults:\n  secrets: [x y]\n",
+			"scorers/s/scorer.md": "---\nname: S\nscopeMode: task\nsecrets: [k-1]\nlabels:\n  - value: a\n    score: 1\n  - value: b\n    score: 0\npassingScore: 1\n---\nRate.\n"}),
+			[]string{secretC + " factory.yaml:11", secretC + " scorers/s/scorer.md:4"}, nil},
+		{"secret suite auth", tree(map[string]string{"benchmarks/s/suite.yaml": "name: S\nworker: foreman\nconfigurations:\n  - name: c\n    workers:\n      - worker: foreman\n        harness:\n          type: claude-code\n          model: m\n          auth:\n            source: secret\n            secretName: a-b\n"}),
+			[]string{secretC + " benchmarks/s/suite.yaml:12"}, nil},
 		// code forges
 		{"forge gitlab item", tree(map[string]string{"factory.yaml": strings.Replace(baseFactory, "repositories:\n  - owner: acme\n    name: app\n", "codeForges: [github, gitlab]\nrepositories:\n  - owner: acme\n    name: app\n    codeForge: github\n", 1)}),
 			[]string{forge + " factory.yaml:3"}, nil},

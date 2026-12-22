@@ -207,4 +207,10 @@ func TestPreflightFailures(t *testing.T) {
 	if err := r.Err(); err == nil || !strings.Contains(err.Error(), "secrets: no value") {
 		t.Fatal(err)
 	}
+	// Reserved names fail before values are looked up.
+	req.Secrets = []string{"API_KEY", "ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR"}
+	r = preflight(t, model{calls: &calls}, fp).Run(ctx, req)
+	if c := find(r, "secrets"); c.OK || !strings.Contains(c.Detail, "ANTHROPIC_API_KEY, CLAUDE_CONFIG_DIR would override") {
+		t.Fatalf("%+v", c)
+	}
 }

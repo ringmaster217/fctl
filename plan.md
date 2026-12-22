@@ -328,9 +328,11 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | `fctl init [dir] --repo owner/name [--force]` | Scaffold a minimal factory: `factory.yaml`, a foreman, one Linux runner ([docs/init.md](docs/init.md)) | M0 |
 | `fctl validate [--strict] [--explain]` | Schema and invariant checks; `--strict` fails on warnings; `--explain` prints effective configs and their sources ([docs/validate.md](docs/validate.md)) | M0 |
 | `fctl graph [--format mermaid\|dot] [--force]` | Print the blueprint as a diagram; `--force` draws an invalid factory ([docs/graph.md](docs/graph.md)) | M0 |
-| `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images | M1 |
+| `fctl auth login` / `github` / `status` / `check` | Store the Claude Code and GitHub tokens, show which are used, and run the preflight on its own ([docs/auth.md](docs/auth.md)) | M1 |
+| `fctl secrets set <name>` / `list` / `rm <name>` | Manage secret values in the local secrets file ([docs/secrets.md](docs/secrets.md)) | M1 |
+| `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images ([docs/sandbox.md](docs/sandbox.md)) | M1 |
 | `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or the blueprint; `--worker`, `--stage`, `--start-at`, `--skip`. In M1, a factory with a blueprint is refused unless `--worker <name>` runs one worker alone ([docs/run.md](docs/run.md)) | M1–M2 |
-| `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons and transcripts | M1 |
+| `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons and transcripts ([docs/run.md](docs/run.md#looking-at-runs)) | M1 |
 | `fctl runs resume <id>` / `cancel <id>` | Continue a stopped run from its last saved step, re-asking any open gate, or stop one | M2 |
 | `fctl score <run-id>` | Score or re-score a finished run | M3 |
 | `fctl bench run` / `report` / `add --from-run` | Run and compare benchmark suites; grow suites from real runs | M3 |
@@ -355,7 +357,7 @@ OpenTelemetry export is deferred to the hosted service, but event types should m
 The container is the security boundary, because agents run with permission prompts turned off. Everything below protects the host, the credentials and the repositories from an agent that does something unexpected.
 
 - **Containers.** Run as uid:gid 1000:1000 whatever the image says, drop all Linux capabilities, set `no-new-privileges`, never mount the Docker socket or the host home directory, and set CPU, memory and process limits from `instanceShape`.
-- **Secrets.** Values come from a provider (environment variables or a local file in v1) and are injected only into the containers of workers that list them. The event log and transcripts pass through a redactor that masks every injected value.
+- **Secrets.** Values come from a provider (environment variables or a local file in v1) and are injected only into the containers of workers that list them. The event log and transcripts pass through a redactor that masks every injected value ([docs/secrets.md](docs/secrets.md)).
 - **GitHub access.** Use a fine-grained token or GitHub App limited to the factory's repositories, with contents and pull request write only. `fctl auth github` stores it with the secrets provider; otherwise fctl reads `GH_TOKEN` or `GITHUB_TOKEN`. fctl never falls back to `gh auth token`, whose token is far broader ([docs/auth.md](docs/auth.md)). Only fctl holds this token, and it enters only containers built from the git helper image fctl pins by digest. It pushes branches and opens PRs after a stage, never to the default branch, and agent containers receive no GitHub credentials.
 - **Network.** v1 runs every container with full egress and rejects any `networkPolicy` until the egress proxy lands in M4, rather than enforce a policy that would cut Claude Code off from Anthropic's API. Once the proxy exists, deny-all will mean no egress except the model API, and allowlists add to that.
 - **Untrusted input.** Task text, repository files and, later, issue and webhook payloads reach agents as context. They should be clearly marked as data in prompts, and routing decisions should never be driven by instructions found inside them.

@@ -81,11 +81,11 @@ platform:
   os: linux
   linux:
     # node:24-trixie is Debian 13 (trixie), the current Debian stable, with
-    # git, curl, a C toolchain and Node.js 24, an LTS release. Every checkout
-    # needs git and a shell, Claude Code's npm package runs on Node.js, and the
-    # image has a non-root "node" user. The tag pins the Node.js major version
-    # and the Debian release; add a digest (node:24-trixie@sha256:...) for fully
-    # repeatable runs, or switch to your project's own build image.
+    # git, curl, a C toolchain and Node.js 24, an LTS release. fctl needs git, a
+    # shell and glibc (it brings Claude Code itself), and the image's "node"
+    # user has uid 1000, the user fctl runs as. The tag pins the Node.js major
+    # version and the Debian release; add a digest (node:24-trixie@sha256:...)
+    # for fully repeatable runs, or switch to your project's own build image.
     dockerImage: node:24-trixie
 ```
 
@@ -122,7 +122,7 @@ After writing, `init` validates the directory like `fctl validate` does. Errors 
 
 - **Model `claude-opus-5-5`** (Claude Opus 5.5). The foreman does all the coding work and, once you add a blueprint, makes the routing and gate decisions, which is where model capability matters most. For faster, cheaper runs set `claude-sonnet-5-5`. fctl does not check model IDs; a typo fails when Claude Code runs.
 - **Harness `claude-code`**, the only harness fctl v1 runs.
-- **Docker image `node:24-trixie`**. The full (not slim) Node.js image has git, curl, a C toolchain and Node.js, which Claude Code needs, and a non-root `node` user. The tag pins Node.js 24 (an LTS line) and Debian 13 (trixie). For repeatable runs pin a digest (`node:24-trixie@sha256:...`) or use your project's own image.
+- **Docker image `node:24-trixie`**. The full (not slim) Node.js image has git, curl and a C toolchain for most projects' setup, and glibc, which the Claude Code binary fctl brings needs (see [sandbox.md](sandbox.md#what-a-runner-image-must-contain)). Its `node` user has uid 1000, the user fctl runs every container as. The tag pins Node.js 24 (an LTS line) and Debian 13 (trixie). For repeatable runs pin a digest (`node:24-trixie@sha256:...`) or use your project's own image.
 - **Delivery `draft-pr`**, set under `x-fctl.delivery.default`, so a person reviews every change; see [x-fctl.md](x-fctl.md).
 - **`workerDefaults.runner: linux`**, so every worker runs in `runners/linux.yaml`.
 - **`codeForges: [github]`**, because repositories inherit their forge only from a single-entry list, and fctl v1 supports GitHub only.

@@ -41,11 +41,19 @@ func newRootCmd(stdin io.Reader, stdout, stderr io.Writer) (*cobra.Command, *glo
 		Use:   "fctl",
 		Short: "Validate and run Open Factory Spec factories",
 		Long: `fctl loads a factory tree, validates it against the Open Factory Spec
-(v0.2.0) and fctl's own v1 limits, shows what each worker will run with, and
-draws the blueprint as a diagram.
+(v0.2.0) and fctl's own v1 limits, and runs tasks on its workers in Docker
+sandboxes on this machine.
 
-Exit codes: 0 success, 1 invalid factory (or, for graph, nothing it can draw;
-for init, files in the way), 2 usage or internal error.`,
+Start with fctl init and fctl validate. Before the first run, store a Claude
+Code token (fctl auth login) and a GitHub token (fctl auth github), and check
+them with fctl auth check. Then fctl run "a task" runs it on the foreman and
+delivers the result as a pull request, a local bundle or a report; fctl runs
+lists past runs and shows their logs. The docs directory in the fctl
+repository covers each command.
+
+Exit codes: 0 success; 1 a failed check: an invalid factory, a failed run or
+preflight, nothing graph can draw, files in init's way; 2 usage or internal
+error; 130 a run interrupted with Ctrl-C.`,
 		Version:       buildVersion(),
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,

@@ -66,10 +66,10 @@ named with --repo; --no-clone skips cloning), runs the runner's setupCommands,
 and opens an interactive shell in the workspace (--shell, default bash, or sh
 when the image has no bash).
 
-No secrets and no tokens go into the sandbox. The GitHub token (fctl auth
-github, GH_TOKEN or GITHUB_TOKEN) is used only by the clone container, as in a
-run. --worker <name> uses that worker's runner, repositories and secrets, to
-debug a real setup.
+No tokens go into the sandbox: the GitHub token (fctl auth github, GH_TOKEN
+or GITHUB_TOKEN) is used only by the clone container, as in a run, and the
+Claude Code token not at all. Secrets go in only with --worker <name>, which
+uses that worker's runner, repositories and secrets, to debug a real setup.
 
 After --, the rest of the line runs instead of a shell, and its exit code
 becomes fctl's. The sandbox, its containers and its volumes are removed when
@@ -194,7 +194,7 @@ func runnerShell(cmd *cobra.Command, gf *globalFlags, sf shellFlags, runnerName 
 		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sweepTimeout)
 		defer cancel()
 		if err := b.Sweep(sctx, runID); err != nil {
-			_, _ = fmt.Fprintf(stderr, "fctl: removing sandbox %s: %v (fctl runs sweeps it later)\n", events.ShortID(runID), err)
+			_, _ = fmt.Fprintf(stderr, "fctl: removing sandbox %s: %v (remove what is left with: docker rm -f $(docker ps -aq --filter label=fctl.run=%s); docker volume rm $(docker volume ls -q --filter label=fctl.run=%s))\n", events.ShortID(runID), err, runID, runID)
 		}
 	}()
 	progress := func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, "fctl: "+format+"\n", a...) }

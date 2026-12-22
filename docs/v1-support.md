@@ -52,6 +52,16 @@ The spec allows any `harness.type`. fctl v1 supports one, `claude-code`, so any 
 
 Instead: use `claude-code`, or set `model` instead of `harness`, which means Claude Code running that model. Other harnesses are deferred and will arrive as adapters behind the same interface.
 
+## Secret names
+
+- Codes: `policy.secret-name-not-env` (error)
+
+The spec allows any string as a secret name. fctl v1 hands each secret to the sandbox as an environment variable of the same name, so every secret name a factory uses must be a valid variable name: letters, digits and underscores, not starting with a digit (`^[A-Za-z_][A-Za-z0-9_]*$`). The check covers the `secrets` lists of `workerDefaults`, `scorerDefaults`, workers, automations and scorers, and `harness.auth.secretName` wherever a harness appears. The factory's own `secrets` declarations are not reported separately; a bad name is reported where it is used.
+
+Names that start with `fctl.`, such as the Claude Code token stored by `fctl auth login`, are fctl's own and can never be declared by a factory.
+
+Instead: rename the secret, for example `sentry-dsn` to `SENTRY_DSN`, and store its value under the new name (`fctl secrets set SENTRY_DSN`). Mounting secrets as files, which would allow other names, is not planned.
+
 ## Code forges
 
 - Codes: `policy.code-forge-unsupported` (error)

@@ -63,6 +63,56 @@ Each repository is cloned to `/workspace/<name>`, or `/workspace/<owner>-<name>`
 when two repositories share a name. The agent's working directory is the
 repository when the worker has one, and `/workspace` when it has several.
 
+## Limits
+
+A runner's `instanceShape` sets the container's CPU and memory:
+
+```yaml
+# runners/default.yaml
+instanceShape:
+  vcpus: 4
+  memoryGb: 8
+```
+
+Without it, a container gets 2 vCPUs and 4 GB. Every container is limited to
+1024 processes. Docker enforces the limits; a setup command or agent that runs
+out of memory is killed and the step fails.
+
+## What goes into each container
+
+| Container | Image | Gets |
+| --- | --- | --- |
+| clone | the git helper image | the GitHub token, for its git commands only |
+| tools install | the git helper image | nothing secret; writes the tools volume |
+| setup and agent | the runner's image | the worker's secrets as environment variables; the agent also gets the Claude Code token as `CLAUDE_CODE_OAUTH_TOKEN` and your git name and email |
+| commit and bundle | the git helper image | your git name and email |
+| push | the git helper image | the GitHub token, for the push only |
+| preflight model check | the runner's image | the Claude Code token, for one call with no tools, in a temporary `$HOME` |
+
+A runner's `registryCredentialSecretName` (a secret holding `username:token`)
+is used only by fctl to pull the image and never enters a container. See
+[secrets.md](secrets.md) and [auth.md](auth.md) for where these values come
+from.
+
+## Cleanup
+
+Every container and volume fctl creates carries the label `fctl.run=<run id>`.
+When a run ends, whether it succeeded, failed or was cancelled, fctl removes
+everything with its label (volumes are kept with `--keep-sandbox`).
+`fctl runner shell` does the same when the shell exits, when it is interrupted
+and when its terminal closes.
+
+If fctl itself is killed, the run is left marked `running` with no process
+behind it. The next `fctl run` marks such runs `failed` with reason
+`interrupted` and removes their containers and volumes. To clean up by hand:
+
+```sh
+docker rm -f $(docker ps -aq --filter label=fctl.run)
+docker volume rm $(docker volume ls -q --filter label=fctl.run)
+```
+
+The tools volume has no run label and is kept on purpose: later runs reuse it.
+
 ## The tools volume
 
 fctl installs a pinned Claude Code native binary into a shared, read-only tools

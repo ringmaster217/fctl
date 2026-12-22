@@ -231,6 +231,8 @@ var (
 	PolicyNetworkPolicyUnsupported = define("policy.network-policy-unsupported", Error, "networkPolicy is not supported in fctl v1")
 	// PolicyHarnessUnsupported is reported for a harness type fctl v1 does not know.
 	PolicyHarnessUnsupported = define("policy.harness-unsupported", Error, "harness type is not supported in fctl v1")
+	// PolicySecretNameNotEnv is reported for a secret name used by a worker, workerDefaults, an automation, a scorer, scorerDefaults or harness.auth that is not an environment variable name.
+	PolicySecretNameNotEnv = define("policy.secret-name-not-env", Error, "secret name is not an environment variable name")
 	// PolicyCodeForgeUnsupported is reported for a code forge other than github.
 	PolicyCodeForgeUnsupported = define("policy.code-forge-unsupported", Error, "code forges other than github are not supported in fctl v1")
 	// PolicyAutomationWillNotFire is reported for each enabled automation.

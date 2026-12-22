@@ -1,0 +1,183 @@
+# Running a task
+
+`fctl run` gives a task to one worker and runs it in a Docker sandbox on your
+machine. It clones the factory's repositories, runs the runner's setup, lets the
+agent work, commits what it changed and delivers the result as a pull request,
+a local bundle or a report.
+
+```sh
+fctl run "Fix the flaky date test in utils"
+fctl run --file task.md
+echo "What does the retry middleware do?" | fctl run --deliver report
+```
+
+Before your first run, sign in and give fctl GitHub access ([auth.md](auth.md)),
+and check that everything is in place:
+
+```sh
+claude setup-token          # in a terminal where Claude Code is signed in
+fctl auth login             # paste the token
+fctl auth github            # paste a fine-grained GitHub token
+fctl auth check             # the preflight every run starts with
+```
+
+## The task
+
+The task comes from the argument, the contents of `--file`, or standard input
+when stdin is not a terminal (or when the argument is `-`). Leading and trailing
+whitespace is trimmed, and an empty task is a usage error. Pass one source only.
+
+The run's record says where the task came from (`argument`, `file <path>` or
+`stdin`).
+
+## Which worker runs it
+
+The task goes to the factory's foreman, the worker with `workerRole: foreman`.
+`--worker <name>` runs another worker instead.
+
+In this version a factory with a `blueprint` runs only with `--worker`: fctl
+refuses to start a blueprint run, because routing work between stages arrives in
+M2. With `--worker`, that one worker runs alone and the blueprint is ignored.
+
+The worker's effective settings (model, harness, runner, secrets, MCP servers,
+repositories) come from the cascade that `fctl validate --explain` shows.
+
+## What a run does
+
+Each run gets an ID, such as `0abcdefghjkmnpqr`. fctl prints its first seven
+characters, and every `fctl runs` command accepts any unique prefix.
+
+| Phase | What happens |
+| --- | --- |
+| preflight | validates the factory, then checks the Claude Code token with one tiny model call, the GitHub token's access to each repository (and push access when the mode pushes), a value for each secret the worker lists, and your git identity. Nothing else starts until all of these pass. |
+| clone | clones the worker's repositories into `/workspace` with the GitHub token, in a container from fctl's pinned git helper image, then checks out a work branch named `fctl/<short id>-<task slug>` |
+| setup | starts the agent container from the runner's image, checks the image (see [sandbox.md](sandbox.md#what-a-runner-image-must-contain)), and runs the runner's `setupCommands` in order. Their output is stored as `setup.log`. |
+| agent | runs Claude Code headless on the task with the worker's prompt, skills and MCP servers, until it finishes, hits a limit or times out |
+| commit | commits anything the agent left uncommitted, as you (your `git config user.name` and `user.email`), and bundles each repository's new commits |
+| deliver | delivers the result as the mode says (below) |
+
+When the run ends, fctl removes its containers and volumes. `--keep-sandbox`
+keeps the volumes so you can inspect them; containers are always removed.
+
+`--timeout` stops the run after the given time (default `2h`). The run fails
+with reason `timeout`.
+
+## The prompt and `result.json`
+
+The agent receives the worker's prompt and the task, marked as task text, plus
+a short note about the delivery mode and this instruction:
+
+> When you are done, write a JSON object to `/factory/out/result.json` (create
+> the directory if needed) with these keys: `summary` (required), `artifacts`
+> (optional) and `pr` (optional). Commit your changes on the current branch;
+> anything left uncommitted is committed for you. Do not push and do not open
+> pull requests: fctl delivers your work after you finish.
+
+The file must match this schema (`pkg/deliver/result.schema.json`) and be at
+most 1 MB:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `summary` | string, required, not empty | what was done or found; the full answer for a question |
+| `artifacts` | object of strings | named outputs the task asked for: a short value, or a path under `/workspace` |
+| `pr.title` | string, 1–256 characters | the pull request title |
+| `pr.body` | string | the pull request body, in Markdown |
+
+Other top-level keys are allowed and ignored.
+
+If the file is missing or invalid, the run does not fail. fctl uses the agent's
+final message as the summary and records why (`fctl runs show` prints it under
+Result). The stored file is kept as the `result.json` artifact.
+
+## Delivery modes
+
+| Mode | Result |
+| --- | --- |
+| `report` | stores the summary and prints it. Code changes are not delivered; their bundle is kept with the run, and a note says so. |
+| `local` | writes `final.bundle` and `changes.patch` to `--out` (default `./fctl-<short id>/`, which must be empty or absent) and prints the commands to fetch the commits as a branch or apply them with `git am` |
+| `draft-pr` | pushes the work branch and opens a draft pull request against the branch the run started from |
+| `pr` | the same, as a ready-for-review pull request |
+| `update-pr` | clones the branch of the open pull request named with `--pr` and pushes the new commits to it (fast-forward only) |
+
+The mode comes from the first of these that is set:
+
+1. `--deliver`;
+2. the worker's `x-fctl.delivery`;
+3. the factory's `x-fctl.delivery.default`;
+4. `draft-pr`.
+
+`update-pr` is accepted only as a flag, since it needs `--pr`. `--pr` takes
+`123`, `#123`, `owner/name#123` or a pull request URL. A bare number needs a
+worker with one repository. fctl refuses a pull request that is closed, whose
+head branch is in a fork, or whose head branch is the default branch.
+
+The pull request's title is `pr.title` from `result.json`, else the first line of
+the summary, else the first line of the task. Its body is `pr.body`, else the
+summary, followed by a footer naming the run and the factory's commit (with a
+note when the factory tree had uncommitted changes). When the agent changed more
+than one repository, fctl opens one pull request per repository and links them
+to each other.
+
+When a mode that delivers code finds no changes, the run still succeeds: the
+outcome is `skipped: no changes` and the summary is printed as a report.
+
+Pushes never force-push and never target the default branch. They happen in a
+fresh container that reads the workspace without running anything the agent
+could have configured ([sandbox.md](sandbox.md#the-git-helper-image)). If the
+push succeeds but opening the pull request fails, the run fails with the pushed
+branch recorded and a link to open the pull request by hand.
+
+## Output
+
+On a terminal, `fctl run` shows one status line: the phase, the tool in use, the
+elapsed time and the tokens and cost so far. Phase changes, setup failures and
+the outcome are printed above it.
+
+When stdout is not a terminal, it prints one line per event. With
+`--output json` it prints one JSON event per line and ends with a summary
+object:
+
+```json
+{"v":1,"type":"run.summary","ok":true,"run":{"id":"0abcdefghjkmnpqr","status":"succeeded","delivery":{"outcome":"opened","prs":["https://github.com/acme/widget/pull/7"]}, ...}}
+```
+
+The final result goes to stdout: the pull request URLs, the export directory and
+its commands, or the report. Progress and errors go to stderr.
+
+The first Ctrl-C stops the run, records it as `cancelled` and removes its
+sandbox. A second Ctrl-C exits at once.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | the run succeeded (including `skipped: no changes`) |
+| 1 | the run failed, the factory is invalid, or preflight failed |
+| 2 | usage error (bad flags, an empty task, `--pr` without `update-pr`) or internal error |
+| 130 | interrupted with Ctrl-C |
+
+A failed run records a reason: `setup-failed`, `clone-failed`, `sandbox-failed`,
+`auth`, `rate-limited`, `timeout`, `agent-failed`, `commit-failed`,
+`delivery-failed`, or `interrupted` for a run whose fctl process died (found and
+cleaned up by the next `fctl run`).
+
+## Looking at runs
+
+```sh
+fctl runs list                      # newest first; --status failed, --limit 50
+fctl runs show 0abcdef              # record, phases, setup output, usage, delivery
+fctl runs logs 0abcdef              # messages, tool calls and phases
+fctl runs logs -f 0abcdef           # follow a run in progress
+fctl runs logs --raw 0abcdef        # the redacted Claude Code stream-json
+```
+
+Every command takes `--output json`. Runs, events and artifacts (`setup.log`,
+`transcript.jsonl`, `result.json`, bundles and patches) live under the state
+directory, `~/.fctl` by default (`--state-dir` or `$FCTL_STATE_DIR`). Secret
+values are masked before anything is written there ([secrets.md](secrets.md)).
+
+## Debugging a runner
+
+`fctl runner shell [runner]` starts a sandbox the way a run does (pull, clone,
+setup) and opens a shell in it, so you can try an image or a setup command
+without running an agent. See `fctl runner shell --help`.

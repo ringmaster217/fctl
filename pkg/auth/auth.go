@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/forge"
+	"github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/secrets"
@@ -286,8 +287,11 @@ func (p *Preflight) github(ctx context.Context, req Request) []Check {
 
 func (p *Preflight) secrets(names []string) Check {
 	c := Check{Name: "secrets"}
-	var missing []string
+	var missing, reserved []string
 	for _, n := range names {
+		if claudecode.ReservedEnv(n) {
+			reserved = append(reserved, n)
+		}
 		_, ok, err := p.Secrets.Get(n)
 		if err != nil {
 			c.Detail = err.Error()
@@ -296,6 +300,10 @@ func (p *Preflight) secrets(names []string) Check {
 		if !ok {
 			missing = append(missing, n)
 		}
+	}
+	if len(reserved) > 0 {
+		c.Detail = strings.Join(reserved, ", ") + " would override Claude Code's sign-in or configuration; rename the secret (use harness.auth to choose the token)"
+		return c
 	}
 	if len(missing) > 0 {
 		c.Detail = "no value for " + strings.Join(missing, ", ") + "; set each with `fctl secrets set NAME` or FCTL_SECRET_NAME"
