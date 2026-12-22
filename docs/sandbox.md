@@ -102,13 +102,22 @@ image the factory picks:
   clone container exits it resets every `origin` to the plain HTTPS URL and scans
   the volume for the token (plain and base64) and for any `extraheader` or
   credential-helper setting, and fails closed if it finds one.
+- **How the push avoids the agent's git settings:** by the time fctl pushes, the
+  agent has had write access to every `.git` directory, so the push container
+  mounts the workspace read-only and never runs git inside it. It creates a fresh
+  bare repository in its own `/tmp`, borrows the workspace repository's objects
+  through `objects/info/alternates`, points a ref at the run's final commit, and
+  pushes that ref to the URL fctl cloned from. Hooks, remotes, URL rewrites,
+  credential helpers and `core.fsmonitor` the agent may have set are never read
+  while the token is present. The push is never a force-push and never targets
+  the default branch (`pkg/forge.Refspec`).
 
 ## Running the integration tests
 
 The Docker tests sit behind a build tag:
 
 ```sh
-go test -tags docker ./pkg/sandbox/... ./pkg/workspace/... ./pkg/harness/...
+go test -tags docker ./pkg/sandbox/... ./pkg/workspace/... ./pkg/harness/... ./pkg/deliver/...
 ```
 
 They pull a tiny busybox image pinned by digest
