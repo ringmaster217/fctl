@@ -19,8 +19,9 @@ const (
 
 // globalFlags holds the persistent flags shared by every command.
 type globalFlags struct {
-	factory string
-	output  string
+	factory  string
+	output   string
+	stateDir string
 }
 
 func buildVersion() string {
@@ -68,12 +69,14 @@ for init, files in the way), 2 usage or internal error.`,
 	pf := cmd.PersistentFlags()
 	pf.StringVar(&gf.factory, "factory", "", "factory directory (default: nearest parent directory holding factory.yaml)")
 	pf.StringVar(&gf.output, "output", outputText, "output format: text or json")
+	pf.StringVar(&gf.stateDir, "state-dir", "", "where fctl keeps runs, secrets and tokens (default: $FCTL_STATE_DIR or ~/.fctl)")
 	_ = cmd.RegisterFlagCompletionFunc("output", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 		return []string{outputText, outputJSON}, cobra.ShellCompDirectiveNoFileComp
 	})
 	cmd.AddCommand(newInitCmd(gf))
 	cmd.AddCommand(newValidateCmd(gf))
 	cmd.AddCommand(newGraphCmd(gf))
+	cmd.AddCommand(newSecretsCmd(gf))
 	return cmd, gf
 }
 
