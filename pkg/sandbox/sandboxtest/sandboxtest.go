@@ -1,0 +1,251 @@
+// Package sandboxtest holds interface tests every sandbox backend must pass.
+// The Docker backend runs them behind the docker build tag; the fake backend
+// runs them on every push. Tests that need real isolation (limits, users,
+// capabilities) live with the Docker backend.
+package sandboxtest
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ringmaster217/fctl/pkg/sandbox"
+)
+
+// Config describes the backend under test.
+type Config struct {
+	New   func(t *testing.T) sandbox.Backend
+	Image string // must contain sh, cat, echo, ls and test
+	// VolumeExists reports whether a volume exists, for the sweep test.
+	VolumeExists func(t *testing.T, b sandbox.Backend, name string) bool
+}
+
+// Run runs every interface test.
+func Run(t *testing.T, cfg Config) {
+	t.Run("RunOnceExitCodeAndStreams", func(t *testing.T) { runOnce(t, cfg) })
+	t.Run("RunOnceStdin", func(t *testing.T) { runOnceStdin(t, cfg) })
+	t.Run("VolumeSharedBetweenContainers", func(t *testing.T) { volumes(t, cfg) })
+	t.Run("ExecStreamingAndEnv", func(t *testing.T) { execStreaming(t, cfg) })
+	t.Run("CopyRoundTrip", func(t *testing.T) { copyRoundTrip(t, cfg) })
+	t.Run("Sweep", func(t *testing.T) { sweep(t, cfg) })
+}
+
+func ctx(t *testing.T) context.Context {
+	c, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	t.Cleanup(cancel)
+	return c
+}
+
+// runID returns a unique run ID for a test's containers and volumes.
+func runID(*testing.T) string {
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	return "test" + hex.EncodeToString(b[:])
+}
+
+func setup(t *testing.T, cfg Config) (sandbox.Backend, string, string) {
+	b := cfg.New(t)
+	id := runID(t)
+	vol := sandbox.VolumeName(id, "ws")
+	if err := b.CreateVolume(ctx(t), sandbox.Volume{Name: vol, RunID: id}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = b.Sweep(context.Background(), id) })
+	return b, id, vol
+}
+
+func runOnce(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	var out, errb bytes.Buffer
+	code, err := b.RunOnce(ctx(t), sandbox.Spec{
+		RunID: id, Role: sandbox.RoleUtility, Image: cfg.Image,
+		Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}},
+		Env:    map[string]string{"GREETING": "hi"},
+		Cmd:    []string{"sh", "-c", `echo "$GREETING out"; echo err >&2; exit 3`},
+	}, sandbox.Streams{Stdout: &out, Stderr: &errb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code != 3 {
+		t.Errorf("exit code %d, want 3", code)
+	}
+	if out.String() != "hi out\n" || errb.String() != "err\n" {
+		t.Errorf("stdout %q stderr %q", out.String(), errb.String())
+	}
+}
+
+func runOnceStdin(t *testing.T, cfg Config) {
+	b, id, _ := setup(t, cfg)
+	var out bytes.Buffer
+	code, err := b.RunOnce(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleUtility, Image: cfg.Image, Cmd: []string{"cat"}},
+		sandbox.Streams{Stdin: strings.NewReader("from stdin\n"), Stdout: &out})
+	if err != nil || code != 0 || out.String() != "from stdin\n" {
+		t.Errorf("code %d err %v out %q", code, err, out.String())
+	}
+}
+
+func volumes(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	m := []sandbox.Mount{{Volume: vol, Target: "/workspace"}}
+	if code, err := b.RunOnce(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleClone, Image: cfg.Image, Mounts: m,
+		Cmd: []string{"sh", "-c", "mkdir -p /workspace/repo && echo data > /workspace/repo/f"}}, sandbox.Streams{}); err != nil || code != 0 {
+		t.Fatalf("write: %d %v", code, err)
+	}
+	var out bytes.Buffer
+	if code, err := b.RunOnce(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleUtility, Image: cfg.Image, Mounts: m, WorkDir: "/workspace/repo",
+		Cmd: []string{"cat", "f"}}, sandbox.Streams{Stdout: &out}); err != nil || code != 0 || out.String() != "data\n" {
+		t.Errorf("read: %d %v %q", code, err, out.String())
+	}
+}
+
+func execStreaming(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	sb, err := b.Start(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleAgent, Image: cfg.Image,
+		Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}}, Env: map[string]string{"BASE": "b"}, WorkDir: "/workspace"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sb.Remove(context.Background()) }()
+	pr, pw := io.Pipe()
+	lines := make(chan string, 10)
+	go func() {
+		buf := make([]byte, 256)
+		for {
+			n, err := pr.Read(buf)
+			if n > 0 {
+				lines <- string(buf[:n])
+			}
+			if err != nil {
+				close(lines)
+				return
+			}
+		}
+	}()
+	done := make(chan struct{})
+	var code int
+	var execErr error
+	go func() {
+		code, execErr = sb.Exec(ctx(t), sandbox.ExecRequest{
+			Cmd:     []string{"sh", "-c", `echo "first $BASE $EXTRA"; sleep 1; echo second; touch marker; test -f /workspace/marker && echo in-workspace; exit 4`},
+			Env:     map[string]string{"EXTRA": "e"},
+			Streams: sandbox.Streams{Stdout: pw},
+		})
+		_ = pw.Close()
+		close(done)
+	}()
+	select {
+	case l := <-lines:
+		if !strings.HasPrefix(l, "first b e\n") {
+			t.Errorf("first chunk %q", l)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatal("no streamed output before the command finished")
+	}
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("exec did not finish")
+	}
+	var rest strings.Builder
+	for l := range lines {
+		rest.WriteString(l)
+	}
+	if execErr != nil || code != 4 {
+		t.Errorf("code %d err %v", code, execErr)
+	}
+	if !strings.HasPrefix(rest.String(), "second\n") || !strings.HasSuffix(rest.String(), "in-workspace\n") {
+		t.Errorf("rest %q", rest.String())
+	}
+	var out bytes.Buffer
+	if code, err := sb.Exec(ctx(t), sandbox.ExecRequest{Cmd: []string{"cat"}, Streams: sandbox.Streams{Stdin: strings.NewReader("piped"), Stdout: &out}}); err != nil || code != 0 || out.String() != "piped" {
+		t.Errorf("stdin exec: %d %v %q", code, err, out.String())
+	}
+	if code, _ := sb.Exec(ctx(t), sandbox.ExecRequest{Cmd: []string{"definitely-not-a-command-xyz"}}); code == 0 {
+		t.Error("missing command exited 0")
+	}
+}
+
+func copyRoundTrip(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	sb, err := b.Start(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleAgent, Image: cfg.Image, Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sb.Remove(context.Background()) }()
+	tr, err := sandbox.Tar([]sandbox.File{{Path: "dir/a.txt", Data: []byte("alpha")}, {Path: "dir/sub/b.sh", Data: []byte("#!/bin/sh\necho b\n"), Mode: 0o755}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sb.CopyIn(ctx(t), "/workspace", tr); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if code, err := sb.Exec(ctx(t), sandbox.ExecRequest{Cmd: []string{"sh", "-c", "cat /workspace/dir/a.txt; /workspace/dir/sub/b.sh; test -w /workspace/dir/a.txt && echo w"}, Streams: sandbox.Streams{Stdout: &out}}); err != nil || code != 0 {
+		t.Fatalf("exec: %d %v", code, err)
+	}
+	if out.String() != "alphab\nw\n" {
+		t.Errorf("got %q", out.String())
+	}
+	rc, err := sb.CopyOut(ctx(t), "/workspace/dir/a.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := sandbox.ReadTarFile(rc, "a.txt", 0)
+	if err != nil || string(data) != "alpha" {
+		t.Errorf("CopyOut file: %q %v", data, err)
+	}
+	rc, err = sb.CopyOut(ctx(t), "/workspace/dir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err = sandbox.ReadTarFile(rc, "dir/sub/b.sh", 0)
+	if err != nil || !strings.Contains(string(data), "echo b") {
+		t.Errorf("CopyOut dir: %q %v", data, err)
+	}
+	if _, err := sb.CopyOut(ctx(t), "/workspace/missing"); err == nil {
+		t.Error("CopyOut of a missing path succeeded")
+	}
+	if err := sb.Remove(ctx(t)); err != nil {
+		t.Fatal(err)
+	}
+	if err := sb.Remove(ctx(t)); err != nil {
+		t.Errorf("second Remove: %v", err)
+	}
+}
+
+func sweep(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	other := runID(t) + "o"
+	otherVol := sandbox.VolumeName(other, "ws")
+	if err := b.CreateVolume(ctx(t), sandbox.Volume{Name: otherVol, RunID: other}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = b.Sweep(context.Background(), other) })
+	sb, err := b.Start(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleAgent, Image: cfg.Image, Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Sweep(ctx(t), id); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.VolumeExists(t, b, vol) {
+		t.Error("swept volume still exists")
+	}
+	if !cfg.VolumeExists(t, b, otherVol) {
+		t.Error("sweep removed another run's volume")
+	}
+	if _, err := sb.Exec(ctx(t), sandbox.ExecRequest{Cmd: []string{"true"}}); err == nil {
+		t.Error("exec in a swept sandbox succeeded")
+	}
+	if err := sb.Remove(ctx(t)); err != nil {
+		t.Errorf("Remove after sweep: %v", err)
+	}
+	if err := b.RemoveVolume(ctx(t), "fctl-never-existed"); err != nil {
+		t.Errorf("RemoveVolume of a missing volume: %v", err)
+	}
+}
