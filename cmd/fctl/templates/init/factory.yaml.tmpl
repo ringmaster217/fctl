@@ -13,10 +13,11 @@ workerDefaults:
   harness:
     # Claude Code is the only harness fctl v1 runs.
     type: {{.Harness}}
-    # {{.ModelName}} is the default because the foreman does multi-step coding
-    # work and, once you add a blueprint, also decides where tasks go next. For
-    # faster, cheaper runs use {{.FasterModel}} ({{.FasterModelName}}). fctl
-    # passes the ID to Claude Code as written and does not check it.
+    # {{.ModelName}} is the default: it handles the foreman's multi-step
+    # coding work well at a lower cost and latency than the largest model.
+    # For harder tasks, or for routing decisions once you add a blueprint,
+    # use {{.StrongerModel}} ({{.StrongerModelName}}). fctl passes the ID to
+    # Claude Code as written and does not check it.
     model: {{.Model}}
   # Every worker runs in runners/{{.Runner}}.yaml unless it names another runner.
   runner: {{.Runner}}

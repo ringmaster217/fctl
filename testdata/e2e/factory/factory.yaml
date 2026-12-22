@@ -13,11 +13,12 @@ workerDefaults:
   harness:
     # Claude Code is the only harness fctl v1 runs.
     type: claude-code
-    # Claude Opus 5.5 is the default because the foreman does multi-step coding
-    # work and, once you add a blueprint, also decides where tasks go next. For
-    # faster, cheaper runs use claude-sonnet-5-5 (Claude Sonnet 5.5). fctl
-    # passes the ID to Claude Code as written and does not check it.
-    model: claude-opus-5-5
+    # Claude Sonnet 5.5 is the default: it handles the foreman's multi-step
+    # coding work well at a lower cost and latency than the largest model.
+    # For harder tasks, or for routing decisions once you add a blueprint,
+    # use claude-opus-5-5 (Claude Opus 5.5). fctl passes the ID to
+    # Claude Code as written and does not check it.
+    model: claude-sonnet-5-5
   # Every worker runs in runners/linux.yaml unless it names another runner.
   runner: linux
 x-fctl:

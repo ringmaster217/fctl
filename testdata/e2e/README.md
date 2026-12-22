@@ -43,9 +43,9 @@ FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_GITHUB_TOKEN=github_pat_... make
 
 `CLAUDE_CODE_OAUTH_TOKEN` and `GH_TOKEN` or `GITHUB_TOKEN` work too.
 `FCTL_E2E_CI_TIMEOUT` (default `15m`) bounds the wait for the pull request's
-checks. `FCTL_E2E_MODEL` (default `claude-sonnet-5-5`) is the model the runs
-use: the test sets it in its temporary copy of the factory, in place of the
-Opus default `fctl init` writes, and leaves `factory/` as it is.
+checks. The runs use the model `fctl init` writes (`claude-sonnet-5-5`).
+`FCTL_E2E_MODEL` overrides it in the test's temporary copy of the factory,
+leaving `factory/` as it is.
 
 ### In GitHub Actions
 

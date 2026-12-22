@@ -30,11 +30,12 @@ workerDefaults:
   harness:
     # Claude Code is the only harness fctl v1 runs.
     type: claude-code
-    # Claude Opus 5.5 is the default because the foreman does multi-step coding
-    # work and, once you add a blueprint, also decides where tasks go next. For
-    # faster, cheaper runs use claude-sonnet-5-5 (Claude Sonnet 5.5). fctl
-    # passes the ID to Claude Code as written and does not check it.
-    model: claude-opus-5-5
+    # Claude Sonnet 5.5 is the default: it handles the foreman's multi-step
+    # coding work well at a lower cost and latency than the largest model.
+    # For harder tasks, or for routing decisions once you add a blueprint,
+    # use claude-opus-5-5 (Claude Opus 5.5). fctl passes the ID to
+    # Claude Code as written and does not check it.
+    model: claude-sonnet-5-5
   # Every worker runs in runners/linux.yaml unless it names another runner.
   runner: linux
 x-fctl:
@@ -120,7 +121,7 @@ After writing, `init` validates the directory like `fctl validate` does. Errors 
 
 ## Defaults and why
 
-- **Model `claude-opus-5-5`** (Claude Opus 5.5). The foreman does all the coding work and, once you add a blueprint, makes the routing and gate decisions, which is where model capability matters most. For faster, cheaper runs set `claude-sonnet-5-5`. fctl does not check model IDs; a typo fails when Claude Code runs.
+- **Model `claude-sonnet-5-5`** (Claude Sonnet 5.5). The foreman does all the coding work, and Sonnet handles multi-step coding well at a lower cost and latency than the largest model. For harder tasks, or once a blueprint makes the foreman decide routing and gates, where capability matters most, set `claude-opus-5-5` (Claude Opus 5.5). fctl does not check model IDs; a typo fails when Claude Code runs.
 - **Harness `claude-code`**, the only harness fctl v1 runs.
 - **Docker image `node:24-trixie`**. The full (not slim) Node.js image has git, curl and a C toolchain for most projects' setup, and glibc, which the Claude Code binary fctl brings needs (see [sandbox.md](sandbox.md#what-a-runner-image-must-contain)). Its `node` user has uid 1000, the user fctl runs every container as. The tag pins Node.js 24 (an LTS line) and Debian 13 (trixie). For repeatable runs pin a digest (`node:24-trixie@sha256:...`) or use your project's own image.
 - **Delivery `draft-pr`**, set under `x-fctl.delivery.default`, so a person reviews every change; see [x-fctl.md](x-fctl.md).

@@ -25,12 +25,12 @@ const (
 	// initSchemaVersion is the spec version fctl init writes.
 	// TestInitDefaults checks it is one schemas.Versions() supports.
 	initSchemaVersion = "0.2.0"
-	// initModel is the default model: Claude Opus 5.5.
-	initModel     = "claude-opus-5-5"
-	initModelName = "Claude Opus 5.5"
-	// initFasterModel is named in the comment as the faster, cheaper choice.
-	initFasterModel     = "claude-sonnet-5-5"
-	initFasterModelName = "Claude Sonnet 5.5"
+	// initModel is the default model: Claude Sonnet 5.5.
+	initModel     = "claude-sonnet-5-5"
+	initModelName = "Claude Sonnet 5.5"
+	// initStrongerModel is named in the comment as the choice for harder work.
+	initStrongerModel     = "claude-opus-5-5"
+	initStrongerModelName = "Claude Opus 5.5"
 	// initDockerImage is the default runner image.
 	initDockerImage = "node:24-trixie"
 	initRunner      = "linux"   // runners/linux.yaml
@@ -51,8 +51,8 @@ var initTemplates = template.Must(template.New("init").
 // initData is what the templates read.
 type initData struct {
 	SchemaVersion, Name, Owner, Repo, CodeForge string
-	Harness, Model, ModelName, FasterModel      string
-	FasterModelName, Runner, DockerImage        string
+	Harness, Model, ModelName, StrongerModel    string
+	StrongerModelName, Runner, DockerImage      string
 	Delivery                                    string // string(spec.DefaultDeliveryMode)
 	OtherModes                                  string // the other configurable modes, ", "-joined
 }
@@ -134,7 +134,7 @@ func renderInit(owner, repo, name string) ([]initOutFile, error) {
 		SchemaVersion: initSchemaVersion, Name: name, Owner: owner, Repo: repo,
 		CodeForge: initCodeForge, Harness: harness.ClaudeCode,
 		Model: initModel, ModelName: initModelName,
-		FasterModel: initFasterModel, FasterModelName: initFasterModelName,
+		StrongerModel: initStrongerModel, StrongerModelName: initStrongerModelName,
 		Runner: initRunner, DockerImage: initDockerImage,
 		Delivery:   string(spec.DefaultDeliveryMode),
 		OtherModes: strings.Join(other, ", "),

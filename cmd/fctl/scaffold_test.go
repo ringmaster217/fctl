@@ -212,7 +212,7 @@ func TestInitDefaults(t *testing.T) {
 		t.Errorf("schema version %s is not supported", initSchemaVersion)
 	}
 	re := regexp.MustCompile(`^claude-[a-z]+-[0-9]+(-[0-9]+)?$`)
-	for _, m := range []string{initModel, initFasterModel} {
+	for _, m := range []string{initModel, initStrongerModel} {
 		if !re.MatchString(m) {
 			t.Errorf("model %q has an unexpected shape (no date suffix)", m)
 		}
