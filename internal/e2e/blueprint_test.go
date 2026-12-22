@@ -238,9 +238,22 @@ func TestBlueprintEndToEnd(t *testing.T) {
 		}
 	})
 
-	// 1. No terminal: the run stops at schema_signoff and exits 3.
+	// Each README step builds on the one before: once one fails, the rest
+	// skip instead of failing again on the same run. The xfctl run goes on.
 	var id string
-	t.Run("pause", func(t *testing.T) {
+	ok := true
+	step := func(name string, f func(t *testing.T)) {
+		t.Run(name, func(t *testing.T) {
+			if !ok {
+				t.Skip("an earlier README step failed")
+			}
+			defer func() { ok = !t.Failed() }() // also after t.Fatal
+			f(t)
+		})
+	}
+
+	// 1. No terminal: the run stops at schema_signoff and exits 3.
+	step("pause", func(t *testing.T) {
 		s, code, stderr := e.command(t, "run", "--timeout", bpTimeout, bpTask)
 		id = s.Run.ID
 		k.track(t, s)
@@ -249,12 +262,9 @@ func TestBlueprintEndToEnd(t *testing.T) {
 				code, s.Run.Status, s.Run.Gate, s.Run.Stage, s.Run.Reason, s.Run.Error, tail(stderr, 20), e.decisions(t, id))
 		}
 	})
-	if id == "" {
-		t.Fatal("the first run did not start")
-	}
 
 	// 2. A revise answer sends the run back to spec, which pauses again.
-	t.Run("revise", func(t *testing.T) {
+	step("revise", func(t *testing.T) {
 		s, code, stderr := e.command(t, "runs", "resume", id, "--answer",
 			"revise: say in the spec what median returns for an empty list")
 		k.track(t, s)
@@ -268,7 +278,7 @@ func TestBlueprintEndToEnd(t *testing.T) {
 	})
 
 	// 3. Approve, kill fctl as implement starts, and resume after the crash.
-	t.Run("crash", func(t *testing.T) {
+	step("crash", func(t *testing.T) {
 		e.resumeAndKill(t, id, "implement", "--answer", "approved")
 		s, code, stderr := e.command(t, "runs", "resume", id)
 		k.track(t, s)
@@ -280,7 +290,7 @@ func TestBlueprintEndToEnd(t *testing.T) {
 
 	// 4. The path, the draft pull request and its checks, and the handoff
 	// report linking it.
-	t.Run("path", func(t *testing.T) {
+	step("path", func(t *testing.T) {
 		path := e.path(t, id)
 		want := []string{"triage", "spec", "spec", "implement", "handoff"}
 		if got := finished(path, ""); !slices.Equal(got, want) {
@@ -292,7 +302,7 @@ func TestBlueprintEndToEnd(t *testing.T) {
 			}
 		}
 	})
-	t.Run("pull-request", func(t *testing.T) {
+	step("pull-request", func(t *testing.T) {
 		out, errs, code := e.fctlSplit(t, "", "--output", "json", "runs", "show", id)
 		if code != 0 {
 			t.Fatalf("runs show: exit %d\n%s", code, errs)

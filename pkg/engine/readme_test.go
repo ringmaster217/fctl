@@ -34,7 +34,7 @@ func readmeEnv(t *testing.T, rt *router.Fake, gates GateResponder, xfctl string)
 		"factory.yaml":                  factoryYAML + xfctl + "blueprint:\n" + bp,
 		"workers/task-worker/worker.md": "---\nworkerRole: implement\n---\nYou do the work you are given.\n",
 	})
-	e.engine.Router = func(llm.Completer, router.Config) router.Router { return rt }
+	e.engine.Router = func(m llm.Completer, _ router.Config) router.Router { return modelRouter{m, rt} }
 	e.engine.Gates = gates
 	return e
 }

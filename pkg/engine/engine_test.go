@@ -17,6 +17,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/harness"
 	hfake "github.com/ringmaster217/fctl/pkg/harness/fake"
 	"github.com/ringmaster217/fctl/pkg/llm"
+	"github.com/ringmaster217/fctl/pkg/router"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/sandbox/fake"
 	"github.com/ringmaster217/fctl/pkg/secrets"
@@ -86,6 +87,37 @@ type boxedModel struct {
 }
 
 func (m boxedModel) Close(ctx context.Context) error { return m.sb.Remove(ctx) }
+
+// Complete fails once the utility container is gone, as the real
+// completer's exec does.
+func (m boxedModel) Complete(ctx context.Context, req llm.Request) (llm.Response, error) {
+	if _, err := m.sb.Exec(ctx, sandbox.ExecRequest{Cmd: []string{"true"}}); err != nil {
+		return llm.Response{}, err
+	}
+	return m.fakeModel.Complete(ctx, req)
+}
+
+// modelRouter asks the run's model before each decision, as the real
+// router does, so a test fails when the router's utility container is
+// gone.
+type modelRouter struct {
+	m llm.Completer
+	router.Router
+}
+
+func (r modelRouter) Choose(ctx context.Context, d router.EdgeDecision) (router.Choice, error) {
+	if _, err := r.m.Complete(ctx, llm.Request{}); err != nil {
+		return router.Choice{}, err
+	}
+	return r.Router.Choose(ctx, d)
+}
+
+func (r modelRouter) GateOpens(ctx context.Context, d router.GateDecision) (router.Verdict, error) {
+	if _, err := r.m.Complete(ctx, llm.Request{}); err != nil {
+		return router.Verdict{}, err
+	}
+	return r.Router.GateOpens(ctx, d)
+}
 
 func write(t *testing.T, root string, files map[string]string) {
 	t.Helper()

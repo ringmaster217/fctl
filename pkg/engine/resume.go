@@ -123,6 +123,7 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 		OutDir: q.OutDir, Stage: q.Stage, StartAt: q.StartAt, Skip: q.Skip, Timeout: total, KeepSandbox: opts.KeepSandbox || rec.KeepSandbox, RunID: rec.ID}
 	r := &run{e: e, req: req, rec: rec, stored: true, resume: st, answer: opts.Answer, usageDone: rec.Usage,
 		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
+	defer r.closeModel(ctx)
 	p, err := e.plan(ctx, r, req)
 	if err != nil {
 		return nil, err

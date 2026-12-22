@@ -238,6 +238,7 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	r := &run{e: e, req: req, rec: &store.Run{ID: runID, Task: req.Task, TaskSource: req.TaskSource, Status: store.StatusRunning,
 		StartedAt: e.now().UTC(), KeepSandbox: req.KeepSandbox, FactoryDir: req.FactoryDir},
 		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
+	defer r.closeModel(ctx)
 
 	p, err := e.plan(ctx, r, req)
 	if err != nil {

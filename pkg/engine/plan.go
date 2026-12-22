@@ -253,10 +253,13 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 			return nil, errors.New("no model backend")
 		}
 		m, err := e.Model(ctx, r.rec.ID, p.root.runner, token)
-		if err == nil {
-			r.model = m
+		if err != nil {
+			return nil, err
 		}
-		return m, err
+		// The run keeps the model for its router and closes it when it
+		// ends; preflight gets a view it cannot close.
+		r.model = m
+		return keepOpen{m}, nil
 	}}
 	report := pre.Run(ctx, auth.Request{Claude: p.root.token, ClaudeErr: p.root.tokErr, GitHub: e.GitHubToken != "" && e.Forge != nil,
 		Repos: p.repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: secretNames})
@@ -343,4 +346,18 @@ func (e *Engine) targetPR(ctx context.Context, p *plan) error {
 		}
 	}
 	return nil
+}
+
+// keepOpen hides a completer's Close, so preflight, which closes the
+// completer it is given, leaves the run's utility container running for the
+// router.
+type keepOpen struct{ llm.Completer }
+
+// closeModel gives back the run's utility container, if preflight started
+// one. It runs however the run ends, --keep-sandbox included.
+func (r *run) closeModel(ctx context.Context) {
+	if c, ok := r.model.(interface{ Close(context.Context) error }); ok {
+		_ = c.Close(context.WithoutCancel(ctx))
+	}
+	r.model = nil
 }
