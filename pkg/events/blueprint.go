@@ -246,6 +246,8 @@ type RunResumedData struct {
 	// FactoryChanged is set when --allow-factory-change let a run resume
 	// on a changed factory.
 	FactoryChanged bool `json:"factoryChanged,omitempty"`
+	// Blueprint is set when the run walks a blueprint (RunStartedData).
+	Blueprint bool `json:"blueprint,omitempty"`
 }
 
 func (d RunResumedData) mapStrings(func(string) string) Data { return d }

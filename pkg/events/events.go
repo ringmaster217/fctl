@@ -128,6 +128,9 @@ type RunStartedData struct {
 	Mode       string `json:"mode"`
 	ModeSource string `json:"modeSource"`
 	Task       string `json:"task"`
+	// Blueprint is set when the run walks the factory's blueprint (rather
+	// than running one worker).
+	Blueprint bool `json:"blueprint,omitempty"`
 }
 
 func (d RunStartedData) mapStrings(f func(string) string) Data {

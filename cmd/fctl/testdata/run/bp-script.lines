@@ -1,0 +1,62 @@
+run 1test00 started: worker foreman, delivery draft-pr (default)
+preflight: started
+preflight: done
+stage implement started (inline, worker foreman)
+[implement] clone: started
+[implement] clone: done (1 repository)
+[implement] setup: started
+[implement] setup 1 | installing
+[implement] setup: done (1 command)
+[implement] agent: started
+[implement] result (result.json): Started on it.
+[implement] agent: done
+[implement] commit: started
+[implement] commit: done (1 of 1 repository changed)
+stage implement finished: Started on it. [code changed]
+[implement] deliver: started
+[implement] delivery: opened https://github.com/acme/widget/pull/1
+[implement] deliver: done (opened)
+stage test started (script)
+[test] clone: started
+[test] clone: done (1 repository)
+[test] setup: started
+[test] setup 1 | installing
+[test] setup: done (1 command)
+[test] script | README.md
+[test] script | test.sh
+[test] script | wip.txt
+[test] script | checking
+[test] script exited 1
+stage test finished: The script exited 1.
+route test → implement: the script exited 1
+stage implement started (inline, worker foreman, visit 2)
+[implement] clone: started
+[implement] clone: done (1 repository)
+[implement] setup: started
+[implement] setup 1 | installing
+[implement] setup: done (1 command)
+[implement] agent: started
+[implement] session: resumed s-wip.txt
+[implement] result (result.json): Fixed it.
+[implement] agent: done
+[implement] commit: started
+[implement] commit: done (1 of 1 repository changed)
+stage implement finished: Fixed it. [code changed]
+[implement] deliver: started
+[implement] delivery: pushed https://github.com/acme/widget/pull/1
+[implement] deliver: done (pushed)
+stage test started (script, visit 2)
+[test] clone: started
+[test] clone: done (1 repository)
+[test] setup: started
+[test] setup 1 | installing
+[test] setup: done (1 command)
+[test] script | README.md
+[test] script | fixed.txt
+[test] script | test.sh
+[test] script | wip.txt
+[test] script | checking
+[test] script exited 0
+stage test finished: The script exited 0.
+route test → end: the script exited 0
+run 1test00 succeeded · 58k tokens · $0.07

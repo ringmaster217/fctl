@@ -156,7 +156,7 @@ func TestRunsErrors(t *testing.T) {
 		{[]string{"runs", "show", "0"}, 2, "matches several runs"},
 		{[]string{"runs", "logs", "0b", "--raw"}, 1, "has no transcript"},
 		{[]string{"runs", "logs", "0a", "--raw", "-f"}, 2, "cannot be used together"},
-		{[]string{"runs", "list", "--status", "done"}, 2, "use running, succeeded"},
+		{[]string{"runs", "list", "--status", "done"}, 2, "use running, awaiting_gate, succeeded"},
 		{[]string{"runs", "show"}, 2, "accepts 1 arg"},
 	} {
 		code, _, errs := runIn(t, "", append([]string{"--state-dir", dir}, c.args...)...)

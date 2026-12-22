@@ -102,10 +102,16 @@ func tokens(n int64) string {
 }
 
 // lineView prints one line per event (when the output is not a terminal).
-type lineView struct{ w io.Writer }
+type lineView struct {
+	w  io.Writer
+	ri *runInfo
+}
 
 func (v *lineView) event(ev events.Event) {
-	if s := describe(ev); s != "" {
+	if v.ri == nil {
+		v.ri = newRunInfo()
+	}
+	if s := v.ri.line(ev); s != "" {
 		_, _ = fmt.Fprintln(v.w, s)
 	}
 }
@@ -125,27 +131,40 @@ func (v *jsonView) event(ev events.Event) {
 func (v *jsonView) done() {}
 
 // liveView keeps a status line at the bottom of the terminal, redrawn in
-// place, and prints phase changes, messages and the outcome above it.
+// place, and prints phase changes, messages and the outcome above it. In a
+// blueprint run the status line shows the stage path so far and each
+// running stage (several for a parallel scope) with its phase.
 type liveView struct {
 	w     io.Writer
 	now   func() time.Time
 	mu    sync.Mutex
 	start time.Time
 	id    string
-	phase string
 	tool  string
-	usage events.Usage
+	phase string
+	ri    *runInfo
+	st    *stageStatus
+	final *events.Usage
 	stop  chan struct{}
 	wg    sync.WaitGroup
 	frame int
 }
 
 func newLiveView(w io.Writer, now func() time.Time) *liveView {
-	v := &liveView{w: w, now: now, start: now(), stop: make(chan struct{})}
+	return startLiveView(w, now, 200*time.Millisecond)
+}
+
+// startLiveView returns a live view that redraws every tick; 0 redraws
+// only on events (for tests).
+func startLiveView(w io.Writer, now func() time.Time, tick time.Duration) *liveView {
+	v := &liveView{w: w, now: now, start: now(), stop: make(chan struct{}), ri: newRunInfo(), st: newStageStatus()}
+	if tick <= 0 {
+		return v
+	}
 	v.wg.Add(1)
 	go func() {
 		defer v.wg.Done()
-		t := time.NewTicker(200 * time.Millisecond)
+		t := time.NewTicker(tick)
 		defer t.Stop()
 		for {
 			select {
@@ -163,21 +182,34 @@ func newLiveView(w io.Writer, now func() time.Time) *liveView {
 
 var spinner = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 
-// draw rewrites the status line. v.mu is held.
-func (v *liveView) draw() {
-	v.frame++
+// status is the status line's text. v.mu is held.
+func (v *liveView) status() string {
 	parts := []string{spinner[v.frame%len(spinner)]}
 	if v.id != "" {
 		parts = append(parts, v.id)
 	}
-	if v.phase != "" {
+	if v.ri.blueprint {
+		if s := v.st.text(v.ri); s != "" {
+			parts = append(parts, s)
+		}
+	} else if v.phase != "" {
 		parts = append(parts, v.phase)
 	}
 	if v.tool != "" {
 		parts = append(parts, oneLine(v.tool, 60))
 	}
-	parts = append(parts, v.now().Sub(v.start).Round(time.Second).String(), usageText(v.usage))
-	_, _ = fmt.Fprintf(v.w, "\r\x1b[K%s", strings.Join(parts, " · "))
+	u := v.st.usage()
+	if v.final != nil {
+		u = *v.final
+	}
+	parts = append(parts, v.now().Sub(v.start).Round(time.Second).String(), usageText(u))
+	return strings.Join(parts, " · ")
+}
+
+// draw rewrites the status line. v.mu is held.
+func (v *liveView) draw() {
+	v.frame++
+	_, _ = fmt.Fprintf(v.w, "\r\x1b[K%s", v.status())
 }
 
 // println prints a permanent line above the status line. v.mu is held.
@@ -192,18 +224,27 @@ func (v *liveView) event(ev events.Event) {
 	if v.id == "" {
 		v.id = events.ShortID(ev.RunID)
 	}
+	v.st.observe(ev)
+	line := v.ri.line(ev)
+	who := ""
+	if name := v.ri.stages[attemptOf(ev)]; v.ri.blueprint && name != "" {
+		who = name + ": "
+	}
 	switch d := ev.Data.(type) {
 	case events.PhaseData:
-		if ev.Type == events.PhaseStarted {
-			v.phase = string(d.Phase)
-			v.tool = ""
-		}
-		if ev.Type == events.PhaseStarted {
+		if ev.Type == events.PhaseStarted || ev.Type == events.PhaseFinished && v.ri.blueprint {
+			// A blueprint run's status line shows each stage's phase; the
+			// lines above it are the stages, decisions and deliveries.
+			if ev.Type == events.PhaseStarted {
+				v.phase = string(d.Phase)
+				v.tool = ""
+			}
+			v.draw()
 			return
 		}
 	case events.ToolData:
 		if ev.Type == events.ToolStarted {
-			v.tool = d.Name
+			v.tool = who + d.Name
 			if d.Input != "" {
 				v.tool += ": " + d.Input
 			}
@@ -213,18 +254,30 @@ func (v *liveView) event(ev events.Event) {
 		v.draw()
 		return
 	case events.UsageData:
-		v.usage = d.Usage
 		v.draw()
 		return
 	case events.OutputData:
-		v.tool = "setup: " + d.Command
+		v.tool = who + "setup: " + d.Command
 		v.draw()
 		return
+	case events.ScriptOutputData:
+		v.tool = who + "script: " + d.Line
+		v.draw()
+		return
+	case events.StageFinishedData, events.StageFailedData:
+		v.tool = ""
+	case events.ResultData:
+		if v.ri.blueprint {
+			// The stage's finished line carries its summary.
+			v.draw()
+			return
+		}
 	case events.RunFinishedData:
-		v.usage = d.Usage
+		u := d.Usage
+		v.final = &u
 	}
-	if s := describe(ev); s != "" {
-		v.println(s)
+	if line != "" {
+		v.println(line)
 	}
 }
 

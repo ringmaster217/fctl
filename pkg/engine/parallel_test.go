@@ -218,6 +218,7 @@ func TestParallelThreeJobsOneWriter(t *testing.T) {
 			t.Errorf("volume %s left behind", v)
 		}
 	}
+	e.dumpStore("parallel", rec.ID, "1fan000000000000")
 }
 
 func TestParallelFailingJobCancelsTheOthers(t *testing.T) {

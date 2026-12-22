@@ -69,8 +69,8 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 			var sts []store.Status
 			for _, s := range status {
 				st := store.Status(s)
-				if !slices.Contains([]store.Status{store.StatusRunning, store.StatusSucceeded, store.StatusFailed, store.StatusCancelled}, st) {
-					return fmt.Errorf("--status %q: use running, succeeded, failed or cancelled", s)
+				if !slices.Contains([]store.Status{store.StatusRunning, store.StatusAwaitingGate, store.StatusSucceeded, store.StatusFailed, store.StatusCancelled}, st) {
+					return fmt.Errorf("--status %q: use running, awaiting_gate, succeeded, failed or cancelled", s)
 				}
 				sts = append(sts, st)
 			}
@@ -103,7 +103,7 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 			return tw.Flush()
 		},
 	}
-	cmd.Flags().StringSliceVar(&status, "status", nil, "only runs with this status (running, succeeded, failed, cancelled; repeatable)")
+	cmd.Flags().StringSliceVar(&status, "status", nil, "only runs with this status (running, awaiting_gate, succeeded, failed, cancelled; repeatable)")
 	cmd.Flags().IntVar(&limit, "limit", 20, "show at most this many runs (0 for all)")
 	return cmd
 }
@@ -119,6 +119,10 @@ func outcome(r *store.Run) string {
 	switch {
 	case r.Status == store.StatusFailed && r.Reason != "":
 		return r.Reason
+	case r.Status == store.StatusAwaitingGate:
+		return "gate " + r.Gate + " of " + r.Stage
+	case r.Status == store.StatusRunning && r.Stage != "":
+		return r.Stage + ": " + r.Phase
 	case r.Status == store.StatusRunning:
 		return r.Phase
 	case len(r.Delivery.PRs) > 0:
@@ -201,9 +205,17 @@ func newRunsShowCmd(gf *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var path *runPath
+			setupLog := store.ArtifactSetupLog
+			if r.Blueprint {
+				// Phases repeat per stage attempt; the path shows those.
+				path = pathFromEvents(evs)
+				evs = slices.DeleteFunc(slices.Clone(evs), func(ev events.Event) bool { return attemptOf(ev) != 0 })
+				setupLog = failedSetupLog(r, path)
+			}
 			phases := phaseTimings(evs)
 			var setup []string
-			if rc, err := st.OpenArtifact(ctx, r.ID, store.ArtifactSetupLog); err == nil {
+			if rc, err := st.OpenArtifact(ctx, r.ID, setupLog); setupLog != "" && err == nil {
 				setup = tailLines(rc, 10)
 				_ = rc.Close()
 			}
@@ -216,15 +228,33 @@ func newRunsShowCmd(gf *globalFlags) *cobra.Command {
 				if arts == nil {
 					arts = []store.ArtifactInfo{}
 				}
-				return writeJSON(out, map[string]any{"run": r, "phases": phases, "setupTail": setup, "artifacts": arts})
+				doc := map[string]any{"run": r, "phases": phases, "setupTail": setup, "artifacts": arts}
+				if path != nil {
+					doc["path"] = path
+				}
+				return writeJSON(out, doc)
 			}
-			writeRunText(out, r, phases, setup, arts)
+			writeRunText(out, r, phases, setup, arts, path)
 			return nil
 		},
 	}
 }
 
-func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []string, arts []store.ArtifactInfo) {
+// failedSetupLog names the setup log of the stage attempt whose setup
+// failed the run; "" when none did.
+func failedSetupLog(r *store.Run, p *runPath) string {
+	if r.Reason != "setup-failed" {
+		return ""
+	}
+	for i := len(p.Stages) - 1; i >= 0; i-- {
+		if sv := p.Stages[i]; sv.Reason == "setup-failed" {
+			return store.AttemptArtifact(sv.Attempt, sv.Stage, store.KindSetupLog)
+		}
+	}
+	return ""
+}
+
+func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []string, arts []store.ArtifactInfo, path *runPath) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	p("Run %s (%s)\n", r.ID, r.Status)
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
@@ -268,10 +298,18 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 		started += ", took " + d
 	}
 	row("Started:", started)
-	u := r.Usage
+	u, turns := r.Usage, r.Turns
+	if path != nil {
+		// A blueprint run's turns are its stages'; each stage lists its
+		// own session.
+		turns = 0
+		for _, sv := range path.Stages {
+			turns += sv.Turns
+		}
+	}
 	row("Usage:", fmt.Sprintf("%s tokens (%s in, %s out, %s cache read, %s cache write), $%.4f, %d turns",
-		tokens(u.Total()), tokens(u.InputTokens), tokens(u.OutputTokens), tokens(u.CacheReadTokens), tokens(u.CacheWriteTokens), u.CostUSD, r.Turns))
-	if r.SessionID != "" {
+		tokens(u.Total()), tokens(u.InputTokens), tokens(u.OutputTokens), tokens(u.CacheReadTokens), tokens(u.CacheWriteTokens), u.CostUSD, turns))
+	if r.SessionID != "" && path == nil {
 		row("Session:", r.SessionID)
 	}
 	if r.ResultSource != "" {
@@ -280,6 +318,11 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 			res += " (" + r.ResultNote + ")"
 		}
 		row("Result:", res)
+	}
+	if r.Status == store.StatusAwaitingGate && r.Gate != "" {
+		row("Waiting:", "gate "+r.Gate+" of stage "+r.Stage+" (fctl runs resume "+events.ShortID(r.ID)+" --answer ...)")
+	} else if r.Status == store.StatusRunning && r.Stage != "" {
+		row("Stage:", r.Stage)
 	}
 	if r.Reason != "" {
 		row("Reason:", r.Reason)
@@ -306,6 +349,9 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 			_, _ = fmt.Fprintf(tw, "  %s\t%s@%s\t-> %s\n", b.Repo, b.Branch, sha, work)
 		}
 		_ = tw.Flush()
+	}
+	if path != nil {
+		writePath(w, path)
 	}
 	if len(phases) > 0 {
 		p("\nPhases:\n")
@@ -351,8 +397,46 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 	}
 }
 
+// pickAttempt finds the stage attempt runs logs --stage/--attempt names:
+// attempt n, or stage's latest. It returns the attempt and its stage.
+func pickAttempt(r *store.Run, evs []events.Event, stage string, n int) (int, string, error) {
+	var names []string
+	found, name := 0, ""
+	for _, ev := range evs {
+		var at int
+		var st string
+		switch d := ev.Data.(type) {
+		case events.StageStartedData:
+			at, st = d.Attempt, d.Stage
+		default:
+			continue
+		}
+		if !slices.Contains(names, st) {
+			names = append(names, st)
+		}
+		if (stage == "" || st == stage) && (n == 0 || at == n) {
+			found, name = at, st
+		}
+	}
+	if found != 0 {
+		return found, name, nil
+	}
+	id := events.ShortID(r.ID)
+	switch {
+	case stage != "" && n != 0:
+		return 0, "", failed(fmt.Errorf("run %s has no attempt %d of stage %s", id, n, stage))
+	case n != 0:
+		return 0, "", failed(fmt.Errorf("run %s has no attempt %d", id, n))
+	case len(names) == 0:
+		return 0, "", failed(fmt.Errorf("no stage of run %s has started", id))
+	}
+	return 0, "", failed(fmt.Errorf("stage %s did not run in run %s (stages that ran: %s)", stage, id, strings.Join(names, ", ")))
+}
+
 func newRunsLogsCmd(gf *globalFlags) *cobra.Command {
 	var follow, raw bool
+	var stage string
+	var attempt int
 	cmd := &cobra.Command{
 		Use:   "logs <id>",
 		Short: "Show what a run's agent did: messages, tool calls and phases",
@@ -360,7 +444,11 @@ func newRunsLogsCmd(gf *globalFlags) *cobra.Command {
 tool calls, the result and the delivery, one line each. -f follows a running
 run until it ends. --raw prints the harness transcript instead (Claude Code's
 stream-json, with secrets redacted). With --output json each event is a JSON
-line.`,
+line.
+
+In a blueprint run, --stage <name> picks that stage's latest attempt and
+--attempt <n> a given one: the log shows only that attempt, and --raw prints
+its transcript.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -374,12 +462,31 @@ line.`,
 				return err
 			}
 			out := cmd.OutOrStdout()
+			pick := 0 // the attempt to show; 0 for all
+			transcript := store.ArtifactTranscript
+			if stage != "" || attempt != 0 {
+				if follow {
+					return errors.New("--stage and --attempt cannot be used with -f")
+				}
+				evs, err := st.Events(ctx, r.ID, 0)
+				if err != nil {
+					return err
+				}
+				n, name, err := pickAttempt(r, evs, stage, attempt)
+				if err != nil {
+					return err
+				}
+				pick, transcript = n, store.AttemptArtifact(n, name, store.KindTranscript)
+			}
 			if raw {
 				if follow {
 					return errors.New("--raw and -f cannot be used together")
 				}
-				rc, err := st.OpenArtifact(ctx, r.ID, store.ArtifactTranscript)
+				rc, err := st.OpenArtifact(ctx, r.ID, transcript)
 				if err != nil {
+					if pick != 0 {
+						return failed(fmt.Errorf("attempt %d of run %s has no transcript", pick, events.ShortID(r.ID)))
+					}
 					return failed(fmt.Errorf("run %s has no transcript", events.ShortID(r.ID)))
 				}
 				defer func() { _ = rc.Close() }()
@@ -398,7 +505,11 @@ line.`,
 				}
 				finished := false
 				for _, ev := range evs {
-					v.event(ev)
+					if pick == 0 || attemptOf(ev) == pick {
+						v.event(ev)
+					} else if lv, ok := v.(*logView); ok {
+						lv.observe(ev)
+					}
 					seq = ev.Seq
 					if ev.Type == events.RunFinished {
 						finished = true
@@ -420,6 +531,8 @@ line.`,
 	}
 	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "keep printing until the run ends")
 	cmd.Flags().BoolVar(&raw, "raw", false, "print the redacted harness transcript (stream-json)")
+	cmd.Flags().StringVar(&stage, "stage", "", "show only this stage's latest attempt (blueprint runs)")
+	cmd.Flags().IntVar(&attempt, "attempt", 0, "show only this stage attempt (blueprint runs)")
 	return cmd
 }
 
@@ -427,18 +540,35 @@ line.`,
 const logIndent = "          "
 
 // logView prints events with their time.
-type logView struct{ w io.Writer }
+type logView struct {
+	w  io.Writer
+	ri *runInfo
+}
 
 func (v *logView) event(ev events.Event) {
-	s := describe(ev)
+	if v.ri == nil {
+		v.ri = newRunInfo()
+	}
+	s := v.ri.line(ev)
 	if d, ok := ev.Data.(events.MessageData); ok {
 		// Logs show whole messages, continuation lines under the first.
 		s = d.Role + ": " + strings.ReplaceAll(strings.TrimSpace(d.Text), "\n", "\n"+logIndent)
+		if name := v.ri.stages[d.Attempt]; v.ri.blueprint && name != "" {
+			s = "[" + name + "] " + s
+		}
 	}
 	if s == "" {
 		return
 	}
 	_, _ = fmt.Fprintf(v.w, "%s  %s\n", ev.Time.In(displayLoc).Format("15:04:05"), s)
+}
+
+// observe learns from an event the log does not print.
+func (v *logView) observe(ev events.Event) {
+	if v.ri == nil {
+		v.ri = newRunInfo()
+	}
+	v.ri.observe(ev)
 }
 
 func (v *logView) done() {}

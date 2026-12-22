@@ -70,7 +70,8 @@ func flow(evs []events.Event) []string {
 }
 
 func childScript(summary string, file string) hfake.Script {
-	sc := hfake.Script{ResultJSON: `{"summary":"` + summary + `"}`, Result: harness.Result{SessionID: "child"}}
+	sc := hfake.Script{ResultJSON: `{"summary":"` + summary + `"}`, Result: harness.Result{SessionID: "child", Turns: 4,
+		Usage: events.Usage{InputTokens: 12_000, OutputTokens: 1_500, CacheReadTokens: 40_000, CostUSD: 0.0625}}}
 	if file != "" {
 		sc.Files = []hfake.File{{Path: file, Content: summary + "\n"}}
 	}
@@ -90,7 +91,7 @@ func TestReadmeBranches(t *testing.T) {
 		{
 			name: "spec with a revision",
 			rt: &router.Fake{Edges: map[string][]string{"triage": {"spec"}, "spec": {"spec", "implement"}},
-				Gates: map[string][]bool{"schema_signoff": {true, true}}},
+				Gates: map[string][]bool{"schema_signoff": {true, true}}, Usage: events.Usage{InputTokens: 900, OutputTokens: 30, CostUSD: 0.0012}},
 			answers: []string{"revise: make created_by non-null", "approved"},
 			scripts: []hfake.Script{childScript("Needs a spec: the schema changes.", ""), childScript("Spec v1: nullable column.", "spec.md"),
 				childScript("Spec v2: non-null column.", "spec.md"), childScript("Implemented; tests pass.", "main.go"), stage("Done: see the PR.", "f1")},
@@ -153,6 +154,9 @@ func TestReadmeBranches(t *testing.T) {
 				}
 			}
 			e.noLeftovers()
+			if c.name == "spec with a revision" {
+				e.dumpStore("readme", rec.ID, "1readme000000000")
+			}
 		})
 	}
 }

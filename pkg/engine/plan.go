@@ -202,7 +202,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 			return nil, err
 		}
 	} else {
-		r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task})
+		r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task, Blueprint: !p.single})
 	}
 	r.phase(ctx, events.PhasePreflight, 0)
 

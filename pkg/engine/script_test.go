@@ -92,6 +92,7 @@ func TestScriptStageLoopsUntilItPasses(t *testing.T) {
 	if e.backend.Live() != 0 {
 		t.Errorf("%d containers left", e.backend.Live())
 	}
+	e.dumpStore("script", rec.ID, "1test00000000000")
 }
 
 func TestScriptGateWithAny(t *testing.T) {

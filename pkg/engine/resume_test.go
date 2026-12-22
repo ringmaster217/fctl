@@ -99,6 +99,7 @@ func TestResumeAfterPause(t *testing.T) {
 	if !errors.Is(err, ErrPaused) {
 		t.Fatal(err)
 	}
+	e.dumpStore("paused", rec.ID, "1gate00000000000")
 	ctx := context.Background()
 	// Resuming without an answer, with nobody to ask, pauses again.
 	if _, err := e.engine.Resume(ctx, rec.ID, ResumeOptions{}); !errors.Is(err, ErrPaused) {
@@ -142,6 +143,7 @@ func TestResumeAfterPause(t *testing.T) {
 		t.Fatalf("requests %+v", reqs)
 	}
 	e.noLeftovers()
+	e.dumpStore("resumed", rec.ID, "1back00000000000")
 	// A succeeded run is not resumed.
 	if _, err := e.engine.Resume(ctx, rec.ID, ResumeOptions{}); !errors.Is(err, ErrNotResumable) {
 		t.Fatalf("resume a succeeded run: %v", err)

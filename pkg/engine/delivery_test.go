@@ -34,7 +34,8 @@ func pipeline(stages ...string) string {
 
 // writes is a stage script that writes a file and reports.
 func writes(file, summary string) hfake.Script {
-	return hfake.Script{Files: []hfake.File{{Path: file, Content: file + "\n"}}, ResultJSON: `{"summary":"` + summary + `"}`, Result: harness.Result{SessionID: "s-" + file}}
+	return hfake.Script{Files: []hfake.File{{Path: file, Content: file + "\n"}}, ResultJSON: `{"summary":"` + summary + `"}`, Result: harness.Result{SessionID: "s-" + file, Turns: 3,
+		Usage: events.Usage{InputTokens: 8_000, OutputTokens: 900, CacheReadTokens: 20_000, CostUSD: 0.0375}}}
 }
 
 func deliveryEnv(t *testing.T, bp string, scripts ...hfake.Script) *env {

@@ -1,0 +1,18 @@
+run 1gate00 started: worker foreman, delivery report (--deliver)
+preflight: started
+preflight: done
+stage spec started (inline, worker foreman)
+[spec] clone: started
+[spec] clone: done (1 repository)
+[spec] setup: started
+[spec] setup 1 | installing
+[spec] setup: done (1 command)
+[spec] agent: started
+[spec] result (result.json): Adds a column.
+[spec] agent: done
+[spec] commit: started
+[spec] commit: done (0 of 1 repository changed)
+stage spec finished: Adds a column.
+gate schema of spec opens: scripted
+gate schema of spec waits for an answer: Approve the schema change?
+run 1gate00 paused at gate schema of stage spec

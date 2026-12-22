@@ -183,11 +183,23 @@ reason `cancelled-by-user`.
 
 ```sh
 fctl runs list                      # newest first; --status failed, --limit 50
+fctl runs list --status awaiting_gate   # runs waiting at a gate, and which gate
 fctl runs show 0abcdef              # record, phases, setup output, usage, delivery
 fctl runs logs 0abcdef              # messages, tool calls and phases
 fctl runs logs -f 0abcdef           # follow a run in progress
 fctl runs logs --raw 0abcdef        # the redacted Claude Code stream-json
+fctl runs logs 0abcdef --stage spec # one stage's latest attempt (--attempt 3 for another)
 ```
+
+For a blueprint run, `runs show` prints its path: every stage attempt as a
+tree by scope (parallel jobs and nested scopes indented under their scope
+stage), with its kind and worker, how it ended, its usage and cost, the
+session it resumed or why it got a handoff, script exit codes, deliveries,
+each gate's verdict, question and answer, and the edge taken with the
+router's reason. `--output json` gives the same as a `path` object. The
+progress view names the stage each line belongs to, and the terminal's status
+line shows the path so far and each running stage (every job of a parallel
+scope) with its phase.
 
 Every command takes `--output json`. Runs, events and artifacts (`setup.log`,
 `transcript.jsonl`, `result.json`, bundles and patches) live under the state

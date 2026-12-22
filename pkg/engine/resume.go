@@ -156,7 +156,7 @@ func (r *run) replay(p *plan) error {
 	}
 	r.rebuildRecord(st.events, p.single)
 	r.mu.Unlock()
-	r.emit(context.Background(), events.RunResumed, events.RunResumedData{From: string(st.from), Reason: st.reason, FactoryChanged: st.changed})
+	r.emit(context.Background(), events.RunResumed, events.RunResumedData{From: string(st.from), Reason: st.reason, FactoryChanged: st.changed, Blueprint: !p.single})
 	return nil
 }
 

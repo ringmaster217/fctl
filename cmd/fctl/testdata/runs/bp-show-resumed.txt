@@ -1,0 +1,37 @@
+Run 1back00000000000 (succeeded)
+Task:      Fix the failing test (argument)
+Factory:   test factory in /src/widget-factory
+Worker:    foreman
+Delivery:  report (from --deliver)
+Outcome:   reported
+Started:   2026-12-21 11:00:00, took 1m32s
+Usage:     0 tokens (0 in, 0 out, 0 cache read, 0 cache write), $0.0000, 0 turns
+Result:    from result.json
+
+Repositories:
+  acme/widget  main@7e34d25  -> fctl/1back00-fix-the-failing-test
+
+Path:
+    1  spec   finished · inline, foreman
+         Adds a column.
+         gate schema: opens (scripted; fake)
+           asked: Approve the schema change?
+           answered (flag): approved
+         gate review
+           asked: Review the spec before the build.
+           answered (terminal): ship it
+         → build (scripted; fake)
+  ---  resumed from awaiting_gate
+  ---  resumed from awaiting_gate
+    2  build  finished · inline, foreman
+         session: resumed s1
+         Built it.
+         delivered (report): reported
+
+Phases:
+  preflight  2s
+  preflight  2s
+  preflight  2s
+
+Summary:
+  Built it.
