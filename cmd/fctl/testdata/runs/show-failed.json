@@ -1,0 +1,71 @@
+{
+  "artifacts": [
+    {
+      "name": "setup.log",
+      "size": 292
+    }
+  ],
+  "phases": [
+    {
+      "phase": "preflight",
+      "status": "done",
+      "started": "2026-12-21T11:00:03Z",
+      "ended": "2026-12-21T11:00:06Z",
+      "seconds": 3
+    },
+    {
+      "phase": "clone",
+      "status": "done",
+      "started": "2026-12-21T11:00:09Z",
+      "ended": "2026-12-21T11:00:12Z",
+      "seconds": 3
+    },
+    {
+      "phase": "setup",
+      "status": "failed",
+      "started": "2026-12-21T11:00:15Z",
+      "ended": "2026-12-21T11:00:21Z",
+      "seconds": 6,
+      "error": "setup command 1 (npm ci) exited 7"
+    }
+  ],
+  "run": {
+    "id": "0bcdefghjkmnpqrs",
+    "factory": "widget factory",
+    "factoryDir": "/src/widget-factory",
+    "factoryDirty": false,
+    "task": "Upgrade the build\nto Node 24",
+    "taskSource": "file task.md",
+    "worker": "builder",
+    "mode": "local",
+    "modeSource": "--deliver",
+    "status": "failed",
+    "reason": "setup-failed",
+    "error": "setup command 1 (npm ci) exited 7",
+    "phase": "setup",
+    "startedAt": "2026-12-21T11:00:00Z",
+    "endedAt": "2026-12-21T11:00:21Z",
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "costUsd": 0
+    },
+    "delivery": {
+      "changed": false
+    }
+  },
+  "setupTail": [
+    "npm verbose line f",
+    "npm verbose line g",
+    "npm verbose line h",
+    "npm verbose line i",
+    "npm verbose line j",
+    "npm verbose line k",
+    "npm verbose line l",
+    "npm verbose line m",
+    "npm verbose line n",
+    "npm ERR! missing lockfile"
+  ]
+}

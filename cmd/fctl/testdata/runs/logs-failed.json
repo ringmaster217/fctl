@@ -1,0 +1,9 @@
+{"v":1,"type":"run.started","run":"0bcdefghjkmnpqrs","seq":1,"time":"2026-12-21T11:00:00Z","data":{"factory":"widget factory","worker":"builder","mode":"local","modeSource":"--deliver","task":"Upgrade the build\nto Node 24"}}
+{"v":1,"type":"phase.started","run":"0bcdefghjkmnpqrs","seq":2,"time":"2026-12-21T11:00:03Z","data":{"phase":"preflight"}}
+{"v":1,"type":"phase.finished","run":"0bcdefghjkmnpqrs","seq":3,"time":"2026-12-21T11:00:06Z","data":{"phase":"preflight"}}
+{"v":1,"type":"phase.started","run":"0bcdefghjkmnpqrs","seq":4,"time":"2026-12-21T11:00:09Z","data":{"phase":"clone"}}
+{"v":1,"type":"phase.finished","run":"0bcdefghjkmnpqrs","seq":5,"time":"2026-12-21T11:00:12Z","data":{"phase":"clone"}}
+{"v":1,"type":"phase.started","run":"0bcdefghjkmnpqrs","seq":6,"time":"2026-12-21T11:00:15Z","data":{"phase":"setup"}}
+{"v":1,"type":"setup.output","run":"0bcdefghjkmnpqrs","seq":7,"time":"2026-12-21T11:00:18Z","data":{"index":0,"command":"npm ci","stream":"stderr","line":"npm ERR! missing lockfile"}}
+{"v":1,"type":"phase.failed","run":"0bcdefghjkmnpqrs","seq":8,"time":"2026-12-21T11:00:21Z","data":{"phase":"setup","error":"setup command 1 (npm ci) exited 7"}}
+{"v":1,"type":"run.finished","run":"0bcdefghjkmnpqrs","seq":9,"time":"2026-12-21T11:00:24Z","data":{"status":"failed","reason":"setup-failed","error":"setup command 1 (npm ci) exited 7","usage":{"inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0,"costUsd":0}}}

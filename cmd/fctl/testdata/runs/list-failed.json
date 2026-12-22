@@ -1,0 +1,31 @@
+{
+  "runs": [
+    {
+      "id": "0bcdefghjkmnpqrs",
+      "factory": "widget factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Upgrade the build\nto Node 24",
+      "taskSource": "file task.md",
+      "worker": "builder",
+      "mode": "local",
+      "modeSource": "--deliver",
+      "status": "failed",
+      "reason": "setup-failed",
+      "error": "setup command 1 (npm ci) exited 7",
+      "phase": "setup",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:00:21Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0
+      },
+      "delivery": {
+        "changed": false
+      }
+    }
+  ]
+}

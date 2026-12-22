@@ -1,0 +1,10 @@
+Run 0cdefghjkmnpqrst (running)
+Task:      Answer a question (stdin)
+Factory:   widget factory
+Worker:    foreman
+Delivery:  report (from worker x-fctl.delivery)
+Started:   2026-12-21 12:00:00
+Usage:     0 tokens (0 in, 0 out, 0 cache read, 0 cache write), $0.0000, 0 turns
+
+Phases:
+  agent  running

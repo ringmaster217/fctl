@@ -229,6 +229,10 @@ func (s *Store) FindRun(ctx context.Context, prefix string) (*store.Run, error) 
 		}
 		ids = append(ids, id)
 	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
 	if err := rows.Close(); err != nil {
 		return nil, err
 	}
