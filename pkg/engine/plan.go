@@ -1,0 +1,320 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/ringmaster217/fctl/pkg/auth"
+	"github.com/ringmaster217/fctl/pkg/blueprint"
+	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
+	"github.com/ringmaster217/fctl/pkg/deliver"
+	"github.com/ringmaster217/fctl/pkg/diag"
+	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/forge"
+	"github.com/ringmaster217/fctl/pkg/harness"
+	"github.com/ringmaster217/fctl/pkg/llm"
+	"github.com/ringmaster217/fctl/pkg/resolve"
+	"github.com/ringmaster217/fctl/pkg/sandbox"
+	"github.com/ringmaster217/fctl/pkg/secrets"
+	"github.com/ringmaster217/fctl/pkg/spec"
+	"github.com/ringmaster217/fctl/pkg/validate"
+	"github.com/ringmaster217/fctl/pkg/workspace"
+)
+
+// plan is what the engine decided before the run starts.
+type plan struct {
+	lf *validate.Result
+	f  *spec.Factory
+	g  *blueprint.Graph
+	// single is set for a run without a blueprint: a foreman-only factory
+	// or --worker, walked as start → worker → end.
+	single  bool
+	root    *workerPlan // the blueprint's worker (the foreman, or --worker)
+	workers map[string]*workerPlan
+	mode    deliver.Mode // the run's mode: the stage level is added per stage
+	repos   []workspace.Repo
+	ident   workspace.Identity
+	target  forge.PR
+	opts    walk.Options
+	runID   string
+}
+
+// workerPlan is one worker's effective configuration for this run.
+type workerPlan struct {
+	name    string
+	w       *resolve.Worker
+	sw      *spec.Worker
+	runner  workspace.Runner
+	harness harness.Harness
+	token   auth.Token
+	tokErr  error
+	secrets map[string]string
+}
+
+// singleStage is the one-stage blueprint of a run without a blueprint:
+// start → worker → end, with the stage named after the worker.
+func singleStage(worker string) spec.Blueprint {
+	var p diag.Pos
+	str := func(s string) spec.Field[string] { return spec.FieldOf(s, p, p) }
+	to := func(t string) spec.Field[spec.Edges] {
+		return spec.FieldOf(spec.Edges{Kind: spec.EdgeSingle, Target: str(t)}, p, p)
+	}
+	st := &spec.Stage{Name: worker, Kind: spec.StageLeaf, Worker: str(worker), To: to(blueprint.End)}
+	return spec.Blueprint{
+		Worker: str(worker),
+		Start:  spec.FieldOf(spec.Start{To: to(worker)}, p, p),
+		Stages: spec.FieldOf(spec.Map[*spec.Stage]{{Key: worker, Value: st}}, p, p),
+	}
+}
+
+// homeScopes maps each harness-state volume of the run to its scope path.
+func (p *plan) homeScopes() map[string]string {
+	out := map[string]string{}
+	for _, sc := range p.g.Scopes() {
+		out[homeVolume(p.runID, sc.Path())] = sc.Path()
+	}
+	return out
+}
+
+// homeVolume names the harness-state volume of the scope at path.
+func homeVolume(runID, scope string) string {
+	if scope == "" {
+		return sandbox.VolumeName(runID, "home-root")
+	}
+	return sandbox.VolumeName(runID, "home-"+volumeSlug(scope))
+}
+
+// volumeSlug makes a scope path safe and unique in a volume name.
+func volumeSlug(s string) string {
+	safe := func(r rune) bool {
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-'
+	}
+	out := []rune{}
+	for _, r := range s {
+		if !safe(r) {
+			r = '-'
+		}
+		out = append(out, r)
+	}
+	slug := string(out)
+	if len(slug) > 40 {
+		slug = slug[:40]
+	}
+	if slug != s {
+		slug += "-" + shortHash(s)
+	}
+	return slug
+}
+
+// plan validates, resolves, builds the walk, picks the workers and mode, and
+// runs preflight.
+func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, error) {
+	res, err := validate.Run(req.FactoryDir)
+	if err != nil {
+		return nil, err
+	}
+	if res.Summary.Errors > 0 {
+		return nil, &InvalidFactoryError{Result: res}
+	}
+	f := res.Factory
+	rsl := resolve.Resolve(f)
+	p := &plan{lf: res, f: f, workers: map[string]*workerPlan{}, runID: r.rec.ID}
+
+	var rootName string
+	if req.Worker != "" {
+		if _, ok := rsl.Worker(req.Worker); !ok {
+			return nil, fmt.Errorf("%w: no worker %q", ErrUsage, req.Worker)
+		}
+		rootName, p.single = req.Worker, true
+	} else {
+		if _, ok := f.Blueprint(); ok {
+			return nil, fmt.Errorf("%w: this factory has a blueprint; to run one worker alone, pass --worker <name>", ErrBlueprint)
+		}
+		w, ok := rsl.Foreman()
+		if !ok {
+			return nil, fmt.Errorf("%w: the factory has no single foreman; pass --worker <name>", ErrUsage)
+		}
+		rootName, p.single = w.Name, true
+	}
+	p.g = blueprint.New(singleStage(rootName))
+
+	// Every worker the walk can reach.
+	names := []string{rootName}
+	for _, s := range p.g.Stages() {
+		if w, ok := p.g.Worker(s); ok && !slices.Contains(names, w) {
+			names = append(names, w)
+		}
+	}
+	for _, sc := range p.g.Scopes() {
+		if w, ok := sc.Worker().Get(); ok && !slices.Contains(names, w) {
+			names = append(names, w)
+		}
+	}
+	var repos []resolve.Repository
+	for _, n := range names {
+		w, ok := rsl.Worker(n)
+		if !ok {
+			return nil, fmt.Errorf("the blueprint names worker %q, which does not exist", n)
+		}
+		sw, _ := f.Worker(n)
+		p.workers[n] = &workerPlan{name: n, w: w, sw: sw}
+		for _, rp := range w.Config.Repositories {
+			if !slices.ContainsFunc(repos, func(x resolve.Repository) bool {
+				return strings.EqualFold(x.Owner, rp.Owner) && strings.EqualFold(x.Name, rp.Name)
+			}) {
+				repos = append(repos, rp)
+			}
+		}
+	}
+	p.root = p.workers[rootName]
+	mode, err := deliver.ResolveMode(deliver.ModeInput{Flag: req.Deliver, PR: req.PR, Worker: f.WorkerXFctl(p.root.sw), Factory: f.XFctl()})
+	if err != nil {
+		return nil, err
+	}
+	p.mode = mode
+	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Delivers: func(string) bool { return mode.Mode != spec.DeliveryReport }}
+	if r.w, err = walk.New(p.g, p.opts); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUsage, err)
+	}
+
+	r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task})
+	r.phase(ctx, events.PhasePreflight, 0)
+
+	for _, n := range names {
+		if err := e.workerPlan(f, p.workers[n]); err != nil {
+			return nil, err
+		}
+	}
+	short := events.ShortID(r.rec.ID)
+	p.repos = workspace.Layout(repos)
+	for i := range p.repos {
+		p.repos[i].WorkBranch = workspace.BranchName(short, req.Task)
+		if e.RepoURL != nil {
+			p.repos[i].URL = e.RepoURL(p.repos[i].Owner, p.repos[i].Name)
+		}
+	}
+	if mode.Mode == spec.DeliveryUpdatePR {
+		if err := e.targetPR(ctx, p); err != nil {
+			return nil, err
+		}
+	}
+
+	// Secrets to mask: every worker's, and both tokens.
+	masked := []secrets.Secret{{Name: secrets.GitHubToken, Value: e.GitHubToken}}
+	var secretNames []string
+	for _, n := range names {
+		wp := p.workers[n]
+		masked = append(masked, secrets.Secret{Name: secrets.ClaudeCodeToken, Value: wp.token.Value})
+		for _, sn := range wp.w.Config.Secrets.Value {
+			if !slices.Contains(secretNames, sn) {
+				secretNames = append(secretNames, sn)
+			}
+			if s, ok, err := e.Secrets.Get(sn); err == nil && ok {
+				wp.secrets[sn] = s.Value
+				masked = append(masked, s)
+			}
+		}
+		if sn := wp.runner.RegistrySecret; sn != "" {
+			if s, ok, err := e.Secrets.Get(sn); err == nil && ok {
+				masked = append(masked, s)
+			}
+		}
+	}
+	r.masker = secrets.NewMasker(masked)
+
+	pre := &auth.Preflight{Forge: e.Forge, Secrets: e.Secrets, Now: e.Now, Model: func(ctx context.Context, token string) (llm.Completer, error) {
+		if e.Model == nil {
+			return nil, errors.New("no model backend")
+		}
+		m, err := e.Model(ctx, r.rec.ID, p.root.runner, token)
+		if err == nil {
+			r.model = m
+		}
+		return m, err
+	}}
+	report := pre.Run(ctx, auth.Request{Claude: p.root.token, ClaudeErr: p.root.tokErr, GitHub: e.GitHubToken != "" && e.Forge != nil,
+		Repos: p.repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: secretNames})
+	for _, n := range names[1:] {
+		if wp := p.workers[n]; wp.tokErr != nil {
+			report = append(report, auth.Check{Name: "Claude Code token for worker " + n, Detail: wp.tokErr.Error()})
+		}
+	}
+	identity := e.Identity
+	if identity == nil {
+		identity = workspace.HostIdentity
+	}
+	id, err := identity(ctx)
+	if err != nil {
+		report = append(report, auth.Check{Name: "git identity", Detail: err.Error()})
+	} else {
+		p.ident = id
+	}
+	if report.Err() != nil {
+		var failed []string
+		for _, c := range report {
+			if !c.OK {
+				failed = append(failed, c.Name)
+			}
+		}
+		r.emit(ctx, events.PhaseFailed, events.PhaseData{Phase: events.PhasePreflight, Error: "check failed: " + strings.Join(failed, ", ")})
+		return nil, &PreflightError{Report: report}
+	}
+	r.phaseDone(ctx, events.PhasePreflight, 0, "")
+	return p, nil
+}
+
+// workerPlan fills in wp's runner, harness and token.
+func (e *Engine) workerPlan(f *spec.Factory, wp *workerPlan) error {
+	w := wp.w
+	sr, ok := f.Runner(w.Config.Runner.Value)
+	if !ok {
+		return fmt.Errorf("worker %s's runner %q does not exist", w.Name, w.Config.Runner.Value)
+	}
+	var err error
+	if wp.runner, err = workspace.RunnerFor(sr); err != nil {
+		return err
+	}
+	if wp.harness, err = e.Harnesses.Lookup(w.Config.Harness.Type.Value); err != nil {
+		return err
+	}
+	var a resolve.HarnessAuth
+	if w.Config.Harness.Auth.State == resolve.Set {
+		a = w.Config.Harness.Auth.Value
+	}
+	wp.token, wp.tokErr = auth.ClaudeToken(a, e.Secrets, e.getenv)
+	wp.secrets = map[string]string{}
+	return nil
+}
+
+// targetPR resolves --pr and points the PR's repository at its head branch.
+func (e *Engine) targetPR(ctx context.Context, p *plan) error {
+	ref, err := p.mode.PR.Resolve(p.repos)
+	if err != nil {
+		return err
+	}
+	p.mode.PR = ref
+	if e.Forge == nil {
+		return fmt.Errorf("--deliver update-pr needs a GitHub token (fctl auth github or GH_TOKEN)")
+	}
+	repo, err := e.Forge.Repo(ctx, ref.Owner, ref.Name)
+	if err != nil {
+		return err
+	}
+	pr, err := e.Forge.PullRequest(ctx, ref.Owner, ref.Name, ref.Number)
+	if err != nil {
+		return err
+	}
+	if err := forge.CheckUpdatePR(repo, pr); err != nil {
+		return err
+	}
+	p.target = pr
+	for i := range p.repos {
+		if strings.EqualFold(p.repos[i].Owner, ref.Owner) && strings.EqualFold(p.repos[i].Name, ref.Name) {
+			p.repos[i].Branch, p.repos[i].WorkBranch = pr.HeadRef, ""
+		}
+	}
+	return nil
+}

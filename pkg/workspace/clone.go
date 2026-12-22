@@ -21,12 +21,14 @@ const (
 )
 
 // Restore asks the clone container to start a repository from a git bundle
-// instead of (or on top of) GitHub. M2's child runs use it.
+// instead of (or on top of) GitHub, or at a given commit. Blueprint stages
+// after the first use it, so every stage starts where the last one left off.
 type Restore struct {
 	Bundle []byte
 	// Base is the commit the bundle was cut from (its prerequisite). When
 	// set, the repository is first cloned from its URL and the bundle is
-	// fetched on top; when empty, the bundle must be complete.
+	// fetched on top; when empty, the bundle must be complete. With no
+	// bundle, the repository is cloned and checked out at Base.
 	Base string
 }
 
@@ -62,7 +64,9 @@ func Clone(ctx context.Context, b sandbox.Backend, req CloneRequest) ([]store.Ba
 	if len(req.Restore) > 0 {
 		var files []sandbox.File
 		for dir, r := range req.Restore {
-			files = append(files, sandbox.File{Path: dir + ".bundle", Data: r.Bundle})
+			if len(r.Bundle) > 0 {
+				files = append(files, sandbox.File{Path: dir + ".bundle", Data: r.Bundle})
+			}
 		}
 		tr, err := sandbox.Tar(files)
 		if err != nil {
@@ -161,7 +165,19 @@ fail() { echo "fctl: $1" >&2; exit ` + fmt.Sprint(exitCloneFailed) + `; }
 			branchArg = "--branch " + shq(r.Branch) + " "
 		}
 		rs, restore := req.Restore[r.Dir]
+		atBase := restore && len(rs.Bundle) == 0
 		switch {
+		case atBase:
+			// No changes yet: the base commit, on the branch it was cut from.
+			fmt.Fprintf(&b, "g clone -q --no-tags %s-- %s %s || fail 'cloning %s'\n", branchArg, shq(r.URL), d, r.FullName())
+			fmt.Fprintf(&b, "git -C %s remote set-url origin %s\n", d, shq(r.URL))
+			name := r.Branch
+			if name == "" {
+				name = "$(git -C " + d + " symbolic-ref --short HEAD)"
+			} else {
+				name = shq(name)
+			}
+			fmt.Fprintf(&b, "git -C %s checkout -q -B %s %s || fail 'the base %s is not in %s'\n", d, name, shq(rs.Base), rs.Base, r.FullName())
 		case restore && rs.Base == "":
 			// A complete bundle: no GitHub at all.
 			fmt.Fprintf(&b, "git init -q %s || fail 'git init %s'\n", d, r.Dir)
@@ -176,7 +192,9 @@ fail() { echo "fctl: $1" >&2; exit ` + fmt.Sprint(exitCloneFailed) + `; }
 			}
 		}
 		branch := shq(r.Branch)
-		if restore {
+		if atBase {
+			branch = "$(git -C " + d + " symbolic-ref --short HEAD)"
+		} else if restore {
 			// Start from the bundle's tip, on the branch it was cut from.
 			fmt.Fprintf(&b, "tip=$(git -C %s for-each-ref --format='%%(refname)' refs/fctl/restored | head -n 1)\n", d)
 			fmt.Fprintf(&b, "[ -n \"$tip\" ] || fail 'the bundle for %s has no fctl run ref'\n", r.Dir)
