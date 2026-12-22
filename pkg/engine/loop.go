@@ -54,6 +54,12 @@ func (r *run) perform(ctx context.Context, a walk.Action) (done bool, err error)
 	case walk.ActExitScope:
 		r.emit(ctx, events.ScopeExited, events.ScopeData{Scope: joinScope(a.Scope, a.Stage), Stage: a.Stage, Attempt: a.Attempt})
 		return false, nil
+	case walk.ActEvaluateGate:
+		return false, r.evaluateGate(ctx, a)
+	case walk.ActAskGate:
+		return false, r.askGate(ctx, a)
+	case walk.ActRoute:
+		return false, r.route(ctx, a)
 	case walk.ActFinish:
 		r.removeWorkspace(ctx, r.live)
 		return true, nil

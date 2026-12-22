@@ -228,6 +228,17 @@ func (v *liveView) event(ev events.Event) {
 	}
 }
 
+// hold stops redrawing and clears the status line, so a prompt can use the
+// terminal; the returned function starts redrawing again.
+func (v *liveView) hold() func() {
+	v.mu.Lock()
+	_, _ = fmt.Fprint(v.w, "\r\x1b[K")
+	return func() {
+		v.draw()
+		v.mu.Unlock()
+	}
+}
+
 func (v *liveView) done() {
 	close(v.stop)
 	v.wg.Wait()

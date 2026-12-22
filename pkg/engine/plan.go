@@ -131,17 +131,23 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 			return nil, fmt.Errorf("%w: no worker %q", ErrUsage, req.Worker)
 		}
 		rootName, p.single = req.Worker, true
-	} else {
-		if _, ok := f.Blueprint(); ok {
-			return nil, fmt.Errorf("%w: this factory has a blueprint; to run one worker alone, pass --worker <name>", ErrBlueprint)
+	} else if bp, ok := f.Blueprint(); ok {
+		p.g = blueprint.New(bp)
+		name, ok := p.g.Root().Worker().Get()
+		if !ok {
+			return nil, fmt.Errorf("%w: the blueprint names no worker", ErrUsage)
 		}
+		rootName = name
+	} else {
 		w, ok := rsl.Foreman()
 		if !ok {
 			return nil, fmt.Errorf("%w: the factory has no single foreman; pass --worker <name>", ErrUsage)
 		}
 		rootName, p.single = w.Name, true
 	}
-	p.g = blueprint.New(singleStage(rootName))
+	if p.single {
+		p.g = blueprint.New(singleStage(rootName))
+	}
 
 	// Every worker the walk can reach.
 	names := []string{rootName}

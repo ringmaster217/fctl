@@ -424,7 +424,7 @@ func TestTimeout(t *testing.T) {
 	}
 }
 
-func TestBlueprintRefused(t *testing.T) {
+func TestWorkerOnBlueprintFactory(t *testing.T) {
 	bp := factoryYAML + `blueprint:
   worker: foreman
   start:
@@ -438,14 +438,13 @@ func TestBlueprintRefused(t *testing.T) {
 `
 	e := newEnv(t, map[string]string{"factory.yaml": bp, "prompts/triage.md": "Triage it.\n"})
 	e.harness.Script = fix()
-	rec, _, err := e.run(TaskRequest{})
-	if !errors.Is(err, ErrBlueprint) || rec != nil {
+	// --worker runs that worker alone.
+	rec, _, err := e.run(TaskRequest{Worker: "foreman", Deliver: "report"})
+	if err != nil || rec.Status != store.StatusSucceeded || rec.Blueprint {
 		t.Fatalf("%v %+v", err, rec)
 	}
-	// --worker runs that worker alone.
-	rec, _, err = e.run(TaskRequest{Worker: "foreman", Deliver: "report"})
-	if err != nil || rec.Status != store.StatusSucceeded {
-		t.Fatalf("%v %+v", err, rec)
+	if p := e.harness.Requests()[0].Prompt; strings.Contains(p, "Triage it.") {
+		t.Errorf("--worker got the blueprint's stage prompt:\n%s", p)
 	}
 }
 

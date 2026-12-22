@@ -1,0 +1,13 @@
+
+Gate schema_signoff is open after stage spec.
+
+The stage reported:
+  The spec adds orders.created_by (uuid, nullable)
+  and a backfill job.
+
+Review the spec and confirm whether the schema or API change is approved.
+Expected answer: 'approved' to proceed to implementation, or 'revise' with feedback.
+
+Type your answer and end it with an empty line. Ctrl-C leaves the run waiting;
+answer later with: fctl runs resume 0abcdef --answer "..."
+> > > > 

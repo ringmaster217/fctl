@@ -37,7 +37,7 @@ type taskRunner interface {
 
 // newTaskRunner builds the engine with Docker, the store under the state
 // directory, the secrets chain and the GitHub token. Tests replace it.
-var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, diag io.Writer) (taskRunner, func(), error) {
+var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, diag io.Writer, gates engine.GateResponder) (taskRunner, func(), error) {
 	dir, err := stateDir(gf)
 	if err != nil {
 		return nil, nil, err
@@ -85,7 +85,7 @@ var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, 
 		}
 	}
 	e := &engine.Engine{
-		Backend: b, Harnesses: reg, Store: st, Secrets: chain, Bus: bus, Forge: fg, GitHubToken: gh,
+		Backend: b, Harnesses: reg, Store: st, Secrets: chain, Bus: bus, Forge: fg, GitHubToken: gh, Gates: gates,
 		Model: func(ctx context.Context, runID string, r workspace.Runner, token string) (llm.Completer, error) {
 			return startModel(ctx, b, r, runID, token, chain)
 		},
@@ -113,8 +113,10 @@ and runs it in a Docker sandbox: preflight (tokens, permissions, secrets),
 clone, setup, the agent, commit, and delivery. See docs/run.md.
 
 The task is the argument, the contents of --file, or standard input when it is
-not a terminal (or when the argument is -). Factories with a blueprint run
-only with --worker in this version: blueprint runs arrive in M2.
+not a terminal (or when the argument is -). A factory with a blueprint walks
+it from start to end; --worker runs that one worker alone instead. When a gate
+opens, fctl asks on the terminal; with no terminal the run stops, waiting for
+the answer, and fctl exits 3 (answer with fctl runs resume <id> --answer).
 
 The delivery mode comes from --deliver, the worker's x-fctl.delivery, the
 factory's x-fctl.delivery.default, or draft-pr: report stores the agent's
@@ -212,8 +214,17 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 		os.Exit(exitInterrupted)
 	}()
 
+	// Gates are asked on the terminal when there is one; otherwise the run
+	// pauses at its first open gate.
+	var gates engine.GateResponder
+	var tg *termGates
+	_, inTTY := terminalFd(cmd.InOrStdin())
+	if _, errTTY := terminalFd(stderr); inTTY && errTTY && gf.output != outputJSON {
+		tg = newTermGates(cmd.InOrStdin(), stderr)
+		gates = tg
+	}
 	bus := events.NewBus()
-	runner, cleanup, err := newTaskRunner(ctx, gf, bus, stderr)
+	runner, cleanup, err := newTaskRunner(ctx, gf, bus, stderr, gates)
 	if err != nil {
 		return err
 	}
@@ -224,8 +235,11 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 	if gf.output == outputJSON {
 		v = &jsonView{w: stdout}
 	} else if _, tty := terminalFd(stderr); tty {
-		v = newLiveView(stderr, time.Now)
-		lossy = true
+		lv := newLiveView(stderr, time.Now)
+		if tg != nil {
+			tg.hold = lv.hold
+		}
+		v, lossy = lv, true
 	} else {
 		v = &lineView{w: stderr}
 	}
@@ -298,10 +312,14 @@ func runResult(gf *globalFlags, stdout, stderr io.Writer, rec *store.Run, err er
 		return failed(errReported)
 	case errors.Is(err, engine.ErrUsage):
 		return err
-	case errors.Is(err, engine.ErrBlueprint):
-		return failed(err)
 	case rec == nil:
 		return err
+	case rec.Status == store.StatusAwaitingGate:
+		if !jsonOut {
+			_, _ = fmt.Fprintf(stderr, "fctl: run %s is waiting for an answer to gate %s of stage %s\n", events.ShortID(rec.ID), rec.Gate, rec.Stage)
+			_, _ = fmt.Fprintf(stderr, "fctl: answer it with: fctl runs resume %s --answer \"...\" (or --answer-file <path>)\n", events.ShortID(rec.ID))
+		}
+		return exitStatus(exitPaused)
 	case rec.Status == store.StatusCancelled:
 		if !jsonOut {
 			_, _ = fmt.Fprintf(stderr, "fctl: run %s was cancelled\n", events.ShortID(rec.ID))

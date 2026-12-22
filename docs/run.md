@@ -35,9 +35,12 @@ The run's record says where the task came from (`argument`, `file <path>` or
 The task goes to the factory's foreman, the worker with `workerRole: foreman`.
 `--worker <name>` runs another worker instead.
 
-In this version a factory with a `blueprint` runs only with `--worker`: fctl
-refuses to start a blueprint run, because routing work between stages arrives in
-M2. With `--worker`, that one worker runs alone and the blueprint is ignored.
+A factory with a `blueprint` walks it from `start` to `end`: each stage runs
+inline in its scope worker's session or as a child run, the foreman's model
+picks among conditional edges and decides whether a gate's `when` holds, and
+open gates are asked on the terminal. With no terminal, the run stops at the
+first open gate, waiting for an answer (`awaiting_gate`), and fctl exits 3.
+`--worker <name>` runs that one worker alone and ignores the blueprint.
 
 The worker's effective settings (model, harness, runner, secrets, MCP servers,
 repositories) come from the cascade that `fctl validate --explain` shows.
@@ -154,11 +157,13 @@ sandbox. A second Ctrl-C exits at once.
 | 0 | the run succeeded (including `skipped: no changes`) |
 | 1 | the run failed, the factory is invalid, or preflight failed |
 | 2 | usage error (bad flags, an empty task, `--pr` without `update-pr`) or internal error |
+| 3 | the run is waiting at a gate (`awaiting_gate`): answer it with `fctl runs resume <id> --answer` |
 | 130 | interrupted with Ctrl-C |
 
 A failed run records a reason: `setup-failed`, `clone-failed`, `sandbox-failed`,
 `auth`, `rate-limited`, `timeout`, `agent-failed`, `commit-failed`,
-`delivery-failed`, or `interrupted` for a run whose fctl process died (found and
+`delivery-failed`, `route-failed` (the router gave no valid answer), or
+`interrupted` for a run whose fctl process died (found and
 cleaned up by the next `fctl run`).
 
 ## Looking at runs

@@ -29,6 +29,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
+	"github.com/ringmaster217/fctl/pkg/router"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/store"
@@ -84,6 +85,13 @@ type Engine struct {
 	// RepoURL overrides the clone URL of a repository (tests); nil means
 	// GitHub over HTTPS.
 	RepoURL func(owner, name string) string
+
+	// Gates asks a person to answer an open gate; nil means nobody can, so
+	// a run pauses at its first open gate.
+	Gates GateResponder
+	// Router builds a blueprint run's router on the utility container's
+	// model calls; nil means router.New.
+	Router func(c llm.Completer, cfg router.Config) router.Router
 }
 
 // TaskRequest is one fctl run.
@@ -114,9 +122,6 @@ type PreflightError struct{ Report auth.Report }
 
 func (e *PreflightError) Error() string { return e.Report.Err().Error() }
 
-// ErrBlueprint is wrapped when a blueprint factory is run without --worker.
-var ErrBlueprint = errors.New("blueprint runs arrive in fctl M2")
-
 // ErrUsage is wrapped by errors caused by the request (flags).
 var ErrUsage = deliver.ErrUsage
 
@@ -132,6 +137,9 @@ type run struct {
 	masker  *secrets.Masker
 	w       *walk.Walk
 	model   llm.Completer // the utility container from preflight
+	rt      router.Router
+	// answer is the gate answer supplied on resume, used once.
+	answer *Answer
 
 	// usageDone is the usage of every finished stage and model call; the
 	// record's Usage adds the running stage's to it.
@@ -250,6 +258,9 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	err = r.loop(ctx)
 	e.finish(parent, ctx, r, err)
 	r.stop(ctx)
+	if rec.Status == store.StatusAwaitingGate {
+		return rec, ErrPaused
+	}
 	if rec.Status != store.StatusSucceeded {
 		if err == nil {
 			err = errors.New(rec.Error)
@@ -280,6 +291,11 @@ func (e *Engine) finish(parent, ctx context.Context, r *run, err error) {
 	switch {
 	case err == nil:
 		rec.Status = store.StatusSucceeded
+	case errors.Is(err, ErrPaused):
+		rec.Status, rec.Phase = store.StatusAwaitingGate, ""
+		rec.Stage, rec.Scope = r.currentStage()
+		r.save(ctx)
+		return
 	case parent.Err() != nil:
 		rec.Status, rec.Reason, rec.Error = store.StatusCancelled, ReasonCancelled, "cancelled during "+rec.Phase
 	default:

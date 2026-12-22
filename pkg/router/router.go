@@ -57,10 +57,11 @@ type GateDecision struct {
 
 // Choice is a routing answer.
 type Choice struct {
-	Target string
-	Reason string
-	Model  string
-	Usage  events.Usage // every call's usage, retries included
+	Target  string
+	Reason  string
+	Model   string
+	Usage   events.Usage // every call's usage, retries included
+	Retried bool         // the first answer named no edge
 }
 
 // Verdict is a gate answer.
@@ -110,11 +111,13 @@ func (r *LLM) Choose(ctx context.Context, d EdgeDecision) (Choice, error) {
 		Next   string `json:"next"`
 		Reason string `json:"reason"`
 	}
+	calls := 0
 	u, err := r.ask(ctx, EdgePrompt(d), schema, func(raw json.RawMessage) bool {
+		calls++
 		ans.Next, ans.Reason = "", ""
 		return json.Unmarshal(raw, &ans) == nil && slices.Contains(targets, ans.Next)
 	})
-	c := Choice{Model: r.cfg.Model, Usage: u}
+	c := Choice{Model: r.cfg.Model, Usage: u, Retried: calls > 1}
 	if err != nil {
 		return c, err
 	}

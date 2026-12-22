@@ -44,7 +44,7 @@ func (f *fakeRunner) Run(ctx context.Context, req engine.TaskRequest) (*store.Ru
 func useRunner(t *testing.T, f *fakeRunner) {
 	t.Helper()
 	old := newTaskRunner
-	newTaskRunner = func(_ context.Context, _ *globalFlags, bus *events.Bus, _ io.Writer) (taskRunner, func(), error) {
+	newTaskRunner = func(_ context.Context, _ *globalFlags, bus *events.Bus, _ io.Writer, _ engine.GateResponder) (taskRunner, func(), error) {
 		start := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
 		n := 0
 		bus.Now = func() time.Time { n++; return start.Add(time.Duration(n) * time.Second) }
@@ -167,6 +167,8 @@ func TestRunOutcomes(t *testing.T) {
 	cancelled.Status = store.StatusCancelled
 	local := succeededRecord()
 	local.Delivery = store.Delivery{Outcome: "exported", PatchDir: "/tmp/out", Note: "fetch the commits:\n  git fetch ...", Changed: true}
+	paused := succeededRecord()
+	paused.Status, paused.Gate, paused.Stage, paused.Delivery = store.StatusAwaitingGate, "schema_signoff", "spec", store.Delivery{}
 	report := succeededRecord()
 	report.Delivery = store.Delivery{Outcome: "reported", Report: "The answer is 42.", Note: "the agent changed code anyway"}
 	for _, c := range []struct {
@@ -178,9 +180,9 @@ func TestRunOutcomes(t *testing.T) {
 	}{
 		{"failed", &fakeRunner{rec: failedRec, err: errors.New("setup command 1 exited 7")}, 1, "", "run 0abcdef failed (setup-failed): setup command 1 exited 7"},
 		{"cancelled", &fakeRunner{rec: cancelled, err: context.Canceled}, 130, "", "run 0abcdef was cancelled"},
+		{"paused", &fakeRunner{rec: paused, err: engine.ErrPaused}, 3, "", "gate schema_signoff of stage spec\nfctl: answer it with: fctl runs resume 0abcdef --answer"},
 		{"preflight", &fakeRunner{err: &engine.PreflightError{Report: auth.Report{{Name: "secrets", Detail: "no value for API_KEY"}}}}, 1, "", "FAIL  secrets  no value for API_KEY"},
 		{"usage", &fakeRunner{err: errors.Join(engine.ErrUsage, errors.New("--pr is only used with --deliver update-pr"))}, 2, "", "--pr is only used"},
-		{"blueprint", &fakeRunner{err: errors.Join(engine.ErrBlueprint, errors.New("pass --worker"))}, 1, "", "blueprint runs arrive"},
 		{"local", &fakeRunner{rec: local}, 0, "Exported to /tmp/out\n\nNote: fetch the commits:\n  git fetch ...\n", ""},
 		{"report", &fakeRunner{rec: report}, 0, "\nThe answer is 42.\n\nNote: the agent changed code anyway\n", ""},
 	} {
