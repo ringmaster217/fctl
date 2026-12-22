@@ -74,6 +74,8 @@ type Forge interface {
 	CreatePullRequest(ctx context.Context, pr NewPR) (PR, error)
 	// EditPullRequestBody replaces a pull request's body.
 	EditPullRequestBody(ctx context.Context, owner, name string, number int, body string) error
+	// CommentOnPullRequest adds a comment to a pull request.
+	CommentOnPullRequest(ctx context.Context, owner, name string, number int, body string) error
 }
 
 // ErrGuard is wrapped by every guard-rail refusal.

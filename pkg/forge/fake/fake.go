@@ -25,6 +25,10 @@ type Forge struct {
 	Created []forge.NewPR
 	// Edits lists every body edit as "owner/name#n".
 	Edits []string
+	// Comments lists every pull request comment, in order.
+	Comments []Comment
+	// CommentErr, when set, fails CommentOnPullRequest.
+	CommentErr error
 	// BaseURL is used to build pull request URLs; "https://github.com" when empty.
 	BaseURL string
 }
@@ -144,6 +148,28 @@ func (f *Forge) CreatePullRequest(_ context.Context, n forge.NewPR) (forge.PR, e
 		State: "open", Draft: n.Draft, Title: n.Title, Body: n.Body,
 		BaseRef: n.Base, HeadRef: n.Head, HeadOwner: n.Owner, HeadRepo: n.Name,
 	}), nil
+}
+
+// Comment is a pull request comment.
+type Comment struct {
+	PR   string // owner/name#n
+	Body string
+}
+
+// CommentOnPullRequest implements forge.Forge.
+func (f *Forge) CommentOnPullRequest(_ context.Context, owner, name string, number int, body string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.CommentErr != nil {
+		return f.CommentErr
+	}
+	for _, pr := range f.prs[key(owner, name)] {
+		if pr.Number == number {
+			f.Comments = append(f.Comments, Comment{PR: fmt.Sprintf("%s/%s#%d", owner, name, number), Body: body})
+			return nil
+		}
+	}
+	return notFound(fmt.Sprintf("%s/%s#%d", owner, name, number))
 }
 
 // EditPullRequestBody implements forge.Forge.

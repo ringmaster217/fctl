@@ -60,6 +60,52 @@ type Request struct {
 
 	// Mask, when set, is applied to every title and body sent to GitHub.
 	Mask func(string) string
+
+	// Blueprint runs deliver after stages. Stage names the stage delivered
+	// after; Earlier lists the pull requests earlier stages opened, which
+	// later PR-mode deliveries push to (fast-forward) and comment on instead
+	// of opening new ones; Overwrite lets local replace the files an earlier
+	// stage exported.
+	Stage     string
+	Earlier   []EarlierPR
+	Overwrite bool
+}
+
+// EarlierPR is a pull request an earlier stage of the run opened, and the
+// branch it pushed for it.
+type EarlierPR struct {
+	PR     PRRef
+	URL    string
+	Branch string
+}
+
+// EarlierPRs pairs the pull request URLs and pushed branches
+// ("owner/name:branch") of a run's earlier deliveries, by repository.
+func EarlierPRs(prs, branches []string) []EarlierPR {
+	var out []EarlierPR
+	for _, u := range prs {
+		ref, err := ParsePR(u)
+		if err != nil || ref.Owner == "" {
+			continue
+		}
+		for _, b := range branches {
+			repo, branch, ok := strings.Cut(b, ":")
+			if ok && strings.EqualFold(repo, ref.Owner+"/"+ref.Name) {
+				out = append(out, EarlierPR{PR: ref, URL: u, Branch: branch})
+				break
+			}
+		}
+	}
+	return out
+}
+
+func (req Request) earlier(repo forge.Repo) (EarlierPR, bool) {
+	for _, e := range req.Earlier {
+		if strings.EqualFold(e.PR.Owner, repo.Owner) && strings.EqualFold(e.PR.Name, repo.Name) {
+			return e, true
+		}
+	}
+	return EarlierPR{}, false
 }
 
 // Deliverer delivers runs.
@@ -149,7 +195,7 @@ func (d *Deliverer) local(req Request, del store.Delivery) (store.Delivery, erro
 	if err != nil {
 		return failed(del), err
 	}
-	if ents, err := os.ReadDir(abs); err == nil && len(ents) > 0 {
+	if ents, err := os.ReadDir(abs); err == nil && len(ents) > 0 && !req.Overwrite {
 		return failed(del), fmt.Errorf("%s is not empty; choose another --out directory", abs)
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return failed(del), err
@@ -321,10 +367,25 @@ func (d *Deliverer) openPRs(ctx context.Context, req Request, del store.Delivery
 	title := req.mask(Title(req))
 	body := req.mask(Body(req))
 	var done []opened
+	pushed := 0
 	for _, c := range cs {
 		repo, branch, err := d.checkPush(ctx, req, c)
 		if err != nil {
 			return d.partial(del, done), err
+		}
+		if e, ok := req.earlier(repo); ok {
+			// An earlier stage opened this repository's pull request: push
+			// the new commits to its branch and say which stage added them.
+			if err := d.push(ctx, req, c, repo, e.Branch, true); err != nil {
+				return d.partial(del, done), err
+			}
+			del.Branches = append(del.Branches, repo.FullName()+":"+e.Branch)
+			del.PRs = append(del.PRs, e.URL)
+			if err := d.Forge.CommentOnPullRequest(ctx, repo.Owner, repo.Name, e.PR.Number, req.mask(stageComment(req))); err != nil {
+				del.Note = appendNote(del.Note, fmt.Sprintf("pushed to %s, but could not comment on it: %v", ref(repo, forge.PR{Number: e.PR.Number}), err))
+			}
+			pushed++
+			continue
 		}
 		if err := d.push(ctx, req, c, repo, branch, false); err != nil {
 			return d.partial(del, done), err
@@ -364,7 +425,25 @@ func (d *Deliverer) openPRs(ctx context.Context, req Request, del store.Delivery
 		del.Note = appendNote(del.Note, "no changes in "+skipped+", so no pull request there")
 	}
 	del.Outcome = OutcomeOpened
+	if len(done) == 0 && pushed > 0 {
+		del.Outcome = OutcomePushed
+	}
 	return del, nil
+}
+
+// stageComment is the comment a later stage leaves on a pull request it
+// pushed to.
+func stageComment(req Request) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Stage `%s` pushed more commits to this pull request.", req.Stage)
+	if s := strings.TrimSpace(req.Result.Summary); s != "" {
+		if len(s) > maxBody/4 {
+			s = s[:maxBody/4] + "\n\n…(truncated)"
+		}
+		b.WriteString("\n\n" + s)
+	}
+	b.WriteString("\n\n---\n" + Footer(req) + "\n")
+	return b.String()
 }
 
 func unchangedNames(cs []workspace.Change) string {

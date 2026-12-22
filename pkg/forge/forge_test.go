@@ -129,6 +129,23 @@ func TestCreatePullRequestAndEdit(t *testing.T) {
 	}
 }
 
+func TestCommentOnPullRequest(t *testing.T) {
+	g, bodies := server(t, map[string]route{
+		"POST /repos/acme/widget/issues/44/comments": {201, "comment-created.json"},
+		"POST /repos/acme/widget/issues/45/comments": {403, "error-403.json"},
+	})
+	if err := g.CommentOnPullRequest(context.Background(), "acme", "widget", 44, "Stage `review` pushed."); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix((*bodies)[0], `{"body":"Stage `+"`review`"+` pushed."}`+"\n") {
+		t.Errorf("request %s", (*bodies)[0])
+	}
+	err := g.CommentOnPullRequest(context.Background(), "acme", "widget", 45, "x")
+	if err == nil || !strings.Contains(err.Error(), "Pull requests: write") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
 func TestErrorMessages(t *testing.T) {
 	for _, tc := range []struct {
 		status int

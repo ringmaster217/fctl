@@ -161,6 +161,11 @@ func TestLocal(t *testing.T) {
 	if _, err := e.deliverer().Deliver(ctx, req); err == nil || !strings.Contains(err.Error(), "not empty") {
 		t.Fatalf("second export: %v", err)
 	}
+	// A later stage of a blueprint run replaces its own earlier export.
+	req.Overwrite = true
+	if d, err := e.deliverer().Deliver(ctx, req); err != nil || d.Outcome != OutcomeExported {
+		t.Fatalf("re-export: %+v %v", d, err)
+	}
 	if len(e.forge.Created) != 0 {
 		t.Fatal("local opened a PR")
 	}

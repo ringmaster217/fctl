@@ -28,7 +28,8 @@ func TestResolveMode(t *testing.T) {
 		{name: "default", in: ModeInput{}, mode: spec.DeliveryDraftPR, source: SourceDefault},
 		{name: "factory", in: ModeInput{Factory: factory}, mode: spec.DeliveryReport, source: SourceFactory},
 		{name: "worker beats factory", in: ModeInput{Worker: worker, Factory: factory}, mode: spec.DeliveryLocal, source: SourceWorker},
-		{name: "flag beats all", in: ModeInput{Flag: "pr", Worker: worker, Factory: factory}, mode: spec.DeliveryPR, source: SourceFlag},
+		{name: "flag beats all", in: ModeInput{Flag: "pr", Stage: modeField(spec.DeliveryReport), Worker: worker, Factory: factory}, mode: spec.DeliveryPR, source: SourceFlag},
+		{name: "stage beats worker", in: ModeInput{Stage: modeField(spec.DeliveryPR), Worker: worker, Factory: factory}, mode: spec.DeliveryPR, source: SourceStage},
 		{name: "every flag mode", in: ModeInput{Flag: "report"}, mode: spec.DeliveryReport, source: SourceFlag},
 		{name: "local flag", in: ModeInput{Flag: "local"}, mode: spec.DeliveryLocal, source: SourceFlag},
 		{name: "draft-pr flag", in: ModeInput{Flag: "draft-pr"}, mode: spec.DeliveryDraftPR, source: SourceFlag},
@@ -56,6 +57,22 @@ func TestResolveMode(t *testing.T) {
 				t.Fatalf("got %+v", m)
 			}
 		})
+	}
+}
+
+func TestEarlierPRs(t *testing.T) {
+	got := EarlierPRs(
+		[]string{"https://github.com/acme/widget/pull/4", "https://github.com/acme/api/pull/9", "not a url"},
+		[]string{"acme/api:fctl/abc-x", "acme/widget:fctl/abc-x"})
+	want := []EarlierPR{
+		{PR: PRRef{"acme", "widget", 4}, URL: "https://github.com/acme/widget/pull/4", Branch: "fctl/abc-x"},
+		{PR: PRRef{"acme", "api", 9}, URL: "https://github.com/acme/api/pull/9", Branch: "fctl/abc-x"},
+	}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("got %+v", got)
+	}
+	if got := EarlierPRs([]string{"https://github.com/acme/widget/pull/4"}, nil); got != nil {
+		t.Fatalf("a pull request without a pushed branch: %+v", got)
 	}
 }
 

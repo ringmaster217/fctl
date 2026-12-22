@@ -183,7 +183,9 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		return nil, err
 	}
 	p.mode = mode
-	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Delivers: func(string) bool { return mode.Mode != spec.DeliveryReport }}
+	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Delivers: func(stage string) bool {
+		return p.stageMode(req, stage).Mode != spec.DeliveryReport
+	}}
 	if r.w, err = walk.New(p.g, p.opts); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUsage, err)
 	}

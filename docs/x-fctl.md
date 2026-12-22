@@ -38,8 +38,17 @@ type; delete the key instead.
 | `update-pr` | Commits are pushed to an existing pull request |
 
 A task's mode resolves from most to least specific: the `fctl run --deliver
-<mode>` flag, the blueprint stage, the worker, the factory default, then
+<mode>` flag, the blueprint stage (its own `delivery`, else the nearest
+enclosing scope stage's), the stage's worker, the factory default, then
 `draft-pr`. Benchmarks always run as `report` or `local`.
+
+In a blueprint run, fctl delivers after each stage whose mode is not `report`
+and whose run has changed code since the last delivery. The first PR-mode
+delivery pushes the run's branch and opens the pull request; later ones push
+to the same branch (fast-forward only) and comment on the pull request with
+the stage's name and summary. `local` exports again, replacing its earlier
+files. A `readOnly` stage's changes are discarded, so it never delivers. When
+the run ends with changes no stage delivered, the run record says so.
 
 `update-pr` needs a target pull request, which only a run can name
 (`--deliver update-pr --pr <number>`), so it is rejected anywhere in the factory

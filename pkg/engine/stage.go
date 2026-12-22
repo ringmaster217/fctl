@@ -249,6 +249,20 @@ func (r *run) restores(ctx context.Context, from string) (map[string]workspace.R
 	return out, nil
 }
 
+// restoreRepos are the repositories for a clone restored from bundles: on
+// the branch the first stage was cloned from.
+func (r *run) restoreRepos() []workspace.Repo {
+	repos := slices.Clone(r.p.repos)
+	for i := range repos {
+		for _, b := range r.bases() {
+			if b.Dir == repos[i].Dir && repos[i].Branch == "" {
+				repos[i].Branch = b.Branch
+			}
+		}
+	}
+	return repos
+}
+
 func (r *run) bases() []store.Base {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -286,15 +300,7 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 	}
 	repos := r.p.repos
 	if restore != nil {
-		// Later stages start on the branch the first stage was cloned from.
-		repos = slices.Clone(repos)
-		for i := range repos {
-			for _, b := range r.bases() {
-				if b.Dir == repos[i].Dir && repos[i].Branch == "" {
-					repos[i].Branch = b.Branch
-				}
-			}
-		}
+		repos = r.restoreRepos()
 	}
 	bases, err := workspace.Clone(ctx, r.e.Backend, workspace.CloneRequest{RunID: r.rec.ID, Volumes: vols, Repos: repos, Token: r.e.GitHubToken,
 		Image: r.e.HelperImage, Restore: restore})

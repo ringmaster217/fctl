@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
-	"github.com/ringmaster217/fctl/pkg/deliver"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/spec"
 	"github.com/ringmaster217/fctl/pkg/store"
@@ -62,6 +61,7 @@ func (r *run) perform(ctx context.Context, a walk.Action) (done bool, err error)
 		return false, r.route(ctx, a)
 	case walk.ActFinish:
 		r.removeWorkspace(ctx, r.live)
+		r.noteUndelivered()
 		return true, nil
 	case walk.ActFail:
 		return false, fail(a.Reason, "", errors.New(a.Error))
@@ -239,36 +239,4 @@ func (r *run) addStageUsage(n int, stage, scope string, u events.Usage) {
 	if !r.p.single {
 		r.rec.Stages = append(r.rec.Stages, store.StageUsage{Attempt: n, Stage: stage, Scope: scope, Usage: u})
 	}
-}
-
-// deliver delivers after a stage, or closes the run with a report.
-func (r *run) deliver(ctx context.Context, a walk.Action) error {
-	n := a.Attempt
-	r.phase(ctx, events.PhaseDeliver, n)
-	ws := r.live
-	req := deliver.Request{
-		RunID: r.rec.ID, Mode: r.p.mode.Mode, Repos: r.p.repos, Bases: r.bases(),
-		Task: r.req.Task, Factory: r.rec.Factory, FactoryCommit: r.rec.FactoryCommit, FactoryDirty: r.rec.FactoryDirty,
-		OutDir: r.req.OutDir, PR: r.p.mode.PR, Token: r.e.GitHubToken, Image: r.e.HelperImage, Mask: r.masker.String,
-	}
-	if ws != nil {
-		req.Changes, req.Result, req.Volumes = ws.changes, ws.result, ws.vols
-	} else if res, ok := r.w.Latest(a.Stage); ok {
-		req.Result = deliver.Result{Summary: res.Result.Summary}
-	}
-	d := &deliver.Deliverer{Backend: r.e.Backend, Forge: r.e.Forge}
-	del, err := d.Deliver(ctx, req)
-	r.mu.Lock()
-	changed := r.rec.Delivery.Changed
-	r.rec.Delivery = del
-	r.rec.Delivery.Changed = del.Changed || changed
-	r.mu.Unlock()
-	r.emit(ctx, events.DeliveryDone, events.DeliveryData{Mode: string(r.p.mode.Mode), Outcome: del.Outcome, PRs: del.PRs, Branches: del.Branches, PatchDir: del.PatchDir,
-		Stage: a.Stage, Attempt: n})
-	if err != nil {
-		return &attemptError{n: n, err: fail(ReasonDelivery, events.PhaseDeliver, err)}
-	}
-	r.phaseDone(ctx, events.PhaseDeliver, n, del.Outcome)
-	r.save(ctx)
-	return nil
 }

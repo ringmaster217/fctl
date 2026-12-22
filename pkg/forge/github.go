@@ -163,6 +163,15 @@ func (g *GitHub) CreatePullRequest(ctx context.Context, pr NewPR) (PR, error) {
 	return toPR(p), nil
 }
 
+// CommentOnPullRequest implements Forge.
+func (g *GitHub) CommentOnPullRequest(ctx context.Context, owner, name string, number int, body string) error {
+	_, _, err := g.c.Issues.CreateComment(ctx, owner, name, number, github.IssueCommentRequest{Body: body})
+	if err != nil {
+		return apiError(err, owner+"/"+name, fmt.Sprintf("comment on pull request #%d of", number), "Pull requests: write")
+	}
+	return nil
+}
+
 // EditPullRequestBody implements Forge.
 func (g *GitHub) EditPullRequestBody(ctx context.Context, owner, name string, number int, body string) error {
 	_, _, err := g.c.PullRequests.Edit(ctx, owner, name, number, &github.PullRequest{Body: new(body)})

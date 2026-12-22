@@ -121,6 +121,9 @@ type Run struct {
 	FactoryHash string `json:"factoryHash,omitempty"`
 	// Stages lists usage per stage attempt, in order.
 	Stages []StageUsage `json:"stages,omitempty"`
+	// Deliveries lists a blueprint run's deliveries, in order; Delivery is
+	// the latest.
+	Deliveries []StageDelivery `json:"deliveries,omitempty"`
 	// Request holds the run's options that resume needs again.
 	Request Request `json:"request,omitzero"`
 }
@@ -132,6 +135,14 @@ type StageUsage struct {
 	Stage   string       `json:"stage"`
 	Scope   string       `json:"scope,omitempty"`
 	Usage   events.Usage `json:"usage"`
+}
+
+// StageDelivery is one delivery of a blueprint run, after a stage.
+type StageDelivery struct {
+	Stage    string   `json:"stage"`
+	Attempt  int      `json:"attempt"`
+	Mode     string   `json:"mode"`
+	Delivery Delivery `json:"delivery"`
 }
 
 // Request is what a run was asked to do beyond its task, kept so resume can

@@ -27,6 +27,7 @@ var ErrUsage = errors.New("usage")
 // record's ModeSource.
 const (
 	SourceFlag    = "--deliver"
+	SourceStage   = "stage x-fctl.delivery"
 	SourceWorker  = "worker x-fctl.delivery"
 	SourceFactory = "factory x-fctl.delivery.default"
 	SourceDefault = "default"
@@ -34,8 +35,11 @@ const (
 
 // ModeInput is what a task's delivery mode resolves from.
 type ModeInput struct {
-	Flag    string // --deliver; "" when not given
-	PR      string // --pr; "" when not given
+	Flag string // --deliver; "" when not given
+	PR   string // --pr; "" when not given
+	// Stage is the blueprint stage's x-fctl.delivery (the stage's own, or
+	// its nearest enclosing scope stage's); absent outside blueprints.
+	Stage   spec.Field[spec.DeliveryMode]
 	Worker  spec.DeliveryXFctl
 	Factory spec.FactoryXFctl
 }
@@ -47,10 +51,10 @@ type Mode struct {
 	PR     PRRef // update-pr's target; zero otherwise
 }
 
-// ResolveMode picks the task's mode: the --deliver flag, the worker's
-// x-fctl.delivery, the factory default, then spec.DefaultDeliveryMode.
-// update-pr requires --pr, and --pr is only allowed with update-pr. (M2 adds
-// the blueprint stage between the flag and the worker.)
+// ResolveMode picks the mode: the --deliver flag, the blueprint stage's
+// x-fctl.delivery, the worker's, the factory default, then
+// spec.DefaultDeliveryMode. update-pr requires --pr, and --pr is only allowed
+// with update-pr.
 func ResolveMode(in ModeInput) (Mode, error) {
 	var m Mode
 	switch {
@@ -60,6 +64,8 @@ func ResolveMode(in ModeInput) (Mode, error) {
 			return Mode{}, fmt.Errorf("%w: --deliver %q is not a delivery mode (%s)", ErrUsage, in.Flag, modeList())
 		}
 		m = Mode{Mode: mode, Source: SourceFlag}
+	case in.Stage.IsSet():
+		m = Mode{Mode: in.Stage.Value(), Source: SourceStage}
 	case in.Worker.Delivery.IsSet():
 		m = Mode{Mode: in.Worker.Delivery.Value(), Source: SourceWorker}
 	case in.Factory.DeliveryDefault.IsSet():

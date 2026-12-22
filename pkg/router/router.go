@@ -255,6 +255,13 @@ func writeResult(b *strings.Builder, r walk.Result) {
 	for _, name := range slices.Sorted(maps.Keys(r.Jobs)) {
 		fmt.Fprintf(&body, "- job %s: %s\n", name, strings.TrimSpace(r.Jobs[name].Result.Summary))
 	}
+	for _, d := range r.Deliveries {
+		fmt.Fprintf(&body, "Delivered after this stage (%s): %s", d.Mode, d.Outcome)
+		if len(d.PRs) > 0 {
+			body.WriteString(", " + strings.Join(d.PRs, ", "))
+		}
+		body.WriteString("\n")
+	}
 	text := body.String()
 	if len(text) > MaxResultBytes {
 		n := MaxResultBytes
