@@ -1,0 +1,10 @@
+{
+  "number": 44,
+  "state": "open",
+  "draft": true,
+  "title": "Fix the flaky test",
+  "body": "Body text\n\n---\nfctl run 0abc",
+  "html_url": "https://github.com/acme/widget/pull/44",
+  "head": {"ref": "fctl/abc1234-fix", "sha": "dddddddddddddddddddddddddddddddddddddddd", "repo": {"name": "widget", "owner": {"login": "acme"}}},
+  "base": {"ref": "main", "repo": {"name": "widget", "owner": {"login": "acme"}}}
+}

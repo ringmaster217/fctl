@@ -1,0 +1,12 @@
+{
+  "id": 1296269,
+  "name": "widget",
+  "full_name": "acme/widget",
+  "owner": {"login": "acme", "id": 1, "type": "Organization"},
+  "private": true,
+  "visibility": "private",
+  "html_url": "https://github.com/acme/widget",
+  "clone_url": "https://github.com/acme/widget.git",
+  "default_branch": "main",
+  "permissions": {"admin": false, "maintain": false, "push": true, "triage": true, "pull": true}
+}

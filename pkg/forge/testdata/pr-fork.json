@@ -1,0 +1,8 @@
+{
+  "number": 43,
+  "state": "open",
+  "title": "From a fork",
+  "html_url": "https://github.com/acme/widget/pull/43",
+  "head": {"ref": "patch-1", "sha": "cccccccccccccccccccccccccccccccccccccccc", "repo": {"name": "widget", "owner": {"login": "someone"}}},
+  "base": {"ref": "main", "repo": {"name": "widget", "owner": {"login": "acme"}}}
+}
