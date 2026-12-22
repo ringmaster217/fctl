@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -95,7 +96,38 @@ func setup(t *testing.T) *env {
 	} else if out, code := e.fctl(t, "", "init", e.factory, "--repo", e.repo); code != 0 {
 		t.Fatalf("fctl init --repo %s: exit %d\n%s", e.repo, code, out)
 	}
+	setModel(t, e.factory, firstEnv("FCTL_E2E_MODEL"))
 	return e
+}
+
+// defaultModel is the model the end-to-end runs use instead of the scaffold's
+// default (Opus): cheaper and faster, and enough for the target's small fixes.
+const defaultModel = "claude-sonnet-5-5"
+
+// modelRE matches workerDefaults.harness.model in fctl init's factory.yaml.
+var modelRE = regexp.MustCompile(`(?m)^    model: \S+$`)
+
+// setModel switches the copied factory to model (defaultModel when empty).
+// Only the temporary copy changes: testdata/e2e/factory stays fctl init's
+// output.
+func setModel(t *testing.T, dir, model string) {
+	t.Helper()
+	if model == "" {
+		model = defaultModel
+	}
+	p := filepath.Join(dir, "factory.yaml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(modelRE.FindAll(b, -1)); n != 1 {
+		t.Fatalf("factory.yaml has %d workerDefaults.harness.model lines, want 1; has fctl init's scaffold changed?", n)
+	}
+	b = modelRE.ReplaceAll(b, []byte("    model: "+model))
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("model %s", model)
 }
 
 // fctl runs the binary under test and returns its combined output and exit code.

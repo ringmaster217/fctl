@@ -43,7 +43,9 @@ FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_GITHUB_TOKEN=github_pat_... make
 
 `CLAUDE_CODE_OAUTH_TOKEN` and `GH_TOKEN` or `GITHUB_TOKEN` work too.
 `FCTL_E2E_CI_TIMEOUT` (default `15m`) bounds the wait for the pull request's
-checks.
+checks. `FCTL_E2E_MODEL` (default `claude-sonnet-5-5`) is the model the runs
+use: the test sets it in its temporary copy of the factory, in place of the
+Opus default `fctl init` writes, and leaves `factory/` as it is.
 
 ### In GitHub Actions
 
@@ -76,5 +78,5 @@ The test uses a fresh state directory and gives fctl the tokens only through
 8. closes the pull request, deletes its branch and removes the kept volumes,
    whether or not the steps passed.
 
-The factory's default model is used, as `fctl init` writes it, so a full pass
-costs four agent runs on that model plus a few one-turn preflight calls.
+A full pass costs four agent runs on that model plus a few one-turn preflight
+calls on Haiku.
