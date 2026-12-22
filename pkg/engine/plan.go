@@ -146,6 +146,13 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		rootName, p.single = w.Name, true
 	}
 	if p.single {
+		if req.Stage != "" || req.StartAt != "" || len(req.Skip) > 0 {
+			why := "this factory has no blueprint"
+			if req.Worker != "" {
+				why = "--worker runs one worker alone"
+			}
+			return nil, fmt.Errorf("%w: --stage, --start-at and --skip pick stages of a blueprint, but %s", ErrUsage, why)
+		}
 		p.g = blueprint.New(singleStage(rootName))
 	}
 
@@ -183,7 +190,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		return nil, err
 	}
 	p.mode = mode
-	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Delivers: func(stage string) bool {
+	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Stage: req.Stage, StartAt: req.StartAt, Skip: req.Skip, Delivers: func(stage string) bool {
 		return p.stageMode(req, stage).Mode != spec.DeliveryReport
 	}}
 	if r.w, err = walk.New(p.g, p.opts); err != nil {

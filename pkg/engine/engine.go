@@ -105,6 +105,12 @@ type TaskRequest struct {
 	OutDir      string // --out, for local
 	Timeout     time.Duration
 	KeepSandbox bool
+	// Stage runs one blueprint stage alone (--stage); StartAt starts the
+	// walk at a stage (--start-at); Skip lists stages to record as skipped
+	// when the walk reaches them (--skip).
+	Stage   string
+	StartAt string
+	Skip    []string
 	// RunID, when set, is used instead of a new ID (tests).
 	RunID string
 }
@@ -238,6 +244,8 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	rec.Mode, rec.ModeSource = string(p.mode.Mode), p.mode.Source
 	rec.TargetPR = p.target.Number
 	rec.Blueprint = !p.single
+	rec.Request = store.Request{Worker: req.Worker, Deliver: req.Deliver, PR: req.PR, OutDir: req.OutDir,
+		Stage: req.Stage, StartAt: req.StartAt, Skip: req.Skip, Timeout: timeout.Milliseconds()}
 
 	e.Store.RegisterSecrets(runID, r.masker)
 	if err := e.Store.CreateRun(ctx, rec); err != nil {

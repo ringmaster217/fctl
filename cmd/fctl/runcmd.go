@@ -101,6 +101,9 @@ type runFlags struct {
 	out         string
 	timeout     time.Duration
 	keepSandbox bool
+	stage       string
+	startAt     string
+	skip        []string
 }
 
 func newRunCmd(gf *globalFlags) *cobra.Command {
@@ -142,6 +145,9 @@ preflight failed), 2 usage or internal error, 130 interrupted.`,
 	f.StringVar(&rf.out, "out", "", "where local delivery writes the bundle and patches (default ./fctl-<run id>/)")
 	f.DurationVar(&rf.timeout, "timeout", engine.DefaultTimeout, "stop the run after this long")
 	f.BoolVar(&rf.keepSandbox, "keep-sandbox", false, "keep the run's volumes (containers are always removed)")
+	f.StringVar(&rf.stage, "stage", "", "run one blueprint stage alone, with its gates")
+	f.StringVar(&rf.startAt, "start-at", "", "start the blueprint walk at this stage")
+	f.StringSliceVar(&rf.skip, "skip", nil, "record these blueprint stages as skipped when the walk reaches them (repeatable, or comma-separated)")
 	return cmd
 }
 
@@ -254,7 +260,7 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 
 	rec, runErr := runner.Run(ctx, engine.TaskRequest{
 		FactoryDir: dir, Task: task, TaskSource: src, Worker: rf.worker, Deliver: rf.deliver, PR: rf.pr,
-		OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox,
+		OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
 	})
 	bus.Close()
 	<-viewDone

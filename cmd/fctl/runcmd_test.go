@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -154,6 +155,14 @@ func TestRunTaskSources(t *testing.T) {
 	useRunner(t, f)
 	runIn(t, "", "--factory", dir, "run", "x", "--deliver", "local", "--worker", "w", "--out", "o", "--timeout", "5m", "--keep-sandbox")
 	if f.req.Deliver != "local" || f.req.Worker != "w" || f.req.OutDir != "o" || f.req.Timeout != 5*time.Minute || !f.req.KeepSandbox {
+		t.Fatalf("%+v", f.req)
+	}
+	runIn(t, "", "--factory", dir, "run", "x", "--start-at", "implement", "--skip", "spec,review", "--skip", "docs")
+	if f.req.StartAt != "implement" || !slices.Equal(f.req.Skip, []string{"spec", "review", "docs"}) || f.req.Stage != "" {
+		t.Fatalf("%+v", f.req)
+	}
+	runIn(t, "", "--factory", dir, "run", "x", "--stage", "review")
+	if f.req.Stage != "review" {
 		t.Fatalf("%+v", f.req)
 	}
 }

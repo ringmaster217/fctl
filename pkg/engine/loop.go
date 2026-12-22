@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
 	"github.com/ringmaster217/fctl/pkg/events"
@@ -203,6 +204,7 @@ func (r *run) prompt(a walk.Action, n int, readOnly bool) (string, error) {
 	}
 	in := StageInput{Stage: a.Stage, Prompt: text, Inputs: s.Inputs.Value(), Outputs: s.Outputs.Value(),
 		Task: r.req.Task, Mode: r.p.mode.Mode, ReadOnly: readOnly, ResultArtifact: r.resultArtifact}
+	in.NotRun = r.notRun()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, res := range r.w.Results() {
@@ -216,6 +218,41 @@ func (r *run) prompt(a walk.Action, n int, readOnly bool) (string, error) {
 		in.AnswersSince = r.w.AnswersSince(prev.Attempt)
 	}
 	return StagePrompt(in), nil
+}
+
+// notRun lists the stages --start-at passed over: those that lead to the
+// start stage and have not run.
+func (r *run) notRun() []string {
+	if r.req.StartAt == "" {
+		return nil
+	}
+	into := map[string][]string{} // target -> stages with an edge to it
+	for _, s := range r.p.g.Stages() {
+		for _, e := range r.p.g.Edges(s) {
+			into[e.Target.Value()] = append(into[e.Target.Value()], s.Name)
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	seen := map[string]bool{r.req.StartAt: true}
+	queue := []string{r.req.StartAt}
+	for len(queue) > 0 {
+		at := queue[0]
+		queue = queue[1:]
+		for _, from := range into[at] {
+			if seen[from] {
+				continue
+			}
+			seen[from] = true
+			queue = append(queue, from)
+			if _, ok := r.w.Latest(from); !ok {
+				out = append(out, from)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // resultArtifact names an attempt's stored result.json.

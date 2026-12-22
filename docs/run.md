@@ -42,6 +42,13 @@ open gates are asked on the terminal. With no terminal, the run stops at the
 first open gate, waiting for an answer (`awaiting_gate`), and fctl exits 3.
 `--worker <name>` runs that one worker alone and ignores the blueprint.
 
+Three flags pick blueprint stages: `--stage <name>` runs one stage alone (with
+its gates, and for a scope stage its inner walk), `--start-at <name>` starts
+the walk at a stage (its prompt names the stages it passed over), and
+`--skip <name>` (repeatable or comma-separated) records stages as skipped when
+the walk reaches them. `--timeout` covers the whole walk, including time spent
+answering a gate on the terminal.
+
 The worker's effective settings (model, harness, runner, secrets, MCP servers,
 repositories) come from the cascade that `fctl validate --explain` shows.
 
