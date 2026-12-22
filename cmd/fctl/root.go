@@ -78,6 +78,7 @@ for init, files in the way), 2 usage or internal error.`,
 	cmd.AddCommand(newGraphCmd(gf))
 	cmd.AddCommand(newSecretsCmd(gf))
 	cmd.AddCommand(newRunnerCmd(gf))
+	cmd.AddCommand(newAuthCmd(gf))
 	return cmd, gf
 }
 

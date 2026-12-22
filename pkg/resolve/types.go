@@ -197,6 +197,22 @@ func (r *Resolution) Worker(name string) (*Worker, bool) {
 	return nil, false
 }
 
+// Foreman returns the factory's only foreman (workerRole foreman). It returns
+// false when there is none or more than one.
+func (r *Resolution) Foreman() (*Worker, bool) {
+	var found *Worker
+	for _, w := range r.Workers {
+		if w.Role != "foreman" {
+			continue
+		}
+		if found != nil {
+			return nil, false
+		}
+		found = w
+	}
+	return found, found != nil
+}
+
 // Automation returns the automation with the given directory name.
 func (r *Resolution) Automation(name string) (*Automation, bool) {
 	for _, a := range r.Automations {
