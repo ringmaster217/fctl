@@ -117,14 +117,25 @@ func (r *run) askGate(ctx context.Context, a walk.Action) error {
 	if !isOpen || open.Gate != a.Gate || open.Attempt != a.Attempt {
 		r.emit(ctx, events.GateOpened, events.GateData{StageRef: ref, Gate: a.Gate, Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value()})
 	}
+	// The answer supplied on resume is for the gate the run paused at.
+	r.mu.Lock()
+	supplied := r.answer
+	if supplied != nil && isOpen && open.Gate == a.Gate && open.Attempt == a.Attempt {
+		r.answer = nil
+	} else {
+		supplied = nil
+	}
+	r.mu.Unlock()
 	var ans Answer
 	switch {
-	case r.answer != nil:
-		ans, r.answer = *r.answer, nil
+	case supplied != nil:
+		ans = *supplied
 	case r.e.Gates != nil:
 		var err error
+		r.askMu.Lock()
 		ans, err = r.e.Gates.Ask(ctx, GateQuestion{RunID: r.rec.ID, Gate: a.Gate, Stage: a.Stage, Attempt: a.Attempt,
 			Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: latest.Result.Summary})
+		r.askMu.Unlock()
 		if err != nil && !errors.Is(err, ErrNoAnswer) && !errors.Is(err, context.Canceled) {
 			return err
 		}

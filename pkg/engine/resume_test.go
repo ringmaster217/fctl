@@ -353,7 +353,14 @@ func crashRun(t *testing.T, limit int) (*store.Run, []events.Event, *env) {
 	e := readmeEnv(t, &router.Fake{}, approver{}, "")
 	e.harness.Choose = byStage(readmeScripts())
 	e.engine.Router = func(llm.Completer, router.Config) router.Router { return readmeRouter }
-	req := TaskRequest{FactoryDir: e.dir, Task: "Track who created each order.", TaskSource: "argument"}
+	return crashAndResume(t, e, TaskRequest{FactoryDir: e.dir, Task: "Track who created each order.", TaskSource: "argument"}, limit)
+}
+
+// crashAndResume runs req in e, crashing after limit events when limit > 0,
+// then resumes it with a fresh engine on the same store and sandbox. It
+// returns nil when the run had fewer events than limit.
+func crashAndResume(t *testing.T, e *env, req TaskRequest, limit int) (*store.Run, []events.Event, *env) {
+	t.Helper()
 	if limit == 0 {
 		rec, err := e.engine.Run(context.Background(), req)
 		if err != nil {

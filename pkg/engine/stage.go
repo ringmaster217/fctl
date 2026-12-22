@@ -59,7 +59,7 @@ type stageInput struct {
 	// handoff, when set, is why resumeID cannot be resumed: the stage
 	// starts a fresh session with a handoff prompt instead.
 	handoff string
-	// fromHeads are the HEADs the attempt starts from (the walk's latest).
+	// fromHeads are the HEADs the attempt starts from (its thread's latest).
 	fromHeads map[string]string
 }
 
@@ -273,7 +273,7 @@ func (r *run) bases() []store.Base {
 // The workspace is kept in the output for delivery; the caller removes it.
 func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err error) {
 	n, stage, wp := in.n, in.a.Stage, in.wp
-	vols := attemptVolumes(r.rec.ID, n, in.a.Job, in.home)
+	vols := attemptVolumes(r.rec.ID, n, in.a.Concurrent, in.home)
 	ws := &attemptWorkspace{n: n, stage: stage, vols: vols}
 	out.ws = ws
 	ok := false
@@ -308,8 +308,12 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 		return out, fail(ReasonClone, events.PhaseClone, err)
 	}
 	if restore == nil {
+		// The first clone records the bases. Parallel jobs that clone
+		// together keep the first one's.
 		r.mu.Lock()
-		r.rec.Bases = bases
+		if len(r.rec.Bases) == 0 {
+			r.rec.Bases = bases
+		}
 		r.mu.Unlock()
 		r.save(ctx)
 	}

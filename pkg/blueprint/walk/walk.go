@@ -94,10 +94,16 @@ type Action struct {
 	StageKind string // events.KindInline, KindChild, KindScript or KindScope
 	Worker    string
 	Visit     int
-	Restarts  int    // the attempt this start replaces; 0 for a new visit
-	From      string // the starting bundle artifact; "" for the bases
-	Job       bool   // a direct child of a parallel scope
-	Parent    int    // the parallel scope stage's attempt, for a job
+	Restarts  int               // the attempt this start replaces; 0 for a new visit
+	From      string            // the starting bundle artifact; "" for the bases
+	FromHeads map[string]string // the HEADs in From, by repository directory
+	Job       bool              // a direct child of a parallel scope
+	Parent    int               // the parallel scope stage's attempt, for a job
+
+	// Concurrent marks an action of a parallel job: a job's start, or any
+	// action inside a job that is a nested scope. Such actions run alongside
+	// the other jobs'; every other action runs alone.
+	Concurrent bool
 
 	// ActEvaluateGate, ActAskGate and ActRunScript.
 	Gate string
@@ -485,6 +491,21 @@ func (w *Walk) result(at *attempt) Result {
 	return r
 }
 
+// Parallel returns the parallel scope stages that are running, innermost
+// first.
+func (w *Walk) Parallel() []Step {
+	var out []Step
+	for _, t := range w.threads() {
+		for _, f := range t.frames {
+			if at := w.byN[f.attempt]; f.par != nil && at != nil {
+				out = append(out, Step{Attempt: at.n, Stage: at.stage.Name, Scope: at.scope, Kind: at.kind, Job: at.job})
+			}
+		}
+	}
+	slices.Reverse(out)
+	return out
+}
+
 // Attempt returns what the walk knows of attempt n: its stage, scope and
 // kind.
 func (w *Walk) Attempt(n int) (stage, scope, kind string, ok bool) {
@@ -535,7 +556,7 @@ func (w *Walk) nextIn(t *thread) []Action {
 		return []Action{w.enter(t, f, f.stage)}
 	case posRunning:
 		if f.par != nil {
-			return w.nextParallel(f)
+			return w.nextParallel(t, f)
 		}
 		at := w.byN[f.n]
 		return []Action{w.startAction(t, f.stage, at.visit, f.n)}
@@ -561,7 +582,7 @@ func (w *Walk) enter(t *thread, f *frame, s *spec.Stage) Action {
 
 func (w *Walk) startAction(t *thread, s *spec.Stage, visit, restarts int) Action {
 	return Action{Kind: ActStart, Stage: s.Name, Scope: w.g.Parent(s).Path(), StageKind: w.kindOf(s), Worker: w.worker(s),
-		Visit: visit, Restarts: restarts, From: t.bundle}
+		Visit: visit, Restarts: restarts, From: t.bundle, FromHeads: maps.Clone(t.heads)}
 }
 
 func (w *Walk) worker(s *spec.Stage) string {

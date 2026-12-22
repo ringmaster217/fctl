@@ -84,9 +84,12 @@ func jobsSummary(jobs map[string]Result) string {
 	return strings.TrimSpace(b.String())
 }
 
-// nextParallel returns one action per runnable job of the parallel frame f,
-// or the scope's exit once every job finished.
-func (w *Walk) nextParallel(f *frame) []Action {
+// nextParallel returns one action per runnable job of the parallel frame f
+// in thread t, or the scope's exit once every job finished. Job actions are
+// Concurrent; the exit and a visit-limit failure are Concurrent only inside
+// a job's own thread.
+func (w *Walk) nextParallel(t *thread, f *frame) []Action {
+	inJob := t != w.main
 	var out []Action
 	done := true
 	for _, j := range f.par.jobs {
@@ -96,21 +99,24 @@ func (w *Walk) nextParallel(f *frame) []Action {
 		case jobPending:
 			done = false
 			if w.visits[j.stage.Name] >= w.limit {
-				return []Action{{Kind: ActFail, Stage: j.stage.Name, Scope: f.scope.Path(), Reason: ReasonVisitLimit,
+				return []Action{{Kind: ActFail, Stage: j.stage.Name, Scope: f.scope.Path(), Reason: ReasonVisitLimit, Concurrent: inJob,
 					Error: fmt.Sprintf("stage %s would start for visit %d, beyond the limit of %d (x-fctl.maxStageVisits)", j.stage.Name, w.visits[j.stage.Name]+1, w.limit)}}
 			}
 			out = append(out, w.jobStart(f, j, w.visits[j.stage.Name]+1, 0))
 		case jobRunning, jobFailed:
 			done = false
 			if j.th != nil && j.state == jobRunning {
-				out = append(out, w.nextIn(j.th)...)
+				for _, a := range w.nextIn(j.th) {
+					a.Concurrent = true
+					out = append(out, a)
+				}
 				continue
 			}
 			out = append(out, w.jobStart(f, j, j.visit, j.n))
 		}
 	}
 	if done {
-		return []Action{{Kind: ActExitScope, Stage: f.scope.Name(), Scope: f.scope.Parent().Path(), Attempt: f.attempt}}
+		return []Action{{Kind: ActExitScope, Stage: f.scope.Name(), Scope: f.scope.Parent().Path(), Attempt: f.attempt, Concurrent: inJob}}
 	}
 	return out
 }
@@ -124,7 +130,7 @@ func (w *Walk) jobStart(f *frame, j *job, visit, restarts int) Action {
 		kind = events.KindScript
 	}
 	return Action{Kind: ActStart, Stage: j.stage.Name, Scope: f.scope.Path(), StageKind: kind, Worker: w.worker(j.stage),
-		Visit: visit, Restarts: restarts, From: f.par.start, Job: true, Parent: f.attempt}
+		Visit: visit, Restarts: restarts, From: f.par.start, FromHeads: maps.Clone(f.par.startHeads), Job: true, Parent: f.attempt, Concurrent: true}
 }
 
 // parFrame returns the parallel frame started as attempt n.

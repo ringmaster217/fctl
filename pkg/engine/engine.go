@@ -136,17 +136,20 @@ var ErrUsage = deliver.ErrUsage
 
 // run is the state of one run.
 type run struct {
-	e       *Engine
-	req     TaskRequest
-	p       *plan
-	rec     *store.Run
-	mu      sync.Mutex
-	pending []events.Event // published before the record existed
-	stored  bool
-	masker  *secrets.Masker
-	w       *walk.Walk
-	model   llm.Completer // the utility container from preflight
-	rt      router.Router
+	e   *Engine
+	req TaskRequest
+	p   *plan
+	rec *store.Run
+	mu  sync.Mutex
+	// startMu holds a stage start's attempt number until its event is
+	// emitted; askMu makes parallel jobs ask their gates one at a time.
+	startMu, askMu sync.Mutex
+	pending        []events.Event // published before the record existed
+	stored         bool
+	masker         *secrets.Masker
+	w              *walk.Walk
+	model          llm.Completer // the utility container from preflight
+	rt             router.Router
 	// answer is the gate answer supplied on resume, used once.
 	answer *Answer
 	// resume is set when the run continues a stored one.

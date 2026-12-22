@@ -170,7 +170,10 @@ containers and workspaces; the volumes holding saved agent sessions stay, so
 
 A failed run records a reason: `setup-failed`, `clone-failed`, `sandbox-failed`,
 `auth`, `rate-limited`, `timeout`, `agent-failed`, `commit-failed`,
-`delivery-failed`, `route-failed` (the router gave no valid answer), or
+`delivery-failed`, `route-failed` (the router gave no valid answer),
+`visit-limit` (a stage would start more often than `x-fctl.maxStageVisits`),
+`parallel-job-failed` (a job of a parallel scope failed; the others were
+stopped), or
 `interrupted` for a run whose fctl process died (found and cleaned up by the
 next `fctl run`). A run thrown away with `fctl runs cancel` is `cancelled` with
 reason `cancelled-by-user`.

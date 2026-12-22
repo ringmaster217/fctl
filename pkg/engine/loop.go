@@ -27,8 +27,11 @@ func (r *run) loop(ctx context.Context) error {
 		if len(acts) == 0 {
 			return nil
 		}
-		if len(acts) > 1 {
-			return fmt.Errorf("parallel scopes arrive in a later fctl task")
+		if slices.ContainsFunc(acts, func(a walk.Action) bool { return a.Concurrent }) {
+			if err := r.parallel(ctx); err != nil {
+				return err
+			}
+			continue
 		}
 		done, err := r.perform(ctx, acts[0])
 		if err != nil {
@@ -46,7 +49,9 @@ func (r *run) perform(ctx context.Context, a walk.Action) (done bool, err error)
 	case walk.ActStart:
 		return false, r.start(ctx, a)
 	case walk.ActSkip:
-		n := r.w.NextAttempt()
+		r.startMu.Lock()
+		defer r.startMu.Unlock()
+		n := r.nextAttempt()
 		r.emit(ctx, events.StageSkipped, events.StageSkippedData{StageRef: events.StageRef{Stage: a.Stage, Scope: a.Scope, Attempt: n}, Note: "skipped with --skip"})
 		return false, nil
 	case walk.ActDeliver:
@@ -90,9 +95,19 @@ func (r *run) currentStage() (string, string) {
 	return last.Stage, last.Scope
 }
 
+// nextAttempt returns the number the next stage start gets. The caller
+// holds startMu until the start's event is emitted, so concurrent jobs get
+// distinct numbers.
+func (r *run) nextAttempt() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.w.NextAttempt()
+}
+
 // start starts a stage: a nested scope, or a leaf attempt.
 func (r *run) start(ctx context.Context, a walk.Action) error {
-	n := r.w.NextAttempt()
+	r.startMu.Lock()
+	n := r.nextAttempt()
 	ref := events.StageRef{Stage: a.Stage, Scope: a.Scope, Attempt: n}
 	started := events.StageStartedData{StageRef: ref, Visit: a.Visit, Worker: a.Worker, Kind: a.StageKind, From: a.From, Restarts: a.Restarts, Job: a.Job, Parent: a.Parent}
 	r.mu.Lock()
@@ -100,6 +115,7 @@ func (r *run) start(ctx context.Context, a walk.Action) error {
 	r.mu.Unlock()
 	if a.StageKind == events.KindScope {
 		r.emit(ctx, events.StageStarted, started)
+		r.startMu.Unlock()
 		sc := r.p.g.NestedScope(r.stageSpec(a.Stage))
 		data := events.ScopeData{Scope: joinScope(a.Scope, a.Stage), Stage: a.Stage, Attempt: n}
 		if sc != nil && sc.IsParallel() {
@@ -111,10 +127,14 @@ func (r *run) start(ctx context.Context, a walk.Action) error {
 		r.emit(ctx, events.ScopeEntered, data)
 		return nil
 	}
-	// A new attempt replaces the kept workspace of the last one.
-	r.removeWorkspace(ctx, r.live)
-	r.live = nil
+	if !a.Concurrent {
+		// A new attempt replaces the kept workspace of the last one. Jobs
+		// keep their own workspaces and leave the main thread's alone.
+		r.removeWorkspace(ctx, r.live)
+		r.live = nil
+	}
 	r.emit(ctx, events.StageStarted, started)
+	r.startMu.Unlock()
 	t0 := r.e.now()
 	out, err := r.leaf(ctx, a, n)
 	r.addStageUsage(n, a.Stage, a.Scope, out.res.Usage)
@@ -130,7 +150,13 @@ func (r *run) start(ctx context.Context, a walk.Action) error {
 		r.emit(ctx, events.StageFailed, events.StageFailedData{StageRef: ref, Reason: reason, Error: err.Error(), Usage: out.res.Usage})
 		return err
 	}
-	r.live = out.ws
+	if a.Concurrent {
+		// Nothing delivers from a job: its code reaches the run through the
+		// scope's bundle.
+		r.removeWorkspace(ctx, out.ws)
+	} else {
+		r.live = out.ws
+	}
 	sum := events.StageResult{Summary: out.col.Result.Summary, Artifacts: out.col.Result.Artifacts}
 	if pr := out.col.Result.PR; pr != nil {
 		sum.PRTitle, sum.PRBody = pr.Title, pr.Body
@@ -152,7 +178,7 @@ func (r *run) leaf(ctx context.Context, a walk.Action, n int) (stageOutput, erro
 		return stageOutput{}, fmt.Errorf("stage %s names worker %q, which the run did not plan", a.Stage, a.Worker)
 	}
 	s := r.stageSpec(a.Stage)
-	in := stageInput{a: a, n: n, wp: wp, readOnly: s != nil && r.p.g.IsReadOnly(s), fromHeads: r.w.Heads()}
+	in := stageInput{a: a, n: n, wp: wp, readOnly: s != nil && r.p.g.IsReadOnly(s), fromHeads: a.FromHeads}
 	prompt, err := r.prompt(a, n, in.readOnly)
 	if err != nil {
 		return stageOutput{}, err

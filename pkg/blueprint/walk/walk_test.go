@@ -658,8 +658,8 @@ func sameAction(a, b walk.Action) bool {
 		for _, e := range a.Edges {
 			edges = append(edges, e.Target.Value())
 		}
-		return fmt.Sprintf("%s|%s|%s|%d|%s|%s|%d|%d|%s|%v|%s|%v|%s|%v", a.Kind, a.Stage, a.Scope, a.Attempt, a.StageKind, a.Worker, a.Visit, a.Restarts,
-			a.From, a.Job, a.Gate, edges, a.Target, a.Final)
+		return fmt.Sprintf("%s|%s|%s|%d|%s|%s|%d|%d|%s|%v|%s|%v|%s|%v|%v", a.Kind, a.Stage, a.Scope, a.Attempt, a.StageKind, a.Worker, a.Visit, a.Restarts,
+			a.From, a.Job, a.Gate, edges, a.Target, a.Final, a.Concurrent)
 	}
 	return key(a) == key(b)
 }
@@ -672,5 +672,73 @@ func TestNextIsReadOnly(t *testing.T) {
 	}
 	if !slices.Equal([]string{a[0].StageKind}, []string{events.KindChild}) {
 		t.Errorf("triage kind %s", a[0].StageKind)
+	}
+}
+
+func TestParallel(t *testing.T) {
+	g := load(t, fixture("valid/parallel"))
+	w := newWalk(t, g, walk.Options{})
+	d := newDriver(t, w, script{
+		routes:  map[string][]string{"checks": {"survey"}},
+		answers: map[string][]string{"approve": {"approved"}},
+		changes: map[string]bool{"fix": true, "triage": true},
+	})
+	d.run()
+	if st, _ := w.Outcome(); st != "succeeded" {
+		t.Fatalf("outcome %s; path %s", st, path(w))
+	}
+	if got := path(w); got != "triage checks fix lint security probes scan load smoke audit survey docs tests" {
+		t.Errorf("path %q", got)
+	}
+	concurrent := map[string]bool{}
+	for _, s := range d.steps {
+		a := s.action
+		key := string(a.Kind) + " " + a.Stage
+		if prev, ok := concurrent[key]; ok && prev != a.Concurrent {
+			t.Errorf("%s is Concurrent %v and %v", key, prev, a.Concurrent)
+		}
+		concurrent[key] = a.Concurrent
+	}
+	for key, want := range map[string]bool{
+		"start triage": false, "start checks": false, "start fix": true, "start lint": true, "start security": true, "start probes": true,
+		"start scan": true, "start audit": true, "start load": true, "start smoke": true, "exit-scope probes": true, "exit-scope security": true,
+		"exit-scope checks": false, "ask-gate checks": false, "route checks": false, "start survey": false, "start docs": true,
+	} {
+		if got, ok := concurrent[key]; !ok || got != want {
+			t.Errorf("%s: Concurrent %v (seen %v), want %v", key, got, ok, want)
+		}
+	}
+	r, ok := w.Latest("checks")
+	if !ok || len(r.Jobs) != 4 || r.Jobs["security"].Result.Summary != "audit visit 1" || r.Jobs["fix"].Result.Summary != "fix visit 1" {
+		t.Errorf("checks result %+v", r)
+	}
+	// fix is the scope's one writer, so its bundle is the run's latest.
+	if !strings.Contains(w.Bundle(), "-fix.bundle") {
+		t.Errorf("bundle %q", w.Bundle())
+	}
+}
+
+func TestParallelStartsEveryJob(t *testing.T) {
+	g := load(t, fixture("valid/parallel"))
+	w := newWalk(t, g, walk.Options{})
+	d := newDriver(t, w, script{changes: map[string]bool{}})
+	for _, a := range w.Next() { // triage
+		d.do(a)
+	}
+	for _, a := range w.Next() { // checks
+		d.do(a)
+	}
+	var jobs []string
+	for _, a := range w.Next() {
+		if a.Kind != walk.ActStart || !a.Job || !a.Concurrent || a.Parent != 2 {
+			t.Errorf("job action %+v", a)
+		}
+		jobs = append(jobs, a.Stage)
+	}
+	if got := strings.Join(jobs, " "); got != "fix lint security probes" {
+		t.Errorf("jobs %q", got)
+	}
+	if p := w.Parallel(); len(p) != 1 || p[0].Stage != "checks" || p[0].Attempt != 2 {
+		t.Errorf("Parallel %+v", p)
 	}
 }
