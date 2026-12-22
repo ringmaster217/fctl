@@ -79,6 +79,7 @@ for init, files in the way), 2 usage or internal error.`,
 	cmd.AddCommand(newSecretsCmd(gf))
 	cmd.AddCommand(newRunnerCmd(gf))
 	cmd.AddCommand(newAuthCmd(gf))
+	cmd.AddCommand(newRunCmd(gf))
 	return cmd, gf
 }
 

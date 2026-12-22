@@ -346,7 +346,13 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		p.ident = id
 	}
 	if report.Err() != nil {
-		r.emit(ctx, events.PhaseFailed, events.PhaseData{Phase: events.PhasePreflight, Error: report.Err().Error()})
+		var names []string
+		for _, c := range report {
+			if !c.OK {
+				names = append(names, c.Name)
+			}
+		}
+		r.emit(ctx, events.PhaseFailed, events.PhaseData{Phase: events.PhasePreflight, Error: "check failed: " + strings.Join(names, ", ")})
 		return nil, &PreflightError{Report: report}
 	}
 	r.phaseDone(ctx, events.PhasePreflight, "")
@@ -423,7 +429,7 @@ func (e *Engine) execute(ctx context.Context, r *run, p *plan, req TaskRequest) 
 	}
 	rec.Bases = bases
 	r.save(ctx)
-	r.phaseDone(ctx, events.PhaseClone, fmt.Sprintf("%d repositories", len(bases)))
+	r.phaseDone(ctx, events.PhaseClone, plural(len(bases), "repository", "repositories"))
 
 	// Setup, in the agent container.
 	r.phase(ctx, events.PhaseSetup)
@@ -469,7 +475,7 @@ func (e *Engine) execute(ctx context.Context, r *run, p *plan, req TaskRequest) 
 	if err != nil {
 		return fail(ReasonSetup, events.PhaseSetup, err)
 	}
-	note := fmt.Sprintf("%d commands", len(p.runner.Setup))
+	note := plural(len(p.runner.Setup), "command", "commands")
 	if skipped {
 		note = "skipped: setup already done"
 	}
@@ -529,7 +535,7 @@ func (e *Engine) execute(ctx context.Context, r *run, p *plan, req TaskRequest) 
 		}
 	}
 	rec.Delivery.Changed = workspace.AnyChanged(changes)
-	r.phaseDone(ctx, events.PhaseCommit, fmt.Sprintf("%d of %d repositories changed", countChanged(changes), len(changes)))
+	r.phaseDone(ctx, events.PhaseCommit, fmt.Sprintf("%d of %s changed", countChanged(changes), plural(len(changes), "repository", "repositories")))
 
 	// Deliver.
 	r.phase(ctx, events.PhaseDeliver)
@@ -546,6 +552,13 @@ func (e *Engine) execute(ctx context.Context, r *run, p *plan, req TaskRequest) 
 	}
 	r.phaseDone(ctx, events.PhaseDeliver, del.Outcome)
 	return nil
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 func countChanged(cs []workspace.Change) int {
