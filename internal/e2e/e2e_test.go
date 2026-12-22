@@ -280,12 +280,16 @@ func TestEndToEnd(t *testing.T) {
 		if s.Run.Delivery.Outcome != "pushed" {
 			t.Fatalf("delivery %+v", s.Run.Delivery)
 		}
-		after := gh.pull(t, owner, name, pr.Number)
-		if after.Head.SHA == before || after.Head.Ref != pr.Head.Ref {
-			t.Fatalf("head %s@%s, was %s@%s", after.Head.Ref, after.Head.SHA, pr.Head.Ref, before)
+		pushed := gh.branchSHA(t, owner, name, pr.Head.Ref)
+		if pushed == before {
+			t.Fatalf("branch %s is still at %s after the push", pr.Head.Ref, before)
 		}
-		if st := gh.compare(t, owner, name, before, after.Head.SHA); st != "ahead" {
+		if st := gh.compare(t, owner, name, before, pushed); st != "ahead" {
 			t.Fatalf("the new head is %s of the old one, want ahead (a fast-forward)", st)
+		}
+		after := gh.waitForHead(t, owner, name, pr.Number, pushed)
+		if after.State != "open" || after.Head.Ref != pr.Head.Ref {
+			t.Fatalf("pull request %s: state %s, head %s", after.HTMLURL, after.State, after.Head.Ref)
 		}
 	})
 
@@ -497,7 +501,10 @@ func prNumber(t *testing.T, url string) int {
 }
 
 // githubClient is the little of the GitHub REST API the test needs.
-type githubClient struct{ token string }
+type githubClient struct {
+	token    string
+	noChecks bool // the token cannot read check runs
+}
 
 type ghPull struct {
 	Number  int    `json:"number"`
@@ -513,7 +520,7 @@ type ghPull struct {
 	} `json:"base"`
 }
 
-func (g *githubClient) do(t *testing.T, method, path string, body, out any) int {
+func (g *githubClient) do(t *testing.T, method, path string, body, out any, raw ...*json.RawMessage) int {
 	t.Helper()
 	var r io.Reader
 	if body != nil {
@@ -539,6 +546,9 @@ func (g *githubClient) do(t *testing.T, method, path string, body, out any) int 
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(resp.Body)
+	if len(raw) > 0 {
+		*raw[0] = b
+	}
 	if out != nil && resp.StatusCode < 300 {
 		if err := json.Unmarshal(b, out); err != nil {
 			t.Fatalf("%s %s: %v", method, path, err)
@@ -548,6 +558,20 @@ func (g *githubClient) do(t *testing.T, method, path string, body, out any) int 
 		t.Fatalf("%s %s: %s\n%s", method, path, resp.Status, b)
 	}
 	return resp.StatusCode
+}
+
+// get fetches path into out and returns the HTTP status; out is filled only
+// on success.
+func (g *githubClient) get(t *testing.T, path string, out any) int {
+	t.Helper()
+	var raw json.RawMessage
+	st := g.do(t, "GET", path, nil, nil, &raw)
+	if st < 300 {
+		if err := json.Unmarshal(raw, out); err != nil {
+			t.Fatalf("GET %s: %v", path, err)
+		}
+	}
+	return st
 }
 
 func (g *githubClient) pull(t *testing.T, owner, name string, n int) ghPull {
@@ -575,12 +599,18 @@ func (g *githubClient) compare(t *testing.T, owner, name, base, head string) str
 	return r.Status
 }
 
-// waitForChecks waits until sha has at least one check run and every check
-// run has completed, then requires each to have passed.
-func (g *githubClient) waitForChecks(t *testing.T, owner, name, sha string, timeout time.Duration) {
+// ciRun is one check run or workflow run on a commit.
+type ciRun struct {
+	Name, Status, Conclusion, URL string
+}
+
+// ciRuns lists the CI results for sha. It reads check runs, and falls back
+// to Actions workflow runs when the token cannot read checks, which is
+// always the case for a fine-grained personal access token.
+func (g *githubClient) ciRuns(t *testing.T, owner, name, sha string) []ciRun {
 	t.Helper()
-	deadline := time.Now().Add(timeout)
-	for {
+	var out []ciRun
+	if !g.noChecks {
 		var r struct {
 			CheckRuns []struct {
 				Name       string `json:"name"`
@@ -589,27 +619,92 @@ func (g *githubClient) waitForChecks(t *testing.T, owner, name, sha string, time
 				HTMLURL    string `json:"html_url"`
 			} `json:"check_runs"`
 		}
-		g.do(t, "GET", fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha), nil, &r)
-		done := len(r.CheckRuns) > 0
-		for _, c := range r.CheckRuns {
+		st := g.get(t, fmt.Sprintf("/repos/%s/%s/commits/%s/check-runs", owner, name, sha), &r)
+		if st < 300 {
+			for _, c := range r.CheckRuns {
+				out = append(out, ciRun{c.Name, c.Status, c.Conclusion, c.HTMLURL})
+			}
+			return out
+		}
+		if st != http.StatusForbidden {
+			t.Fatalf("listing check runs on %s: HTTP %d", sha[:7], st)
+		}
+		t.Log("the token cannot read check runs; reading Actions workflow runs instead")
+		g.noChecks = true
+	}
+	var r struct {
+		WorkflowRuns []struct {
+			Name       string `json:"name"`
+			Status     string `json:"status"`
+			Conclusion string `json:"conclusion"`
+			HTMLURL    string `json:"html_url"`
+		} `json:"workflow_runs"`
+	}
+	if st := g.get(t, fmt.Sprintf("/repos/%s/%s/actions/runs?head_sha=%s", owner, name, sha), &r); st >= 300 {
+		t.Fatalf("listing workflow runs on %s: HTTP %d; give the token Actions: read on the target repository", sha[:7], st)
+	}
+	for _, w := range r.WorkflowRuns {
+		out = append(out, ciRun{w.Name, w.Status, w.Conclusion, w.HTMLURL})
+	}
+	return out
+}
+
+// waitForChecks waits until sha has at least one CI run and every run has
+// completed, then requires each to have passed.
+func (g *githubClient) waitForChecks(t *testing.T, owner, name, sha string, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		runs := g.ciRuns(t, owner, name, sha)
+		done := len(runs) > 0
+		for _, c := range runs {
 			if c.Status != "completed" {
 				done = false
 			}
 		}
 		if done {
-			for _, c := range r.CheckRuns {
+			for _, c := range runs {
 				switch c.Conclusion {
 				case "success", "neutral", "skipped":
 				default:
-					t.Fatalf("check %s on %s: %s (%s)", c.Name, sha[:7], c.Conclusion, c.HTMLURL)
+					t.Fatalf("CI %s on %s: %s (%s)", c.Name, sha[:7], c.Conclusion, c.URL)
 				}
 			}
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("checks on %s did not finish within %v (%d check runs so far)", sha[:7], timeout, len(r.CheckRuns))
+			t.Fatalf("CI on %s did not finish within %v (%d runs so far)", sha[:7], timeout, len(runs))
 		}
 		time.Sleep(15 * time.Second)
+	}
+}
+
+// branchSHA reads a branch's commit from the git refs API, which reflects a
+// push at once (pull request heads catch up a little later).
+func (g *githubClient) branchSHA(t *testing.T, owner, name, branch string) string {
+	t.Helper()
+	var r struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	g.do(t, "GET", fmt.Sprintf("/repos/%s/%s/git/ref/heads/%s", owner, name, branch), nil, &r)
+	return r.Object.SHA
+}
+
+// waitForHead waits until the pull request's head is sha.
+func (g *githubClient) waitForHead(t *testing.T, owner, name string, n int, sha string) ghPull {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Minute)
+	for {
+		p := g.pull(t, owner, name, n)
+		if p.Head.SHA == sha {
+			return p
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pull request #%d still has head %s, not the pushed %s", n, p.Head.SHA, sha)
+		}
+		time.Sleep(3 * time.Second)
 	}
 }
 

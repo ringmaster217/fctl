@@ -243,6 +243,11 @@ func (p *Preflight) call(ctx context.Context, token string) error {
 	if err != nil {
 		return err
 	}
+	// A completer that holds a container gives it back now: the run's sweep
+	// is skipped with --keep-sandbox, and auth check has no run at all.
+	if c, ok := m.(interface{ Close(context.Context) error }); ok {
+		defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
+	}
 	_, err = m.Complete(ctx, probe)
 	return err
 }

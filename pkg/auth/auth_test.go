@@ -30,6 +30,28 @@ func (m model) Complete(context.Context, llm.Request) (llm.Response, error) {
 	return llm.Response{Text: "ok"}, m.err
 }
 
+// closingModel counts Close calls, like the container-backed completer.
+type closingModel struct {
+	model
+	closed *int
+}
+
+func (m closingModel) Close(context.Context) error { *m.closed++; return nil }
+
+func TestPreflightClosesModel(t *testing.T) {
+	calls, closed := 0, 0
+	for _, err := range []error{nil, llm.ErrAuth} {
+		p := &Preflight{Secrets: store(t, now), Now: func() time.Time { return now },
+			Model: func(context.Context, string) (llm.Completer, error) {
+				return closingModel{model{err: err, calls: &calls}, &closed}, nil
+			}}
+		p.Run(ctx, Request{Claude: Token{Value: "t", Source: "s"}})
+	}
+	if calls != 2 || closed != 2 {
+		t.Fatalf("calls %d, closed %d", calls, closed)
+	}
+}
+
 func store(t *testing.T, at time.Time, kv ...string) secrets.FileProvider {
 	t.Helper()
 	fp := secrets.FileProvider{Path: filepath.Join(t.TempDir(), "secrets.yaml"), Now: func() time.Time { return at }}

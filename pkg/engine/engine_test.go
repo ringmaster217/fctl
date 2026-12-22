@@ -78,6 +78,15 @@ func (m *fakeModel) Complete(context.Context, llm.Request) (llm.Response, error)
 	return llm.Response{Text: "ok"}, m.err
 }
 
+// boxedModel holds a utility container, as the real Claude Code completer
+// does, and removes it on Close.
+type boxedModel struct {
+	*fakeModel
+	sb sandbox.Sandbox
+}
+
+func (m boxedModel) Close(ctx context.Context) error { return m.sb.Remove(ctx) }
+
 func write(t *testing.T, root string, files map[string]string) {
 	t.Helper()
 	for p, c := range files {
@@ -119,8 +128,12 @@ func newEnv(t *testing.T, extra map[string]string) *env {
 	e.engine = &Engine{
 		Backend: e.backend, Harnesses: reg, Store: st, Secrets: sp, Bus: e.bus,
 		Forge: e.forge, GitHubToken: "ghp_testtoken",
-		Model: func(context.Context, string, workspace.Runner, string) (llm.Completer, error) {
-			return e.model, nil
+		Model: func(ctx context.Context, runID string, r workspace.Runner, _ string) (llm.Completer, error) {
+			sb, err := e.backend.Start(ctx, sandbox.Spec{RunID: runID, Role: sandbox.RoleUtility, Image: r.Image})
+			if err != nil {
+				return nil, err
+			}
+			return boxedModel{e.model, sb}, nil
 		},
 		Identity: func(context.Context) (workspace.Identity, error) {
 			return workspace.Identity{Name: "Dev Person", Email: "dev@example.com"}, nil
@@ -519,5 +532,4 @@ func TestKeepSandbox(t *testing.T) {
 		t.Fatalf("volumes %v", e.backend.Volumes())
 	}
 	_ = e.backend.Sweep(context.Background(), rec.ID)
-	_ = sandbox.RoleAgent
 }

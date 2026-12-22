@@ -25,9 +25,10 @@ daemon. It never runs as part of `make test`.
    it expects `main` to keep the failing test.
 
 2. Create a fine-grained GitHub token for the target repository only, with
-   **Contents** and **Pull requests** read and write. Checks are read with the
-   same token, so the repository must let it read Actions results (the default
-   for a repository the token can read).
+   **Contents** and **Pull requests** read and write, and **Actions** read.
+   fctl itself needs only the first two; the test uses Actions read to see
+   the pull request's CI, because fine-grained tokens cannot read the Checks
+   API. (A token that can read check runs is used for them directly.)
 
 3. Create a Claude Code token with `claude setup-token`.
 
@@ -56,11 +57,13 @@ The test uses a fresh state directory and gives fctl the tokens only through
    patch series to a copy of `target/` and runs its tests (when `node` is
    installed);
 5. runs a follow-up with `--deliver update-pr --pr <the draft>` and
-   `--keep-sandbox`, and checks that the pull request's branch moved forward;
+   `--keep-sandbox`, and checks that the pull request's branch moved forward
+   (fast-forward only) and that the pull request shows the new head;
 6. scans the state directory (except `secrets.yaml`, which holds the tokens on
    purpose) and every volume of the kept run for either token, in plain, base64
    and HTTP Basic form;
-7. checks that no container or volume of the other runs is left;
+7. checks that no run left a container behind, and that only the kept run
+   left volumes;
 8. closes the pull request, deletes its branch and removes the kept volumes,
    whether or not the steps passed.
 
