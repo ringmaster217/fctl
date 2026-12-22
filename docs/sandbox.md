@@ -187,3 +187,8 @@ CLAUDE_CODE_OAUTH_TOKEN=... go test -tags live ./pkg/harness/claudecode
 They run a short headless session on Haiku (`FCTL_LIVE_MODEL` overrides the
 model), resume it in a fresh container on the same volumes, and check that a bad
 token is reported as a sign-in failure.
+
+`make e2e` runs the whole of `fctl run` against a real GitHub repository in
+every delivery mode, and scans the state directory and a kept sandbox for
+leaked tokens. It needs both tokens and a target repository; see
+[testdata/e2e/README.md](../testdata/e2e/README.md).

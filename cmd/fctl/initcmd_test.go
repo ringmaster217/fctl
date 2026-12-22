@@ -386,3 +386,17 @@ func TestInitDocExamples(t *testing.T) {
 		}
 	}
 }
+
+// TestE2EFactoryIsInitOutput keeps testdata/e2e/factory, the factory make e2e
+// runs, identical to what fctl init writes for its repository, so the
+// end-to-end run always exercises the unedited scaffold.
+func TestE2EFactoryIsInitOutput(t *testing.T) {
+	const e2e = "../../testdata/e2e/factory"
+	dir := t.TempDir()
+	if code, _, errs := runIn(t, "", "init", dir, "--repo", "ringmaster217/fctl-e2e-target"); code != 0 {
+		t.Fatalf("init: %d %s", code, errs)
+	}
+	for _, f := range []string{"factory.yaml", "workers/foreman/worker.md", "runners/linux.yaml"} {
+		golden.Assert(t, filepath.Join(e2e, f), []byte(read(t, filepath.Join(dir, f))))
+	}
+}

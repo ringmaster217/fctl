@@ -1,0 +1,68 @@
+# End-to-end acceptance
+
+`make e2e` is M1's exit condition. It builds fctl and drives it the way a person
+would, against a real GitHub repository, Claude Code and the local Docker
+daemon. It never runs as part of `make test`.
+
+| Path | What it is |
+| --- | --- |
+| `factory/` | the output of `fctl init --repo ringmaster217/fctl-e2e-target`, unedited. `TestE2EFactoryIsInitOutput` (in `make test`) fails when the scaffold changes; regenerate with `make update-golden`. |
+| `target/` | the target repository's contents: a small Node.js project whose `mean` divides by the wrong count, so one test fails, and a CI workflow that runs `npm test` |
+| `create-target.sh` | creates the target repository from `target/` with the `gh` CLI |
+
+## Setting up
+
+1. Create the private target repository once (this needs `gh` signed in to an
+   account that can create repositories in the owner):
+
+   ```sh
+   testdata/e2e/create-target.sh ringmaster217/fctl-e2e-target
+   ```
+
+   To use another repository, create it the same way and set
+   `FCTL_E2E_REPO=owner/name`; the test then runs `fctl init --repo` for it
+   instead of using `factory/`. Never merge the pull requests the test opens:
+   it expects `main` to keep the failing test.
+
+2. Create a fine-grained GitHub token for the target repository only, with
+   **Contents** and **Pull requests** read and write. Checks are read with the
+   same token, so the repository must let it read Actions results (the default
+   for a repository the token can read).
+
+3. Create a Claude Code token with `claude setup-token`.
+
+4. Make sure `git config user.name` and `user.email` are set: runs commit as
+   you.
+
+## Running
+
+```sh
+FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_GITHUB_TOKEN=github_pat_... make e2e
+```
+
+`CLAUDE_CODE_OAUTH_TOKEN` and `GH_TOKEN` or `GITHUB_TOKEN` work too.
+`FCTL_E2E_CI_TIMEOUT` (default `15m`) bounds the wait for the pull request's
+checks.
+
+The test uses a fresh state directory and gives fctl the tokens only through
+`fctl auth login` and `fctl auth github`. Then it:
+
+1. runs `fctl validate --strict` and `fctl auth check`;
+2. runs `fctl run "Fix the failing test"` in the default mode and checks that a
+   draft pull request is open against the default branch and that its checks
+   pass;
+3. runs a question with `--deliver report` and checks the answer;
+4. runs the fix again with `--deliver local`, checks the bundle, and applies the
+   patch series to a copy of `target/` and runs its tests (when `node` is
+   installed);
+5. runs a follow-up with `--deliver update-pr --pr <the draft>` and
+   `--keep-sandbox`, and checks that the pull request's branch moved forward;
+6. scans the state directory (except `secrets.yaml`, which holds the tokens on
+   purpose) and every volume of the kept run for either token, in plain, base64
+   and HTTP Basic form;
+7. checks that no container or volume of the other runs is left;
+8. closes the pull request, deletes its branch and removes the kept volumes,
+   whether or not the steps passed.
+
+The factory's default model is used, as `fctl init` writes it, so a full pass
+costs four agent runs on that model plus a few one-turn preflight calls.
