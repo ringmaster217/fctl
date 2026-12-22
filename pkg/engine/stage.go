@@ -128,6 +128,15 @@ func (r *run) writeArtifact(ctx context.Context, name string, data []byte) {
 	}
 }
 
+// storePrompt saves a blueprint stage attempt's prompt, redacted, so runs
+// show and a later debugging session can see exactly what the agent got.
+func (r *run) storePrompt(ctx context.Context, n int, stage, prompt string) {
+	if r.p.single {
+		return
+	}
+	r.writeArtifact(ctx, store.AttemptArtifact(n, stage, store.KindPrompt), []byte(r.masker.String(prompt)))
+}
+
 func (r *run) readArtifact(ctx context.Context, name string) ([]byte, error) {
 	rc, err := r.e.Store.OpenArtifact(ctx, r.rec.ID, name)
 	if err != nil {

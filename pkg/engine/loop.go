@@ -146,7 +146,12 @@ func (r *run) leaf(ctx context.Context, a walk.Action, n int) (stageOutput, erro
 	}
 	s := r.stageSpec(a.Stage)
 	in := stageInput{a: a, n: n, wp: wp, readOnly: s != nil && r.p.g.IsReadOnly(s), fromHeads: r.w.Heads()}
-	in.prompt = r.prompt(a, n)
+	prompt, err := r.prompt(a, n, in.readOnly)
+	if err != nil {
+		return stageOutput{}, err
+	}
+	in.prompt = prompt
+	r.storePrompt(ctx, n, a.Stage, in.prompt)
 	if a.StageKind == events.KindInline {
 		in.home = homeVolume(r.rec.ID, a.Scope)
 		in.resumeID = r.w.Session(a.Scope)
@@ -162,8 +167,38 @@ func (r *run) leaf(ctx context.Context, a walk.Action, n int) (stageOutput, erro
 
 // prompt builds a stage's prompt. A run without a blueprint uses M1's task
 // prompt.
-func (r *run) prompt(_ walk.Action, _ int) string {
-	return Prompt(r.req.Task, r.p.mode.Mode)
+func (r *run) prompt(a walk.Action, n int, readOnly bool) (string, error) {
+	if r.p.single {
+		return Prompt(r.req.Task, r.p.mode.Mode), nil
+	}
+	s := r.stageSpec(a.Stage)
+	if s == nil {
+		return "", fmt.Errorf("stage %s is not in the blueprint", a.Stage)
+	}
+	text, err := readStagePrompt(r.req.FactoryDir, s)
+	if err != nil {
+		return "", err
+	}
+	in := StageInput{Stage: a.Stage, Prompt: text, Inputs: s.Inputs.Value(), Outputs: s.Outputs.Value(),
+		Task: r.req.Task, Mode: r.p.mode.Mode, ReadOnly: readOnly, ResultArtifact: r.resultArtifact}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, res := range r.w.Results() {
+		if res.Stage != a.Stage {
+			in.Earlier = append(in.Earlier, res)
+		}
+	}
+	in.Answers, in.Scripts = r.w.Answers(), r.w.Scripts()
+	if prev, ok := r.w.Previous(a.Stage, n); ok {
+		in.Previous = &prev
+		in.AnswersSince = r.w.AnswersSince(prev.Attempt)
+	}
+	return StagePrompt(in), nil
+}
+
+// resultArtifact names an attempt's stored result.json.
+func (r *run) resultArtifact(n int, stage string) string {
+	return store.AttemptArtifact(n, stage, store.KindResult)
 }
 
 func (r *run) stageSpec(name string) *spec.Stage {
