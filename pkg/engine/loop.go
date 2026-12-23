@@ -247,6 +247,11 @@ func (r *run) prompt(a walk.Action, n int, readOnly bool) (string, error) {
 		}
 	}
 	in.Answers, in.Scripts = r.w.Answers(), r.w.Scripts()
+	for _, d := range r.w.Deliveries() {
+		if !d.Final {
+			in.Deliveries = append(in.Deliveries, d)
+		}
+	}
 	if prev, ok := r.w.Previous(a.Stage, n); ok {
 		in.Previous = &prev
 		in.AnswersSince = r.w.AnswersSince(prev.Attempt)

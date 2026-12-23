@@ -89,7 +89,9 @@ A stage's agent gets, in this order:
   parallel job's summary), and the stages `--start-at` passed over;
 - **Gate answers** a person gave, and **script results** with the end of each
   script's output;
-- **Deliveries so far**: which stage delivered what, with pull request links;
+- **Deliveries so far**: every delivery after a stage, with pull request
+  links (including one made after a visit a revision replaced), and the run's
+  open pull requests, which the stage is asked to link in its summary;
 - on a revisit, **your previous visit**: this stage's own last result and the
   gate answers given since;
 - **When you finish**: what the stage's delivery mode does with the work, and

@@ -155,6 +155,12 @@ func TestReadmeBranches(t *testing.T) {
 			}
 			e.noLeftovers()
 			if c.name == "spec with a revision" {
+				// The PR opened after the first spec visit, which the
+				// revision replaced; handoff still sees that delivery.
+				if h := reqs[4].Prompt; !strings.Contains(h, "- after spec: opened: https://github.com/acme/widget/pull/1\n") ||
+					!strings.Contains(h, "This run's pull requests are open now: https://github.com/acme/widget/pull/1.") {
+					t.Errorf("handoff's prompt lacks the opened PR:\n%s", h)
+				}
 				e.dumpStore("readme", rec.ID, "1readme000000000")
 			}
 		})

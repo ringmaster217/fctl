@@ -91,6 +91,9 @@ type StageInput struct {
 	NotRun  []string
 	Answers []walk.Answer
 	Scripts []walk.Script
+	// Deliveries holds every delivery after a stage so far, in order,
+	// including those after attempts a later visit replaced.
+	Deliveries []walk.Delivery
 	// Previous is this stage's own result from its last visit, and
 	// AnswersSince the gate answers given after it, on a revisit.
 	Previous     *walk.Result
@@ -137,16 +140,25 @@ func StagePrompt(in StageInput) string {
 		}
 		b.WriteString("\n")
 	}
-	if dels := deliveries(in.Earlier); len(dels) > 0 {
+	if len(in.Deliveries) > 0 {
 		b.WriteString("## Deliveries so far\n\n")
-		for _, d := range dels {
+		var prs []string
+		for _, d := range in.Deliveries {
 			fmt.Fprintf(&b, "- after %s: %s", d.Stage, d.Outcome)
 			if len(d.PRs) > 0 {
 				b.WriteString(": " + strings.Join(d.PRs, ", "))
 			}
 			b.WriteString("\n")
+			for _, u := range d.PRs {
+				if !slices.Contains(prs, u) {
+					prs = append(prs, u)
+				}
+			}
 		}
 		b.WriteString("\n")
+		if len(prs) > 0 {
+			b.WriteString("This run's pull requests are open now: " + strings.Join(prs, ", ") + ". When you report the result, link them in your summary.\n\n")
+		}
 	}
 	if in.Previous != nil {
 		b.WriteString("## Your previous visit to this stage\n\nThis stage ran before in this run. Its result was:\n\n")
@@ -163,15 +175,6 @@ func StagePrompt(in StageInput) string {
 	b.WriteString(deliver.Instruction)
 	b.WriteString("\n")
 	return b.String()
-}
-
-func deliveries(rs []walk.Result) []walk.Delivery {
-	var out []walk.Delivery
-	for _, r := range rs {
-		out = append(out, r.Deliveries...)
-	}
-	slices.SortFunc(out, func(a, b walk.Delivery) int { return a.Attempt - b.Attempt })
-	return out
 }
 
 // writeResult writes one stage's result, capped at MaxResultBytes.

@@ -51,12 +51,14 @@ func TestStagePromptGolden(t *testing.T) {
 	}
 
 	handoff := StageInput{
-		Stage:  "handoff",
-		Prompt: "Respond with the result and link any pull requests or artifacts.",
-		Task:   "Add a bulk endpoint to the widget API.",
-		Mode:   spec.DeliveryReport,
-		Earlier: []walk.Result{triageResult, {Stage: "implement", Attempt: 4, Result: events.StageResult{Summary: "Added POST /widgets/bulk with tests."},
-			Deliveries: []walk.Delivery{{Stage: "implement", Attempt: 4, Mode: "draft-pr", Outcome: "opened", PRs: []string{"https://github.com/acme/widget/pull/9"}}}}},
+		Stage:   "handoff",
+		Prompt:  "Respond with the result and link any pull requests or artifacts.",
+		Task:    "Add a bulk endpoint to the widget API.",
+		Mode:    spec.DeliveryReport,
+		Earlier: []walk.Result{triageResult, {Stage: "implement", Attempt: 4, Result: events.StageResult{Summary: "Added POST /widgets/bulk with tests."}}},
+		// The PR opened after an earlier spec visit that a revision replaced.
+		Deliveries: []walk.Delivery{{Stage: "spec", Attempt: 2, Mode: "draft-pr", Outcome: "opened", PRs: []string{"https://github.com/acme/widget/pull/9"}},
+			{Stage: "implement", Attempt: 4, Mode: "draft-pr", Outcome: "pushed", PRs: []string{"https://github.com/acme/widget/pull/9"}}},
 	}
 
 	for name, in := range map[string]StageInput{"first-visit": specInput(), "revisit": revisit, "skipped-predecessor": skipped, "after-delivery": handoff} {

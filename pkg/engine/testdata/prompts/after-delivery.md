@@ -27,7 +27,10 @@ Added POST /widgets/bulk with tests.
 
 ## Deliveries so far
 
-- after implement: opened: https://github.com/acme/widget/pull/9
+- after spec: opened: https://github.com/acme/widget/pull/9
+- after implement: pushed: https://github.com/acme/widget/pull/9
+
+This run's pull requests are open now: https://github.com/acme/widget/pull/9. When you report the result, link them in your summary.
 
 ## When you finish
 
