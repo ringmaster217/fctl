@@ -742,3 +742,41 @@ func TestParallelStartsEveryJob(t *testing.T) {
 		t.Errorf("Parallel %+v", p)
 	}
 }
+
+// TestScoreEventsIgnored folds a log with M3 score events interleaved (and
+// appended after the run finished) and gets the same state as without them,
+// so a scored run resumes as before.
+func TestScoreEventsIgnored(t *testing.T) {
+	g := readme(t)
+	live := newWalk(t, g, walk.Options{Delivers: all})
+	d := newDriver(t, live, script{routes: map[string][]string{"triage": {"implement"}}, changes: map[string]bool{"implement": true}})
+	d.run()
+	score := []events.Event{
+		{Type: events.ScoreStarted, Data: events.ScorePassData{Pass: 1, Trigger: "auto", Targets: 2}},
+		{Type: events.ScoreRecorded, Data: events.ScoreData{Pass: 1, Scorer: "q", Target: "stages", Stage: "implement", Attempt: 2, Label: "approve", Score: 1, Passed: true}},
+		{Type: events.ScoreSkipped, Data: events.ScoreData{Pass: 1, Scorer: "q", Target: "stages", Stage: "triage", Attempt: 1, Skip: "sampled out"}},
+		{Type: events.ScoreFailed, Data: events.ScoreData{Pass: 1, Scorer: "t", Target: "task", Error: "no answer"}},
+	}
+	plain := newWalk(t, g, walk.Options{Delivers: all})
+	mixed := newWalk(t, g, walk.Options{Delivers: all})
+	for i, ev := range d.evs {
+		plain.Apply(ev)
+		mixed.Apply(ev)
+		if i == len(d.evs)/2 {
+			for _, s := range score {
+				mixed.Apply(s)
+			}
+		}
+	}
+	for _, s := range score {
+		mixed.Apply(s)
+	}
+	if path(plain) != path(mixed) || fmt.Sprint(plain.Next()) != fmt.Sprint(mixed.Next()) || fmt.Sprint(plain.Results()) != fmt.Sprint(mixed.Results()) {
+		t.Errorf("score events changed the walk: %q vs %q", path(plain), path(mixed))
+	}
+	ps, pr := plain.Outcome()
+	ms, mr := mixed.Outcome()
+	if ps != ms || pr != mr {
+		t.Errorf("outcome %s/%s vs %s/%s", ps, pr, ms, mr)
+	}
+}

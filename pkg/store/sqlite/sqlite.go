@@ -166,8 +166,8 @@ func (s *Store) CreateRun(ctx context.Context, r *store.Run) error {
 		return err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO runs (id, factory, worker, status, mode, started_at, ended_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.ID, r.Factory, r.Worker, string(r.Status), r.Mode, fmtTime(r.StartedAt), fmtTime(r.EndedAt), string(rec))
+		`INSERT INTO runs (id, factory, worker, status, mode, started_at, ended_at, record, bench_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, r.Factory, r.Worker, string(r.Status), r.Mode, fmtTime(r.StartedAt), fmtTime(r.EndedAt), string(rec), benchID(r))
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return fmt.Errorf("%w: %s", store.ErrExists, r.ID)
 	}
@@ -181,8 +181,8 @@ func (s *Store) UpdateRun(ctx context.Context, r *store.Run) error {
 		return err
 	}
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE runs SET factory = ?, worker = ?, status = ?, mode = ?, started_at = ?, ended_at = ?, record = ? WHERE id = ?`,
-		r.Factory, r.Worker, string(r.Status), r.Mode, fmtTime(r.StartedAt), fmtTime(r.EndedAt), string(rec), r.ID)
+		`UPDATE runs SET factory = ?, worker = ?, status = ?, mode = ?, started_at = ?, ended_at = ?, record = ?, bench_id = ? WHERE id = ?`,
+		r.Factory, r.Worker, string(r.Status), r.Mode, fmtTime(r.StartedAt), fmtTime(r.EndedAt), string(rec), benchID(r), r.ID)
 	if err != nil {
 		return err
 	}
@@ -190,6 +190,14 @@ func (s *Store) UpdateRun(ctx context.Context, r *store.Run) error {
 		return fmt.Errorf("%w: %s", store.ErrNotFound, r.ID)
 	}
 	return nil
+}
+
+// benchID is the bench_id column: the trial's bench run, or NULL.
+func benchID(r *store.Run) any {
+	if r.Bench == nil || r.Bench.BenchID == "" {
+		return nil
+	}
+	return r.Bench.BenchID
 }
 
 func decodeRun(rec string) (*store.Run, error) {
@@ -262,6 +270,13 @@ func (s *Store) ListRuns(ctx context.Context, opts store.ListOptions) ([]*store.
 	if opts.Worker != "" {
 		where = append(where, "worker = ?")
 		args = append(args, opts.Worker)
+	}
+	switch {
+	case opts.Bench != "":
+		where = append(where, "bench_id = ?")
+		args = append(args, opts.Bench)
+	case !opts.All:
+		where = append(where, "bench_id IS NULL")
 	}
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
@@ -532,7 +547,7 @@ func (s *Store) lockHeld(runID string) (bool, error) {
 
 // RecoverOrphans implements store.Store.
 func (s *Store) RecoverOrphans(ctx context.Context) ([]*store.Run, error) {
-	running, err := s.ListRuns(ctx, store.ListOptions{Status: []store.Status{store.StatusRunning}})
+	running, err := s.ListRuns(ctx, store.ListOptions{Status: []store.Status{store.StatusRunning}, All: true})
 	if err != nil {
 		return nil, err
 	}

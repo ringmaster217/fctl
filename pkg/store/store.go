@@ -126,6 +126,14 @@ type Run struct {
 	Deliveries []StageDelivery `json:"deliveries,omitempty"`
 	// Request holds the run's options that resume needs again.
 	Request Request `json:"request,omitzero"`
+
+	// Benchmarks and scoring (M3).
+
+	// Bench links a benchmark trial to its bench run; nil for other runs.
+	Bench *BenchRef `json:"bench,omitempty"`
+	// Overrides are the benchmark configuration's worker overrides the run
+	// resolved with; resume applies them again.
+	Overrides *Overrides `json:"overrides,omitempty"`
 }
 
 // StageUsage is one stage attempt's usage and cost, including the router
@@ -174,11 +182,14 @@ func (r *Run) Mask(f func(string) string) {
 	r.Delivery.Report, r.Delivery.Note = f(r.Delivery.Report), f(r.Delivery.Note)
 }
 
-// ListOptions filters ListRuns.
+// ListOptions filters ListRuns. Benchmark trials are left out unless
+// Bench names their bench run or All is set.
 type ListOptions struct {
 	Status []Status // any of these; empty means all
 	Worker string
-	Limit  int // 0 means no limit
+	Limit  int    // 0 means no limit
+	Bench  string // only the trials of this bench run
+	All    bool   // trials too
 }
 
 // Artifact names. With several repositories, bundles and patches are named
@@ -327,6 +338,35 @@ type Store interface {
 	// can sweep their containers and workspace volumes. Such a run can be
 	// resumed, so the caller keeps its harness-state volumes.
 	RecoverOrphans(ctx context.Context) ([]*Run, error)
+
+	// Scoring passes and scores (M3). Reasons and errors pass through the
+	// run's masker.
+
+	// BeginScoringPass records a new pass for p.RunID and sets p.ID and p.N.
+	BeginScoringPass(ctx context.Context, p *ScoringPass) error
+	// UpdateScoringPass saves a pass's status, end time and usage.
+	UpdateScoringPass(ctx context.Context, p *ScoringPass) error
+	// ScoringPasses returns a run's passes, oldest first.
+	ScoringPasses(ctx context.Context, runID string) ([]*ScoringPass, error)
+	// AddScore records one judged or skipped target and sets s.ID.
+	AddScore(ctx context.Context, s *Score) error
+	// Scores returns a run's scores from the passes f picks, in pass and
+	// insertion order.
+	Scores(ctx context.Context, runID string, f ScoreFilter) ([]*Score, error)
+
+	// Benchmarks (M3).
+
+	CreateBenchRun(ctx context.Context, b *BenchRun) error
+	UpdateBenchRun(ctx context.Context, b *BenchRun) error
+	// GetBenchRun returns the bench run whose ID is id or starts with it.
+	GetBenchRun(ctx context.Context, id string) (*BenchRun, error)
+	// ListBenchRuns returns a suite's bench runs ("" for every suite),
+	// newest first.
+	ListBenchRuns(ctx context.Context, suite string) ([]*BenchRun, error)
+	AddBenchTrial(ctx context.Context, t *BenchTrial) error
+	UpdateBenchTrial(ctx context.Context, t *BenchTrial) error
+	// BenchTrials returns a bench run's trials in the order they were added.
+	BenchTrials(ctx context.Context, benchID string) ([]*BenchTrial, error)
 
 	Close() error
 }

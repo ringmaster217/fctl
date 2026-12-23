@@ -70,6 +70,19 @@ func sample(t Type) Data {
 		return RunPausedData{StageRef: ref, Gate: "signoff"}
 	case RunResumed:
 		return RunResumedData{From: "failed", Reason: "interrupted", FactoryChanged: true}
+	case ScoreStarted:
+		return ScorePassData{Pass: 2, PassID: 9, Trigger: "fctl score", FactoryHash: "abc", Targets: 3, Skipped: 1}
+	case ScoreRecorded:
+		return ScoreData{Pass: 2, Scorer: "quality", Target: "stages", Stage: "implement", Scope: "build", Attempt: 3, Worker: "w", Judge: "classification",
+			Label: "approve", Score: 1, Passed: true, Reason: "good", Model: "m", Usage: Usage{InputTokens: 3}}
+	case ScoreSkipped:
+		return ScoreData{Pass: 2, Scorer: "quality", Target: "stages", Stage: "lint", Attempt: 4, Skip: "script stage"}
+	case ScoreFailed:
+		return ScoreData{Pass: 2, Scorer: "quality", Target: "task", Judge: "sandboxed", Error: "no answer", Model: "m"}
+	case BenchTrialStarted:
+		return BenchTrialData{Configuration: "a", TaskSlug: "fix", Trial: 1, Run: "r1"}
+	case BenchTrialFinished:
+		return BenchTrialData{Configuration: "a", TaskSlug: "fix", Trial: 1, Run: "r1", Status: "passed", Label: "pass", Error: "e", Usage: Usage{CostUSD: 1}, Duration: 5}
 	}
 	return nil
 }
@@ -134,6 +147,8 @@ func TestMapStringsReachesEveryFreeTextField(t *testing.T) {
 		"Outcome": true, "PatchDir": true, "Stage": true, "Scope": true, "Kind": true, "From": true, "Bundle": true,
 		"SessionID": true, "Target": true, "Model": true, "Gate": true, "Log": true, "Candidates": true, "Jobs": true,
 		"PRs": true, "Branches": true, "Heads": true,
+		"Trigger": true, "FactoryHash": true, "Scorer": true, "Judge": true, "Label": true, "Skip": true,
+		"Configuration": true, "TaskSlug": true, "Run": true,
 	}
 	for _, typ := range Types() {
 		orig := sample(typ)

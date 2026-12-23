@@ -47,7 +47,7 @@ func TestMigrationsFromEmpty(t *testing.T) {
 	dir := t.TempDir()
 	s := open(t, dir)
 	v, err := s.SchemaVersion(ctx)
-	if err != nil || v != 2 {
+	if err != nil || v != 3 {
 		t.Fatalf("version %d %v", v, err)
 	}
 	if fi, err := os.Stat(filepath.Join(dir, DBFile)); err != nil || fi.Size() == 0 {
@@ -59,7 +59,7 @@ func TestMigrationsFromEmpty(t *testing.T) {
 	}
 	_ = s.Close()
 	s2 := open(t, dir) // reopening applies nothing new
-	if v, _ := s2.SchemaVersion(ctx); v != 2 {
+	if v, _ := s2.SchemaVersion(ctx); v != 3 {
 		t.Errorf("version after reopen %d", v)
 	}
 	if _, err := s2.db.ExecContext(ctx, "PRAGMA user_version = 99"); err != nil {
@@ -100,7 +100,7 @@ func TestMigrationFromM1(t *testing.T) {
 	_ = db.Close()
 
 	s := open(t, dir)
-	if v, _ := s.SchemaVersion(ctx); v != 2 {
+	if v, _ := s.SchemaVersion(ctx); v != 3 {
 		t.Fatalf("version %d", v)
 	}
 	r, err := s.GetRun(ctx, "20261221-100000-abcdef")
