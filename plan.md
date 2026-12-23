@@ -53,7 +53,7 @@ Twelve decisions are confirmed and no questions remain open. The assumption at t
 | Warp runtime schema | Not a target; public spec only | Confirmed |
 | Hosting target | Kubernetes | Confirmed |
 | Claude Code authentication | `claude setup-token` login from the user's Enterprise seat; confirmed allowed for our organization | Confirmed |
-| Model calls for router and judges | Through Claude Code in v1; Anthropic API backend once keys exist | Confirmed |
+| Model calls for router and judges | Through Claude Code in v1; Anthropic API backend once keys exist. Judges that need to run code use a sandboxed agent session instead (M3) | Confirmed |
 | Factory location | Its own repository, separate from the target repositories | Confirmed |
 | Code forge | GitHub only, for checkout and pull requests | Confirmed |
 | Task delivery | Configurable delivery modes under `x-fctl.delivery`, default `draft-pr`; `fctl` pushes and opens PRs, not the agent | Confirmed |
@@ -315,17 +315,21 @@ v1 has no automation runtime: every task starts from the terminal. Automation an
 
 Both reuse the engine and the store: scorers read saved transcripts, and benchmarks are ordinary runs started from pinned commits.
 
-**Scorers.** After a run, stage or task finishes, `pkg/score` picks the scorers that target it and samples by `samplingRate`. Each judge call uses the effective scorer model from `scorerDefaults`, receives the rubric and the saved transcript, and must return one of the declared label values with a reason. The engine maps the label to its score and records pass or fail against `passingScore`. v1 calls the judge through the same model client as the router; a scorer that sets a runner, for judges that need to inspect the repo, runs in a sandbox in a later milestone. `fctl score <run-id>` re-scores any saved run, which is how rubric changes get tested.
+**Scorers.** After a run reaches `succeeded` or `failed` (after delivery, never while it waits at a gate), `pkg/score` picks the scorers that target it and samples deterministically by `samplingRate`: an attempt is scored when `sha256(run ID, scorer name, stage, attempt) mod 10000 < samplingRate × 100`, so a re-score compares like with like. A `workers` scorer judges every finished agent attempt of a listed worker, a `stages` scorer every finished attempt of a listed stage, and a `scopeMode: task` scorer the whole run, once, and only when it succeeded. Script stages, skipped stages, failed attempts and cancelled runs are not scored.
 
-**Benchmarks.** `fctl bench run <suite>` runs every task in a suite once per configuration:
+Each judge uses the scorer's effective model (`scorer`, then `scorerDefaults`) and, when neither sets one, the foreman's model, recorded with source `foreman`. A scorer with no effective `runner` is a **classification call**: one `Completer` call, through the same model client as the router, with the rubric and label table as the system prompt and a written dossier of the target (task, stage prompt, result, a condensed transcript, deliveries and the diff, capped at 96 KB and marked as data) as the prompt. A scorer with a `runner` is a **sandboxed judge**: a read-only agent session in that runner on the target's code, with the scorer's secrets and MCP servers and never the GitHub token. Sandboxed judges were planned for later, but M3 needs them for benchmark correctness and the stage executor already does the work. Both kinds answer one of the declared label values with a reason; a bad answer is retried once and then recorded as a scoring error, never as a fail. The label maps to its score, which passes at or above `passingScore`. A scorer that sets `secrets` or `mcpServers` without a runner gets `policy.scorer-tools-without-runner`, since a classification call has no tools.
 
-1. Clone each repository at the task's pinned SHA from `startingRepoRefs`.
-2. Apply the configuration's `model` or `harness` overrides for the named workers, leaving everything else unchanged.
-3. Run the suite's target: a worker, a blueprint stage, or the whole task.
-4. Judge the result against the task's `successCriteria`, then apply any scorers that target the same worker or stage.
-5. Record quality, duration, token use and cost per task and configuration.
+Scores live in a `scores` table, one row per judged target per scoring pass, with a `score.recorded` or `score.skipped` event in the run's log. Each pass records its trigger (`auto`, `fctl score`, `bench`) and the factory hash it used, so a rubric change never overwrites the scores it is compared against. A scoring failure, or Ctrl-C while scoring, never changes the run's status. `fctl score <run-id>` re-scores any saved run, including runs recorded before M3, as a new pass, which is how rubric changes get tested. The details are in [docs/scoring.md](docs/scoring.md).
 
-`fctl bench report <suite>` prints a comparison table per configuration. `--trials N` repeats each task to measure variance, since single agent runs are noisy. A helper, `fctl bench add --from-run <run-id>`, turns a finished production run into a task file pinned to its starting SHA, which is the cheapest way to grow a suite from real work.
+**Benchmarks.** `fctl bench run <suite>` runs every task in a suite once per configuration. Each trial is an ordinary run whose record names its bench run, configuration, task and trial number:
+
+1. Clone each repository at the task's pinned SHA from `startingRepoRefs`, checking that HEAD equals the pin. A pin must name a repository the factory declares (`policy.bench-pin-repo-undeclared`); a repository cloned without a pin starts at its default branch and is flagged `unpinned` in the report.
+2. Apply the configuration's `model` or `harness` overrides for the named workers as a resolution level, `benchmark configuration <name>`, leaving everything else unchanged. A suite with no configurations has one, `factory`.
+3. Run the suite's target: a worker, a blueprint stage, or the whole task. Trials deliver as `report` (or `local` with `--deliver local`) whatever the factory says, and never prompt: a task answers gates in advance under `x-fctl.gateAnswers`, and a gate with no answer ends the trial as incomplete.
+4. Judge the result against the task's `successCriteria` with the built-in `correctness` scorer (labels `pass`, `partial`, `fail`), a sandboxed judge on the target worker's runner unless `correctnessScorer` or `scorerDefaults` names another, then apply the factory's scorers that target the same worker or stage.
+5. Record quality, duration, token use and estimated cost per task and configuration in `bench_runs` and `bench_trials`, so an interrupted suite resumes with `--resume` without repeating paid trials.
+
+`fctl bench report <suite>` prints a comparison table per configuration. `--trials N` repeats each task to measure variance, since single agent runs are noisy. A helper, `fctl bench add --from-run <run-id>`, turns a finished production run into a task file pinned to its starting SHA, which is the cheapest way to grow a suite from real work. The details are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ## CLI commands
 
