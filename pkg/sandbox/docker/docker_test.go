@@ -214,3 +214,14 @@ func TestExecCancelKills(t *testing.T) {
 		t.Fatalf("left running after cancel: %s", left)
 	}
 }
+
+func TestInfo(t *testing.T) {
+	b := backend(t)
+	h, err := b.Info(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Version == "" || h.OS != "linux" || h.Arch == "" {
+		t.Fatalf("%+v", h)
+	}
+}

@@ -311,6 +311,8 @@ func writeReport(w io.Writer, r auth.Report) {
 		switch {
 		case !c.OK:
 			mark = "FAIL"
+		case c.Skipped:
+			mark = "skip"
 		case c.Warning:
 			mark = "warn"
 		}

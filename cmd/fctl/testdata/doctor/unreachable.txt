@@ -1,0 +1,13 @@
+FAIL  Docker daemon           Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
+                              hint: Start Docker (Docker Desktop, OrbStack, Colima, or `sudo systemctl start docker`), or point DOCKER_HOST at a running daemon. See docs/troubleshooting.md#docker-unreachable.
+skip  Docker version          skipped: Docker is unreachable
+skip  resource limits         skipped: Docker is unreachable
+skip  helper image            skipped: Docker is unreachable
+skip  volumes and containers  skipped: Docker is unreachable
+skip  disk space              skipped: Docker is unreachable
+skip  Claude Code tools       skipped: Docker is unreachable
+skip  egress image            skipped: Docker is unreachable
+ok    git identity            Ada Lovelace <ada@example.com>
+warn  Claude Code token       found (fctl auth login (file <state>/secrets.yaml)); not tried against the Claude API: Docker is unreachable
+ok    GitHub acme/widget      read and push
+ok    factory                 <factory>: valid

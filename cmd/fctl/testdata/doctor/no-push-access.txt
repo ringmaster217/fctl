@@ -1,0 +1,13 @@
+ok    Docker daemon           reachable (Ubuntu 24.04.1 LTS)
+ok    Docker version          29.1.2 (Docker Engine - Community) on linux/x86_64
+ok    resource limits         CPU and memory limits are enforced (cgroup v2)
+ok    helper image            present (clones, commits and pushes run in it)
+ok    volumes and containers  created a volume and ran a container on it
+ok    disk space              50.0 GiB free for Docker's volumes
+ok    Claude Code tools       Claude Code 2.1.353 is not installed yet; the first run downloads it
+ok    egress image            present (sha256:5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d1234)
+ok    git identity            Ada Lovelace <ada@example.com>
+ok    Claude Code token       signed in (fctl auth login (file <state>/secrets.yaml))
+FAIL  GitHub acme/widget      the GitHub token cannot push to acme/widget
+                              hint: Give the token Contents: write and Pull requests: write on acme/widget, then check with `fctl auth check`. See docs/troubleshooting.md#github-forbidden.
+ok    factory                 <factory>: valid

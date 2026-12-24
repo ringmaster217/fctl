@@ -13,7 +13,7 @@ import (
 // Hints for the environment errors the backend classifies
 // (docs/troubleshooting.md).
 const (
-	unreachableHint = "Start Docker (Docker Desktop, OrbStack, Colima, or `sudo systemctl start docker`), or point DOCKER_HOST at a running daemon. `fctl doctor` checks this."
+	unreachableHint = "Start Docker (Docker Desktop, OrbStack, Colima, or `sudo systemctl start docker`), or point DOCKER_HOST at a running daemon."
 	permissionHint  = "Your user cannot use the Docker socket. Add it to the docker group (`sudo usermod -aG docker $USER`, then log in again), or set DOCKER_HOST to a daemon you can use."
 	diskHint        = "Free disk space for Docker: `fctl runs prune` removes stopped runs' volumes, and `docker system prune` removes unused images and containers."
 	notFoundHint    = "Check the image reference %s in the runner's platform settings: the name, and a tag or digest that exists in its registry."

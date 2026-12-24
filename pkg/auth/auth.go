@@ -123,8 +123,9 @@ type Check struct {
 	OK      bool   `json:"ok"`
 	Warning bool   `json:"warning,omitempty"` // OK, with something to look at
 	Detail  string `json:"detail"`
-	Hint    string `json:"hint,omitempty"` // what to do about a failure or warning
-	Docs    string `json:"docs,omitempty"` // the docs/troubleshooting.md section
+	Hint    string `json:"hint,omitempty"`    // what to do about a failure or warning
+	Docs    string `json:"docs,omitempty"`    // the docs/troubleshooting.md section
+	Skipped bool   `json:"skipped,omitempty"` // not run (OK stays true)
 }
 
 // Fail records err as the check's failure, with its hint when it has one.
@@ -163,6 +164,10 @@ type Preflight struct {
 	Model   func(ctx context.Context, token string) (llm.Completer, error)
 	Secrets secrets.Provider
 	Now     func() time.Time
+	// SkipCall, when set, says why the Claude token is not tried against
+	// the API: the check then reports only whether a token was found and
+	// when it expires.
+	SkipCall string
 
 	called map[string]error
 }
@@ -208,6 +213,14 @@ func (p *Preflight) claude(ctx context.Context, req Request) Check {
 	state, days := req.Claude.ExpiryState(p.now())
 	if state == ExpiryPast {
 		c.Detail = fmt.Sprintf("the token from %s expired %d days ago; run `claude setup-token`, then `fctl auth login`", req.Claude.Source, -days)
+		return c
+	}
+	if p.SkipCall != "" {
+		c.OK, c.Warning = true, true
+		c.Detail = "found (" + req.Claude.Source + "); not tried against the Claude API: " + p.SkipCall
+		if state == ExpirySoon {
+			c.Detail += fmt.Sprintf("; it expires in %d days: run `claude setup-token` and `fctl auth login` soon", days)
+		}
 		return c
 	}
 	err := p.callOnce(ctx, req.Claude.Value)

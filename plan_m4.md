@@ -219,6 +219,25 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** golden tests with a fake backend and fake GitHub cover a healthy host, an unreachable daemon, a missing image, an expired token, a repository without access, and running outside a factory.
 
+**Built (2026-12-23):**
+
+- The checks run in this order:
+  1. the daemon, its version, and the cgroup limits
+  2. the helper image
+  3. a volume and a container on it
+  4. disk space
+  5. the tools volume and the egress image
+  6. the git identity
+  7. tokens
+  8. `fctl validate`
+
+  The helper image comes before container creation because the test container runs in it. That container also measures the free space (`df` on a fresh volume), which works the same with Docker Desktop's VM.
+- Inside a valid factory, the token checks are the `fctl auth check` preflight. With Docker down, the Claude Code call is skipped (`auth.Preflight.SkipCall`).
+- Outside a factory, or in an invalid one, doctor only checks whether the tokens are there.
+- The egress image is a warning unless the factory has a policy, when it is a failure.
+- `docker.Backend.Info` reports the version, product, Podman, rootless and the cgroup controllers.
+- Checked by hand against this machine's Docker 29.10.2. Every Docker check passed, and nothing was left behind.
+
 ### T84. `fctl runs prune` (`pkg/store`, `pkg/sandbox`, `cmd/fctl`) (1½ days)
 
 **Depends on:** T74 · **Packages:** `pkg/store`, `pkg/store/sqlite`, `pkg/sandbox/docker`, `cmd/fctl`

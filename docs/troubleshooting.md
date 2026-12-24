@@ -19,8 +19,34 @@ stderr as one JSON object with the same keys:
 {"error":"no factory.yaml found in /home/me or any parent directory","reason":"factory-not-found","hint":"Run fctl inside a factory directory, pass --factory <dir>, or create a factory with `fctl init`.","docs":"docs/troubleshooting.md#factory-not-found"}
 ```
 
-`fctl runs show <id>` repeats the hint of a failed run. `fctl doctor`
-checks the most common environment problems in one go.
+`fctl runs show <id>` repeats the hint of a failed run.
+
+## `fctl doctor`
+
+`fctl doctor` checks the most common problems in one go. It runs these
+checks, in order:
+
+| Check | What it looks at |
+|---|---|
+| Docker daemon | The daemon answers. |
+| Docker version | Version 25 or later. A warning for Podman or rootless Docker, which v1 does not support. |
+| Resource limits | The daemon can enforce CPU and memory limits (the cgroup controllers). |
+| Helper image | fctl's git helper image is present, or can be pulled. |
+| Volumes and containers | Creates a volume and runs a container on it. |
+| Disk space | Free space where Docker keeps volumes. A warning under 10 GiB, a failure under 2 GiB. |
+| Claude Code tools | Whether the pinned Claude Code binary is installed yet. The first run downloads it. |
+| Egress image | Whether `FCTL_EGRESS_IMAGE` is set and present. A failure only when the factory has a network policy. |
+| Git identity | Your git `user.name` and `user.email`, which runs commit as. |
+| Tokens | Inside a factory, the same preflight as `fctl auth check`: one small Claude Code call, the GitHub token's access to each of the foreman's repositories, and the worker's secrets. Outside a factory, only whether the tokens are there. |
+| Factory | `fctl validate`. |
+
+Each check prints `ok`, `warn`, `fail` or `skip`. A failure or warning has
+a hint, linking to a section below where there is one.
+
+- When the daemon is unreachable, doctor skips the Docker checks.
+- Outside a factory, it skips the factory and repository checks.
+- `--output json` prints the same checks as JSON.
+- It exits 1 if any check failed. Warnings do not count.
 
 There is one section per run failure reason (the `reason` of a run) and one
 per environment error. A test fails when a reason has no section here.

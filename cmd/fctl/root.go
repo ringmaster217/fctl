@@ -95,6 +95,7 @@ interrupted with Ctrl-C.`,
 	cmd.AddCommand(newRunsCmd(gf))
 	cmd.AddCommand(newBenchCmd(gf))
 	cmd.AddCommand(newScoreCmd(gf))
+	cmd.AddCommand(newDoctorCmd(gf))
 	return cmd, gf
 }
 

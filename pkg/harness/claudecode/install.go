@@ -61,6 +61,16 @@ func distPlatform(platform string) (string, error) {
 	return "", fmt.Errorf("claudecode: no Claude Code build for %s", arch)
 }
 
+// ToolsVolumeFor returns the tools volume for an image platform ("" for
+// the host's architecture).
+func ToolsVolumeFor(platform string) (string, error) {
+	dist, err := distPlatform(platform)
+	if err != nil {
+		return "", err
+	}
+	return ToolsVolume(dist), nil
+}
+
 // ToolsVolume returns the tools volume for a platform.
 func ToolsVolume(dist string) string {
 	return "fctl-tools-claude-code-" + strings.ReplaceAll(Version, ".", "-") + "-" + dist
