@@ -116,6 +116,9 @@ type TaskRequest struct {
 	Skip    []string
 	// RunID, when set, is used instead of a new ID (tests).
 	RunID string
+	// Overrides are a benchmark configuration's worker overrides, applied
+	// as the resolution level "benchmark configuration <name>".
+	Overrides *store.Overrides
 }
 
 // InvalidFactoryError is returned when the factory fails validation.
@@ -146,10 +149,12 @@ type run struct {
 	startMu, askMu sync.Mutex
 	pending        []events.Event // published before the record existed
 	stored         bool
-	masker         *secrets.Masker
-	w              *walk.Walk
-	model          llm.Completer // the utility container from preflight
-	rt             router.Router
+	// quiet publishes nothing on the bus: a preflight with no run.
+	quiet  bool
+	masker *secrets.Masker
+	w      *walk.Walk
+	model  llm.Completer // the utility container from preflight
+	rt     router.Router
 	// answer is the gate answer supplied on resume, used once.
 	answer *Answer
 	// resume is set when the run continues a stored one.
@@ -187,6 +192,13 @@ func (e *Engine) getenv(k string) string {
 func (r *run) emit(ctx context.Context, t events.Type, d events.Data) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.quiet {
+		ev := events.Event{Type: t, RunID: r.rec.ID, Time: r.e.now(), Data: d}
+		if r.w != nil {
+			r.w.Apply(ev)
+		}
+		return
+	}
 	ev := r.e.Bus.Publish(events.Event{Type: t, RunID: r.rec.ID, Data: d})
 	if !r.stored {
 		r.pending = append(r.pending, ev)
@@ -258,6 +270,7 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	rec.Blueprint = !p.single
 	rec.Request = store.Request{Worker: req.Worker, Deliver: req.Deliver, PR: req.PR, OutDir: req.OutDir,
 		Stage: req.Stage, StartAt: req.StartAt, Skip: req.Skip, Timeout: timeout.Milliseconds()}
+	rec.Overrides = req.Overrides
 
 	e.Store.RegisterSecrets(runID, r.masker)
 	if err := e.Store.CreateRun(ctx, rec); err != nil {
@@ -276,6 +289,21 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	r.mu.Unlock()
 
 	return r.execute(parent, ctx)
+}
+
+// Preflight checks what a run of req needs before it starts (the factory,
+// the Claude Code token of every worker it can reach, as req.Overrides
+// selects them through harness.auth, GitHub access, secrets and the git
+// identity) without creating a run. A bench run calls it once per
+// configuration. Its utility container is removed before it returns.
+func (e *Engine) Preflight(ctx context.Context, req TaskRequest) error {
+	runID := events.NewRunID(e.now())
+	r := &run{e: e, req: req, quiet: true, rec: &store.Run{ID: runID, Task: req.Task, Status: store.StatusRunning, StartedAt: e.now().UTC(), FactoryDir: req.FactoryDir},
+		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
+	defer e.sweep(ctx, runID, false)
+	defer r.closeModel(ctx)
+	_, err := e.plan(ctx, r, req)
+	return err
 }
 
 // execute walks the run until it finishes, fails or pauses, records how it

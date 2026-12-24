@@ -20,6 +20,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/spec"
+	"github.com/ringmaster217/fctl/pkg/store"
 	"github.com/ringmaster217/fctl/pkg/validate"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
@@ -123,6 +124,11 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 	}
 	f := res.Factory
 	rsl := resolve.Resolve(f)
+	if o := req.Overrides; o != nil {
+		if rsl, err = resolve.ApplyOverrides(rsl, o.Configuration, ResolveOverrides(o)); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrUsage, err)
+		}
+	}
 	p := &plan{lf: res, f: f, workers: map[string]*workerPlan{}, runID: r.rec.ID}
 
 	var rootName string
@@ -290,6 +296,49 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 	}
 	r.phaseDone(ctx, events.PhasePreflight, 0, "")
 	return p, nil
+}
+
+// ResolveOverrides converts a run's stored configuration overrides for
+// resolve.ApplyOverrides.
+func ResolveOverrides(o *store.Overrides) []resolve.WorkerOverride {
+	if o == nil {
+		return nil
+	}
+	var out []resolve.WorkerOverride
+	for _, w := range o.Workers {
+		ro := resolve.WorkerOverride{Worker: w.Worker}
+		if w.Harness != nil {
+			ho := &resolve.HarnessOverride{Type: w.Harness.Type, Model: w.Harness.Model}
+			if a := w.Harness.Auth; a != nil {
+				ho.Auth = &resolve.HarnessAuth{Source: a.Source, SecretName: a.SecretName}
+			}
+			ro.Harness = ho
+		} else {
+			m := w.Model
+			ro.Model = &m
+		}
+		out = append(out, ro)
+	}
+	return out
+}
+
+// StoreOverrides converts a configuration's overrides for a run record.
+func StoreOverrides(name string, ovs []resolve.WorkerOverride) *store.Overrides {
+	o := &store.Overrides{Configuration: name}
+	for _, w := range ovs {
+		so := store.WorkerOverride{Worker: w.Worker}
+		if w.Model != nil {
+			so.Model = *w.Model
+		}
+		if h := w.Harness; h != nil {
+			so.Harness = &store.HarnessOverride{Type: h.Type, Model: h.Model}
+			if h.Auth != nil {
+				so.Harness.Auth = &store.HarnessAuth{Source: h.Auth.Source, SecretName: h.Auth.SecretName}
+			}
+		}
+		o.Workers = append(o.Workers, so)
+	}
+	return o
 }
 
 // workerPlan fills in wp's runner, harness and token.

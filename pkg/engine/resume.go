@@ -120,7 +120,8 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 
 	q := rec.Request
 	req := TaskRequest{FactoryDir: rec.FactoryDir, Task: rec.Task, TaskSource: rec.TaskSource, Worker: q.Worker, Deliver: q.Deliver, PR: q.PR,
-		OutDir: q.OutDir, Stage: q.Stage, StartAt: q.StartAt, Skip: q.Skip, Timeout: total, KeepSandbox: opts.KeepSandbox || rec.KeepSandbox, RunID: rec.ID}
+		OutDir: q.OutDir, Stage: q.Stage, StartAt: q.StartAt, Skip: q.Skip, Timeout: total, KeepSandbox: opts.KeepSandbox || rec.KeepSandbox, RunID: rec.ID,
+		Overrides: rec.Overrides}
 	r := &run{e: e, req: req, rec: rec, stored: true, resume: st, answer: opts.Answer, usageDone: rec.Usage,
 		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
 	defer r.closeModel(ctx)
