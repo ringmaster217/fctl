@@ -4,12 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"runtime/debug"
 
 	"github.com/spf13/cobra"
 )
 
-// version is set at build time with -ldflags "-X main.version=...".
+// version is set at build time with -ldflags "-X main.version=..." (make
+// build, .goreleaser.yaml); commit and date are in versioncmd.go.
 var version = ""
 
 const (
@@ -28,7 +28,7 @@ func buildVersion() string {
 	if version != "" {
 		return version
 	}
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+	if info, ok := readBuildInfo(); ok && info.Main.Version != "" {
 		return info.Main.Version
 	}
 	return "dev"
@@ -96,6 +96,7 @@ interrupted with Ctrl-C.`,
 	cmd.AddCommand(newBenchCmd(gf))
 	cmd.AddCommand(newScoreCmd(gf))
 	cmd.AddCommand(newDoctorCmd(gf))
+	cmd.AddCommand(newVersionCmd(gf))
 	return cmd, gf
 }
 

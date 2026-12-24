@@ -22,6 +22,17 @@ jobs:
         with:
           version: v2.15.0
 
+  macos:
+    # Most of fctl is tested without Docker, so the macOS build and the
+    # Docker-free tests run here; the Docker suite needs a Linux runner.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make build test
+
   docker:
     # Sandbox and workspace integration tests against the runner's Docker daemon.
     runs-on: ubuntu-latest

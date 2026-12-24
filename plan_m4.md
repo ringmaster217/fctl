@@ -261,6 +261,16 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** a pushed `v1.0.0-rc.1` tag produces a draft release with four archives, checksums and attestations. `gh attestation verify` passes on a downloaded archive, and the unpacked binary's `fctl version` names the tag.
 
+**Built (2026-12-24):**
+- **Release config.** `.goreleaser.yaml` (GoReleaser v2.20.6, pinned in the Makefile and `release.yml`) builds static binaries with `-trimpath`, commit-time `mod_timestamp`, and `-X main.version=v{{.Version}}`, `main.commit` and `main.date`. It ignores `egress/*` tags, disables generated changelogs and publishes a draft.
+- **Release workflow.** `.github/workflows/release.yml` runs `make tidy-check test` and golangci-lint, then extracts the notes with `scripts/release-notes.sh <tag>` (which fails when CHANGELOG.md has no section for the tag). It runs GoReleaser, attests the archives and `checksums.txt` with `actions/attest-build-provenance`, and checks that the linux/amd64 binary's `--version` names the tag.
+- **`fctl version`.** `cmd/fctl/versioncmd.go` prints the version, commit (with "(modified)" for a dirty `go build`), date, Go version and platform, Claude Code version, helper image, egress image (or "none pinned"), an `FCTL_EGRESS_IMAGE` override, and the spec versions. It supports `--output json`. When ldflags are not set, it falls back to the toolchain's build info. `make build` now sets commit and date too. `make release-snapshot` runs `goreleaser release --snapshot --clean`.
+- **Other files.** CI gains a `macos-latest` job (`make build test`). `CHANGELOG.md` starts at `v1.0.0-rc.1`. `docs/releasing.md` covers the release steps and verification.
+- **Tests.** `internal/release` tests that the pins agree, that the ldflags variables exist and that every CHANGELOG section extracts. `versioncmd_test.go` has goldens for text and JSON, plus the toolchain fallback.
+- **Checked here.** `goreleaser check` passes. `make release-snapshot` built the four archives and checksums. Because the repository has no `LICENSE` yet, and no `README.md` until T87, the snapshot ran with temporary placeholder files, deleted afterwards. The unpacked linux/amd64 binary printed its snapshot version. The darwin/arm64 binary is Mach-O arm64.
+- **Not done here.** No tag was pushed, so the draft release, the attestations and `gh attestation verify` are unchecked. The macOS CI job has not run.
+- **Blocker for the owner.** The repository needs a `LICENSE` file before the first tag. GoReleaser fails when an archive file is missing, and the license choice is the owner's.
+
 ### T86. macOS hosts (2 days)
 
 **Depends on:** T77, T85 · **Location:** wherever the checks lead
