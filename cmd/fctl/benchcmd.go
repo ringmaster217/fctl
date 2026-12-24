@@ -28,7 +28,7 @@ docs/benchmarks.md.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newBenchAddCmd(gf))
+	cmd.AddCommand(newBenchRunCmd(gf), newBenchAddCmd(gf))
 	return cmd
 }
 

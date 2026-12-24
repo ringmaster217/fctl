@@ -1,0 +1,7 @@
+
+TASK   SONNET      OPUS
+alpha  passed      failed
+beta   incomplete  passed
+gamma  passed      errored
+
+6 trials: 3 passed, 1 failed, 1 incomplete, 1 errored · $1.50 · bench run 0bench0 finished

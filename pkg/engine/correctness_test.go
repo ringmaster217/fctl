@@ -9,6 +9,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	hfake "github.com/ringmaster217/fctl/pkg/harness/fake"
+	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/score"
 	"github.com/ringmaster217/fctl/pkg/spec"
@@ -107,4 +108,48 @@ func TestCorrectnessFailedTrial(t *testing.T) {
 	if len(calls) != 1 || calls[0].Runner != "linux" || calls[0].RunnerSource != score.SourceTargetWorker || calls[0].Rubric.Name != "correctness" {
 		t.Errorf("calls %+v", calls)
 	}
+}
+
+// TestBenchTrialJudged lets the engine judge a trial: the correctness
+// scorer, then the factory scorer on the suite's worker (unsampled), never
+// the task-scope scorer of a worker suite. The configuration's foreman
+// model does not reach the judges.
+func TestBenchTrialJudged(t *testing.T) {
+	e := newEnv(t, map[string]string{
+		"benchmarks/smoke/suite.yaml":          "name: Smoke\nworker: foreman\ntasks:\n  - fix-test\n",
+		"benchmarks/smoke/tasks/fix-test.yaml": "title: Fix the failing test\nprompt: test.sh fails. Make it pass.\nsuccessCriteria: " + trialCriteria + "\nstartingRepoRefs:\n  - github.com:acme/widget@4b825dc642cb6eb9a060e54bf8d69288fbee4904\n",
+		"scorers/quality/scorer.md":            scorerFile("name: Quality\nworkers: [foreman]\nsamplingRate: 0\n"),
+		"scorers/outcome/scorer.md":            scorerFile("name: Outcome\nscopeMode: task\n"),
+	})
+	fake := &score.Fake{Answers: map[string][]score.FakeAnswer{"correctness": {{Label: "pass", Reason: "test.sh passes"}}}}
+	e.engine.Judge = func(llm.Completer, score.AgentRunner) score.Judge { return fake }
+	e.harness.Script = fix()
+	ref := benchRef()
+	ref.Task = "fix-test"
+	o := &store.Overrides{Configuration: "big", Workers: []store.WorkerOverride{{Worker: "foreman", Model: "claude-opus-5-5"}}}
+	rec, evs, err := e.run(TaskRequest{Bench: ref, Overrides: o, Pins: map[string]string{"acme/widget": e.remote.SHA("main")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	passes, _ := e.store.ScoringPasses(ctx, rec.ID)
+	if len(passes) != 1 || passes[0].Trigger != store.TriggerBench || passes[0].Status != store.PassDone {
+		t.Fatalf("passes %+v", passes)
+	}
+	scores, _ := e.store.Scores(ctx, rec.ID, store.ScoreFilter{})
+	var got []string
+	for _, s := range scores {
+		got = append(got, s.Scorer+"="+s.Label+s.Skip)
+	}
+	if strings.Join(got, ",") != "correctness=pass,Quality=good" {
+		t.Fatalf("scores %v", got)
+	}
+	calls := fake.Calls()
+	if calls[0].Model != "claude-sonnet-5-5" || calls[0].Runner != "linux" || calls[1].Model != "claude-sonnet-5-5" {
+		t.Errorf("judge models %q %q (runner %q): the configuration's model must not reach them", calls[0].Model, calls[1].Model, calls[0].Runner)
+	}
+	if want := []string{"run.finished", "score.started", "score.recorded", "score.recorded"}; strings.Join(scoreTypes(evs), ",") != strings.Join(want, ",") {
+		t.Errorf("events %v", scoreTypes(evs))
+	}
+	e.noLeftovers()
 }

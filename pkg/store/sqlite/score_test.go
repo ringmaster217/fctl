@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -260,5 +262,40 @@ func TestMigrationFromM2(t *testing.T) {
 	p := &store.ScoringPass{RunID: runs[0].ID, Trigger: store.TriggerScore, StartedAt: time.Now()}
 	if err := s.BeginScoringPass(ctx, p); err != nil || p.N != 1 {
 		t.Fatalf("scoring an M2 run: %+v %v", p, err)
+	}
+}
+
+// TestConcurrentWrites runs read-then-write transactions on several runs at
+// once, as concurrent benchmark trials do: none may fail with SQLITE_BUSY.
+func TestConcurrentWrites(t *testing.T) {
+	s := open(t, t.TempDir())
+	at := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	var runs []*store.Run
+	for i := range 4 {
+		runs = append(runs, newRun(t, s, at.Add(time.Duration(i)*time.Second), "foreman", store.StatusSucceeded))
+	}
+	errs := make(chan error, 4*20)
+	var wg sync.WaitGroup
+	for _, r := range runs {
+		wg.Add(1)
+		go func(r *store.Run) {
+			defer wg.Done()
+			for i := range 10 {
+				errs <- s.BeginScoringPass(ctx, &store.ScoringPass{RunID: r.ID, Trigger: store.TriggerBench, StartedAt: at})
+				errs <- s.AppendEvents(ctx, events.Event{RunID: r.ID, Seq: int64(i + 1), Time: at, Type: events.PhaseStarted, Data: events.PhaseData{Phase: events.PhaseScore, Note: strconv.Itoa(i)}})
+			}
+		}(r)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, r := range runs {
+		if ps, _ := s.ScoringPasses(ctx, r.ID); len(ps) != 10 || ps[9].N != 10 {
+			t.Errorf("run %s: %d passes", r.ID, len(ps))
+		}
 	}
 }

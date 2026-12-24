@@ -52,8 +52,13 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "runs"), 0o700); err != nil {
 		return nil, err
 	}
+	// Transactions read then write (the next pass number, appended event
+	// sequence numbers), so they start IMMEDIATE: a deferred one that
+	// upgrades to a write lock while another connection writes fails with
+	// SQLITE_BUSY at once instead of waiting out busy_timeout, which broke
+	// concurrent trials (fctl bench run --jobs).
 	dsn := "file:" + filepath.Join(dir, DBFile) +
-		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)"
+		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

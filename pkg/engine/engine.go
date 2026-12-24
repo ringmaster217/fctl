@@ -485,3 +485,9 @@ func factoryVersion(ctx context.Context, dir string) (string, bool) {
 	st, err := git("status", "--porcelain", "--", ".")
 	return sha, err == nil && st != ""
 }
+
+// FactoryVersion returns the factory directory's git commit and whether
+// its worktree is dirty ("" and false outside a repository).
+func FactoryVersion(ctx context.Context, dir string) (commit string, dirty bool) {
+	return factoryVersion(ctx, dir)
+}

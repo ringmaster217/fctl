@@ -1,0 +1,22 @@
+Suite Trio (benchmarks/trio/suite.yaml): worker implementer
+
+Configurations:
+  sonnet  implementer  claude-code claude-sonnet-5-5  benchmarks/trio/suite.yaml:7:9 (benchmark configuration sonnet)
+  opus    implementer  claude-code claude-opus-5-5    benchmarks/trio/suite.yaml:11:9 (benchmark configuration opus)
+
+Tasks:
+  alpha  acme/widget@4b825dc  gates answered: signoff
+  beta   acme/widget@4b825dc
+  gamma  acme/widget@4b825dc
+
+Judges: correctness, sandboxed on linux (target worker), claude-sonnet-5-5 (foreman); then Care
+
+Matrix (6 trials):
+  1  sonnet  alpha  #1
+  2  opus    alpha  #1
+  3  sonnet  beta   #1
+  4  opus    beta   #1
+  5  sonnet  gamma  #1
+  6  opus    gamma  #1
+
+6 agent runs and at least 12 judges; dry run: nothing was started

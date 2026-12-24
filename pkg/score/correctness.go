@@ -1,6 +1,7 @@
 package score
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint"
@@ -151,4 +152,22 @@ func (c *Correctness) plan(f *spec.Factory, res *resolve.Resolution) Planned {
 	p.Model, p.ModelSource = CorrectnessModel(f, res, c.Suite)
 	p.Runner, p.RunnerSource = CorrectnessRunner(f, res, c.Suite)
 	return p
+}
+
+// BenchScorers picks the factory scorers that judge a suite's trials: those
+// that target the suite's worker (for a stage suite, its stage's worker) or
+// its stage, or for a scopeMode: task suite the task-scope scorers.
+func BenchScorers(f *spec.Factory, res *resolve.Resolution, s *spec.BenchmarkSuite) func(*spec.Scorer) bool {
+	worker, _ := SuiteWorker(f, res, s)
+	return func(sc *spec.Scorer) bool {
+		switch sc.Target() {
+		case spec.TargetTask:
+			return s.Target() == spec.TargetTask
+		case spec.TargetWorker:
+			return s.Target() != spec.TargetTask && worker != "" && slices.ContainsFunc(sc.Workers.Value(), func(w spec.Field[string]) bool { return w.Value() == worker })
+		case spec.TargetStage:
+			return s.Target() == spec.TargetStage && slices.ContainsFunc(sc.Stages.Value(), func(st spec.Field[string]) bool { return st.Value() == s.Stage.Value() })
+		}
+		return false
+	}
 }

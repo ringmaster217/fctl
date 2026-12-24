@@ -1,0 +1,14 @@
+bench run 0bench0: Trio, 6 trials
+[1/6] sonnet · alpha #1: running
+[1/6] sonnet · alpha #1: passed · correctness pass (1): every criterion holds · $0.25 · run 0t01r00 (total $0.25)
+[2/6] opus · alpha #1: running
+[2/6] opus · alpha #1: failed · correctness partial (0.5): the test is missing · $0.25 · run 0t02r00 (total $0.50)
+[3/6] sonnet · beta #1: running
+[3/6] sonnet · beta #1: incomplete · gate signoff of implement has no answer in the task's x-fctl.gateAnswers · $0.25 · run 0t03r00 (total $0.75)
+[4/6] opus · beta #1: running
+[4/6] opus · beta #1: passed · correctness pass (1): every criterion holds · $0.25 · run 0t04r00 (total $1.00)
+[5/6] sonnet · gamma #1: running
+[5/6] sonnet · gamma #1: passed · correctness pass (1): every criterion holds · $0.25 · run 0t05r00 (total $1.25)
+[6/6] opus · gamma #1: running
+[6/6] opus · gamma #1: errored · correctness judge: the sandbox would not start · $0.25 · run 0t06r00 (total $1.50)
+fctl: 1 of 6 trials errored
