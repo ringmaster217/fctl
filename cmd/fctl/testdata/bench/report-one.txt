@@ -1,0 +1,6 @@
+Trio · bench run 0b01000 (finished, 2026-12-22 09:00)
+factory: 0123456789ab
+
+CONFIGURATION  TRIALS  PASS RATE   CORRECTNESS  CARE             INCOMPLETE  ERRORED  MEDIAN  TOKENS  COST (MEAN)  COST (TOTAL)  JUDGING
+sonnet         2       50% (1/2)   0.75 ± 0.35  0.50, 50% pass   0           0        1m30s   15k     $0.25        $0.50         $0.10
+opus           2       100% (2/2)  1.00 ± 0.00  1.00, 100% pass  0           0        1m35s   18k     $1.00        $2.00         $0.10

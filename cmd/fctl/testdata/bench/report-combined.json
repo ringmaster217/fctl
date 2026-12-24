@@ -1,0 +1,125 @@
+{
+  "suite": "trio",
+  "suiteName": "Trio",
+  "benchRuns": [
+    {
+      "id": "0b01000000000000",
+      "suite": "trio",
+      "suiteName": "Trio",
+      "factory": "trio",
+      "factoryDir": "/src/trio",
+      "factoryCommit": "0123456789abcdef",
+      "factoryDirty": false,
+      "factoryHash": "hash-a",
+      "configurations": [
+        "sonnet",
+        "opus"
+      ],
+      "tasks": [
+        "alpha",
+        "beta"
+      ],
+      "trials": 1,
+      "deliver": "report",
+      "status": "finished",
+      "startedAt": "2026-12-22T09:00:00Z",
+      "endedAt": "2026-12-22T09:20:00Z"
+    },
+    {
+      "id": "0b0c000000000000",
+      "suite": "trio",
+      "suiteName": "Trio",
+      "factory": "trio",
+      "factoryDir": "/src/trio",
+      "factoryCommit": "fedcba9876543210",
+      "factoryDirty": false,
+      "factoryHash": "hash-b",
+      "configurations": [
+        "sonnet",
+        "opus"
+      ],
+      "tasks": [
+        "alpha",
+        "beta"
+      ],
+      "trials": 1,
+      "deliver": "report",
+      "status": "finished",
+      "startedAt": "2026-12-22T11:00:00Z",
+      "endedAt": "2026-12-22T11:20:00Z"
+    }
+  ],
+  "warnings": [
+    "the bench runs used different factories (their hashes differ): the figures mix them"
+  ],
+  "unpinned": [],
+  "configurations": [
+    {
+      "configuration": "sonnet",
+      "trials": 4,
+      "passed": 3,
+      "failed": 1,
+      "incomplete": 0,
+      "errored": 0,
+      "passRate": 0.75,
+      "correctness": {
+        "n": 4,
+        "mean": 0.875,
+        "stdDev": 0.25
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 4,
+            "mean": 0.75,
+            "stdDev": 0.5
+          },
+          "passed": 3,
+          "passRate": 0.75
+        }
+      ],
+      "medianSeconds": 89,
+      "meanTokens": 14900,
+      "meanCostUsd": 0.25,
+      "totalCostUsd": 1,
+      "judgeCostUsd": 0.2
+    },
+    {
+      "configuration": "opus",
+      "trials": 4,
+      "passed": 3,
+      "failed": 1,
+      "incomplete": 0,
+      "errored": 0,
+      "passRate": 0.75,
+      "correctness": {
+        "n": 4,
+        "mean": 0.75,
+        "stdDev": 0.5
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 3,
+            "mean": 0.6666666666666666,
+            "stdDev": 0.5773502691896258
+          },
+          "passed": 2,
+          "passRate": 0.6666666666666666
+        }
+      ],
+      "medianSeconds": 94.5,
+      "meanTokens": 18400,
+      "meanCostUsd": 0.9824999999999999,
+      "totalCostUsd": 3.9299999999999997,
+      "judgeCostUsd": 0.2
+    }
+  ],
+  "tasks": [
+    "alpha",
+    "beta"
+  ],
+  "byTask": null
+}

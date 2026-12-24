@@ -1,0 +1,98 @@
+{
+  "suite": "trio",
+  "suiteName": "Trio",
+  "benchRuns": [
+    {
+      "id": "0b0c000000000000",
+      "suite": "trio",
+      "suiteName": "Trio",
+      "factory": "trio",
+      "factoryDir": "/src/trio",
+      "factoryCommit": "fedcba9876543210",
+      "factoryDirty": false,
+      "factoryHash": "hash-b",
+      "configurations": [
+        "sonnet",
+        "opus"
+      ],
+      "tasks": [
+        "alpha",
+        "beta"
+      ],
+      "trials": 1,
+      "deliver": "report",
+      "status": "finished",
+      "startedAt": "2026-12-22T11:00:00Z",
+      "endedAt": "2026-12-22T11:20:00Z"
+    }
+  ],
+  "warnings": [],
+  "unpinned": [],
+  "configurations": [
+    {
+      "configuration": "sonnet",
+      "trials": 2,
+      "passed": 2,
+      "failed": 0,
+      "incomplete": 0,
+      "errored": 0,
+      "passRate": 1,
+      "correctness": {
+        "n": 2,
+        "mean": 1
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 2,
+            "mean": 1
+          },
+          "passed": 2,
+          "passRate": 1
+        }
+      ],
+      "medianSeconds": 88,
+      "meanTokens": 14800,
+      "meanCostUsd": 0.25,
+      "totalCostUsd": 0.5,
+      "judgeCostUsd": 0.1
+    },
+    {
+      "configuration": "opus",
+      "trials": 2,
+      "passed": 1,
+      "failed": 1,
+      "incomplete": 0,
+      "errored": 0,
+      "passRate": 0.5,
+      "correctness": {
+        "n": 2,
+        "mean": 0.5,
+        "stdDev": 0.7071067811865476
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 2,
+            "mean": 0.5,
+            "stdDev": 0.7071067811865476
+          },
+          "passed": 1,
+          "passRate": 0.5
+        }
+      ],
+      "medianSeconds": 93.5,
+      "meanTokens": 18300,
+      "meanCostUsd": 0.9650000000000001,
+      "totalCostUsd": 1.9300000000000002,
+      "judgeCostUsd": 0.1
+    }
+  ],
+  "tasks": [
+    "alpha",
+    "beta"
+  ],
+  "byTask": null
+}

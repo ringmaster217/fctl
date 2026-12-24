@@ -1,0 +1,98 @@
+{
+  "suite": "trio",
+  "suiteName": "Trio",
+  "benchRuns": [
+    {
+      "id": "0b01000000000000",
+      "suite": "trio",
+      "suiteName": "Trio",
+      "factory": "trio",
+      "factoryDir": "/src/trio",
+      "factoryCommit": "0123456789abcdef",
+      "factoryDirty": false,
+      "factoryHash": "hash-a",
+      "configurations": [
+        "sonnet",
+        "opus"
+      ],
+      "tasks": [
+        "alpha",
+        "beta"
+      ],
+      "trials": 1,
+      "deliver": "report",
+      "status": "finished",
+      "startedAt": "2026-12-22T09:00:00Z",
+      "endedAt": "2026-12-22T09:20:00Z"
+    }
+  ],
+  "warnings": [],
+  "unpinned": [],
+  "configurations": [
+    {
+      "configuration": "sonnet",
+      "trials": 2,
+      "passed": 1,
+      "failed": 1,
+      "incomplete": 0,
+      "errored": 0,
+      "passRate": 0.5,
+      "correctness": {
+        "n": 2,
+        "mean": 0.75,
+        "stdDev": 0.3535533905932738
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 2,
+            "mean": 0.5,
+            "stdDev": 0.7071067811865476
+          },
+          "passed": 1,
+          "passRate": 0.5
+        }
+      ],
+      "medianSeconds": 90,
+      "meanTokens": 15000,
+      "meanCostUsd": 0.25,
+      "totalCostUsd": 0.5,
+      "judgeCostUsd": 0.1
+    },
+    {
+      "configuration": "opus",
+      "trials": 2,
+      "passed": 2,
+      "failed": 0,
+      "incomplete": 0,
+      "errored": 0,
+      "passRate": 1,
+      "correctness": {
+        "n": 2,
+        "mean": 1
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 1,
+            "mean": 1
+          },
+          "passed": 1,
+          "passRate": 1
+        }
+      ],
+      "medianSeconds": 95,
+      "meanTokens": 18500,
+      "meanCostUsd": 1,
+      "totalCostUsd": 2,
+      "judgeCostUsd": 0.1
+    }
+  ],
+  "tasks": [
+    "alpha",
+    "beta"
+  ],
+  "byTask": null
+}

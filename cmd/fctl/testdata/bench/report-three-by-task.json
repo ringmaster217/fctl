@@ -1,0 +1,160 @@
+{
+  "suite": "trio",
+  "suiteName": "Trio",
+  "benchRuns": [
+    {
+      "id": "0b03000000000000",
+      "suite": "trio",
+      "suiteName": "Trio",
+      "factory": "trio",
+      "factoryDir": "/src/trio",
+      "factoryCommit": "0123456789abcdef",
+      "factoryDirty": true,
+      "factoryHash": "hash-a",
+      "configurations": [
+        "sonnet",
+        "opus"
+      ],
+      "tasks": [
+        "alpha",
+        "beta"
+      ],
+      "trials": 3,
+      "deliver": "report",
+      "status": "finished",
+      "startedAt": "2026-12-22T10:00:00Z",
+      "endedAt": "2026-12-22T10:20:00Z"
+    }
+  ],
+  "warnings": [],
+  "unpinned": [
+    "acme/docs"
+  ],
+  "configurations": [
+    {
+      "configuration": "sonnet",
+      "trials": 6,
+      "passed": 3,
+      "failed": 2,
+      "incomplete": 1,
+      "errored": 0,
+      "passRate": 0.5,
+      "correctness": {
+        "n": 6,
+        "mean": 0.5833333333333334,
+        "stdDev": 0.49159604012508756
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 5,
+            "mean": 0.6,
+            "stdDev": 0.5477225575051662
+          },
+          "passed": 3,
+          "passRate": 0.6
+        }
+      ],
+      "medianSeconds": 67.5,
+      "meanTokens": 12866.666666666666,
+      "meanCostUsd": 0.21,
+      "totalCostUsd": 1.26,
+      "judgeCostUsd": 0.25
+    },
+    {
+      "configuration": "opus",
+      "trials": 6,
+      "passed": 4,
+      "failed": 0,
+      "incomplete": 0,
+      "errored": 2,
+      "passRate": 1,
+      "correctness": {
+        "n": 4,
+        "mean": 1
+      },
+      "scorers": [
+        {
+          "scorer": "Care",
+          "score": {
+            "n": 4,
+            "mean": 1
+          },
+          "passed": 4,
+          "passRate": 1
+        }
+      ],
+      "medianSeconds": 83.5,
+      "meanTokens": 14425,
+      "meanCostUsd": 0.8674999999999999,
+      "totalCostUsd": 4.42,
+      "judgeCostUsd": 0.25
+    }
+  ],
+  "tasks": [
+    "alpha",
+    "beta"
+  ],
+  "byTask": {
+    "opus": {
+      "alpha": {
+        "trials": 3,
+        "passed": 3,
+        "correctness": {
+          "n": 3,
+          "mean": 1
+        },
+        "statuses": [
+          "passed",
+          "passed",
+          "passed"
+        ]
+      },
+      "beta": {
+        "trials": 3,
+        "passed": 1,
+        "errored": 2,
+        "correctness": {
+          "n": 1,
+          "mean": 1
+        },
+        "statuses": [
+          "passed",
+          "errored",
+          "errored"
+        ]
+      }
+    },
+    "sonnet": {
+      "alpha": {
+        "trials": 3,
+        "passed": 2,
+        "correctness": {
+          "n": 3,
+          "mean": 0.8333333333333334,
+          "stdDev": 0.28867513459481287
+        },
+        "statuses": [
+          "passed",
+          "failed",
+          "passed"
+        ]
+      },
+      "beta": {
+        "trials": 3,
+        "passed": 1,
+        "correctness": {
+          "n": 3,
+          "mean": 0.3333333333333333,
+          "stdDev": 0.5773502691896258
+        },
+        "statuses": [
+          "failed",
+          "incomplete",
+          "passed"
+        ]
+      }
+    }
+  }
+}
