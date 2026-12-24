@@ -1,0 +1,12 @@
+run 1readme: 6 to judge, 1 left out (dry run: no model is called)
+
+SCORER        TARGET                      JUDGE               MODEL
+Worker care   stage triage, attempt 1     classification      claude-opus-5-5 (scorer)
+Worker care   stage spec, attempt 2       classification      claude-opus-5-5 (scorer)
+Worker care   stage spec, attempt 3       classification      claude-opus-5-5 (scorer)
+Worker care   stage implement, attempt 4  classification      claude-opus-5-5 (scorer)
+Outcome       the whole run               sandboxed on linux  claude-sonnet-5-5 (foreman)
+Spec quality  stage spec, attempt 3       classification      claude-sonnet-5-5 (foreman)
+
+left out:
+  Spec quality  stage spec, attempt 2  sampled out

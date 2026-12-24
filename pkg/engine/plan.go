@@ -28,9 +28,10 @@ import (
 
 // plan is what the engine decided before the run starts.
 type plan struct {
-	lf *validate.Result
-	f  *spec.Factory
-	g  *blueprint.Graph
+	lf  *validate.Result
+	f   *spec.Factory
+	rsl *resolve.Resolution // with the run's configuration overrides
+	g   *blueprint.Graph
 	// single is set for a run without a blueprint: a foreman-only factory
 	// or --worker, walked as start → worker → end.
 	single  bool
@@ -132,7 +133,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 			return nil, fmt.Errorf("%w: %w", ErrUsage, err)
 		}
 	}
-	p := &plan{lf: res, f: f, workers: map[string]*workerPlan{}, runID: r.rec.ID}
+	p := &plan{lf: res, f: f, rsl: rsl, workers: map[string]*workerPlan{}, runID: r.rec.ID}
 
 	var rootName string
 	if req.Worker != "" {

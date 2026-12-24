@@ -103,6 +103,7 @@ type runFlags struct {
 	out         string
 	timeout     time.Duration
 	keepSandbox bool
+	noScore     bool
 	stage       string
 	startAt     string
 	skip        []string
@@ -134,6 +135,11 @@ and the tokens and cost so far. Otherwise run prints one line per event, and
 with --output json one JSON event per line, then a summary object. The first
 Ctrl-C stops the run and removes its sandbox; a second exits at once.
 
+When the factory has scorers, a run that succeeded or failed is scored
+afterwards (each scorer's samplingRate applies), and each verdict is shown as
+it lands; --no-score skips it. Scoring never changes the run's status or exit
+code; fctl score scores a saved run again (docs/scoring.md).
+
 Exit codes: 0 succeeded, 1 the run failed (or the factory is invalid, or
 preflight failed), 2 usage or internal error, 130 interrupted.`,
 		Args: cobra.MaximumNArgs(1),
@@ -147,6 +153,7 @@ preflight failed), 2 usage or internal error, 130 interrupted.`,
 	f.StringVar(&rf.out, "out", "", "where local delivery writes the bundle and patches (default ./fctl-<run id>/)")
 	f.DurationVar(&rf.timeout, "timeout", engine.DefaultTimeout, "stop the run after this long")
 	f.BoolVar(&rf.keepSandbox, "keep-sandbox", false, "keep the run's volumes (containers are always removed)")
+	f.BoolVar(&rf.noScore, "no-score", false, "skip the automatic scoring pass after the run")
 	f.StringVar(&rf.stage, "stage", "", "run one blueprint stage alone, with its gates")
 	f.StringVar(&rf.startAt, "start-at", "", "start the blueprint walk at this stage")
 	f.StringSliceVar(&rf.skip, "skip", nil, "record these blueprint stages as skipped when the walk reaches them (repeatable, or comma-separated)")
@@ -206,7 +213,7 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 	return drive(cmd, gf, func(ctx context.Context, runner taskRunner) (*store.Run, error) {
 		return runner.Run(ctx, engine.TaskRequest{
 			FactoryDir: dir, Task: task, TaskSource: src, Worker: rf.worker, Deliver: rf.deliver, PR: rf.pr,
-			OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
+			OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, NoScore: rf.noScore, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
 		})
 	})
 }

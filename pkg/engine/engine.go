@@ -32,6 +32,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/router"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
+	"github.com/ringmaster217/fctl/pkg/score"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/spec"
 	"github.com/ringmaster217/fctl/pkg/store"
@@ -97,6 +98,11 @@ type Engine struct {
 	// Router builds a blueprint run's router on the utility container's
 	// model calls; nil means router.New.
 	Router func(c llm.Completer, cfg router.Config) router.Router
+	// Judge builds the judge of a run's automatic scoring pass from the
+	// run's utility container and the sandboxed-judge runner; nil means
+	// classification calls on the container and sandboxed judges through
+	// agents. Tests replace it.
+	Judge func(c llm.Completer, agents score.AgentRunner) score.Judge
 }
 
 // TaskRequest is one fctl run.
@@ -129,6 +135,8 @@ type TaskRequest struct {
 	// Pins starts repositories at fixed commits, by owner/name. A pinned
 	// deferred repository is cloned too.
 	Pins map[string]string
+	// NoScore skips the automatic scoring pass after the run (--no-score).
+	NoScore bool
 }
 
 // ReasonBenchGate is a benchmark trial cancelled at a gate its task does
@@ -355,6 +363,10 @@ func (r *run) execute(parent, ctx context.Context) (*store.Run, error) {
 	rec := r.rec
 	err := r.loop(ctx)
 	r.e.finish(parent, ctx, r, err)
+	// Score before stop: the classification judge uses the utility
+	// container, which stop sweeps. Ctrl-C (parent) stops the pass; the
+	// run's own timeout does not apply to it.
+	r.autoScore(parent)
 	r.stop(ctx)
 	if rec.Status == store.StatusAwaitingGate {
 		return rec, ErrPaused

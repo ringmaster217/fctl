@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/score"
 	"github.com/ringmaster217/fctl/pkg/store"
 )
 
@@ -81,6 +82,36 @@ func describe(ev events.Event) string {
 			s += " (" + d.Reason + ")"
 		}
 		return s + " · " + usageText(d.Usage)
+	case events.ScorePassData:
+		s := fmt.Sprintf("scoring (pass %d, %s): %d to judge", d.Pass, d.Trigger, d.Targets)
+		if d.Skipped > 0 {
+			s += fmt.Sprintf(", %d left out", d.Skipped)
+		}
+		return s
+	case events.ScoreData:
+		return scoreLine(ev.Type, d)
+	}
+	return ""
+}
+
+// scoreLine describes a verdict or a judge error; skipped targets get no
+// line.
+func scoreLine(t events.Type, d events.ScoreData) string {
+	tg := score.Target{Kind: d.Target, Stage: d.Stage, Scope: d.Scope, Worker: d.Worker, Attempt: d.Attempt}
+	head := "score " + d.Scorer + " [" + tg.Label() + "]: "
+	switch t {
+	case events.ScoreRecorded:
+		verdict := "fail"
+		if d.Passed {
+			verdict = "pass"
+		}
+		s := fmt.Sprintf("%s%s (%g, %s)", head, d.Label, d.Score, verdict)
+		if d.Reason != "" {
+			s += ": " + oneLine(d.Reason, 160)
+		}
+		return s
+	case events.ScoreFailed:
+		return head + "judge error: " + oneLine(d.Error, 200)
 	}
 	return ""
 }
@@ -275,6 +306,8 @@ func (v *liveView) event(ev events.Event) {
 	case events.RunFinishedData:
 		u := d.Usage
 		v.final = &u
+	case events.ScorePassData:
+		v.phase, v.tool = "scoring", ""
 	}
 	if line != "" {
 		v.println(line)

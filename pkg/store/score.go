@@ -29,7 +29,7 @@ const (
 type ScoringPass struct {
 	ID          int64        `json:"id"` // unique across the store
 	RunID       string       `json:"runId"`
-	N           int          `json:"n"` // 1, 2, ... within the run; artifacts are named s<N>-...
+	N           int          `json:"n"` // 1, 2, ... within the run; a sandboxed judge's artifacts are named score-<N>-...
 	Trigger     string       `json:"trigger"`
 	FactoryHash string       `json:"factoryHash,omitempty"`
 	Status      string       `json:"status"`

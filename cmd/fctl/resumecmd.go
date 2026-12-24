@@ -22,6 +22,7 @@ type resumeFlags struct {
 	allowFactoryChange bool
 	timeout            time.Duration
 	keepSandbox        bool
+	noScore            bool
 }
 
 func newRunsResumeCmd(gf *globalFlags) *cobra.Command {
@@ -49,6 +50,7 @@ still exists. --timeout defaults to what the run had left of its own.`,
 	f.BoolVar(&rf.allowFactoryChange, "allow-factory-change", false, "resume although the factory changed, if every stage on the run's path still exists")
 	f.DurationVar(&rf.timeout, "timeout", 0, "stop the resumed run after this long (default: what the run had left)")
 	f.BoolVar(&rf.keepSandbox, "keep-sandbox", false, "keep the run's volumes (containers are always removed)")
+	f.BoolVar(&rf.noScore, "no-score", false, "skip the automatic scoring pass after the run")
 	cmd.MarkFlagsMutuallyExclusive("answer", "answer-file")
 	return cmd
 }
@@ -91,7 +93,7 @@ func resumeRun(cmd *cobra.Command, gf *globalFlags, rf resumeFlags, id string) e
 		return err
 	}
 	return drive(cmd, gf, func(ctx context.Context, runner taskRunner) (*store.Run, error) {
-		return runner.Resume(ctx, rec.ID, engine.ResumeOptions{Answer: ans, AllowFactoryChange: rf.allowFactoryChange, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox})
+		return runner.Resume(ctx, rec.ID, engine.ResumeOptions{Answer: ans, AllowFactoryChange: rf.allowFactoryChange, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, NoScore: rf.noScore})
 	})
 }
 

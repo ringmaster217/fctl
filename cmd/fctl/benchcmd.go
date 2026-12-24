@@ -78,9 +78,12 @@ refused.`,
 	return cmd
 }
 
-// draftModel is the foreman's model for --draft-criteria, with its model
-// name and a cleanup. Tests replace it.
-var draftModel = func(ctx context.Context, gf *globalFlags, lf *loadedFactory) (llm.Completer, string, func(), error) {
+// draftModel is the foreman's model for --draft-criteria. Tests replace it.
+var draftModel = foremanModel
+
+// foremanModel starts a utility container on the foreman's runner and
+// returns its model, the model name and a cleanup.
+func foremanModel(ctx context.Context, gf *globalFlags, lf *loadedFactory) (llm.Completer, string, func(), error) {
 	w, err := pickWorker(lf, "")
 	if err != nil {
 		return nil, "", nil, err

@@ -74,6 +74,9 @@ const (
 	PhaseAgent     Phase = "agent"
 	PhaseCommit    Phase = "commit"
 	PhaseDeliver   Phase = "deliver"
+	// PhaseScore is the automatic scoring pass after a run (M3); it is not
+	// one of Phases, which a run goes through.
+	PhaseScore Phase = "score"
 )
 
 // Phases returns every phase in run order.
