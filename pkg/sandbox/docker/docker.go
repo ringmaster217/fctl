@@ -14,6 +14,8 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -426,13 +428,19 @@ func (x *box) Exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
 		return -1, errors.New("docker: Exec needs a command")
 	}
 	cli := x.b.cli
+	// Every process the exec starts inherits this marker, so a cancelled exec
+	// can be killed with its children: Docker has no call that stops an exec.
+	mark := execMark()
+	env := make(map[string]string, len(req.Env)+1)
+	maps.Copy(env, req.Env)
+	env[execMarkEnv] = mark
 	ex, err := cli.ExecCreate(ctx, x.id, client.ExecCreateOptions{
 		User:         sandbox.User,
 		TTY:          req.TTY,
 		AttachStdin:  req.Stdin != nil,
 		AttachStdout: true,
 		AttachStderr: true,
-		Env:          sandbox.EnvList(req.Env),
+		Env:          sandbox.EnvList(env),
 		WorkingDir:   req.WorkDir,
 		Cmd:          req.Cmd,
 	})
@@ -469,6 +477,7 @@ func (x *box) Exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
 	}()
 	select {
 	case <-ctx.Done():
+		x.killExec(mark)
 		return -1, ctx.Err()
 	case err := <-copied:
 		if err != nil && ctx.Err() == nil && !errors.Is(err, io.EOF) {
@@ -492,11 +501,50 @@ func (x *box) Exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
 		}
 		select {
 		case <-ctx.Done():
+			x.killExec(mark)
 			return -1, ctx.Err()
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
 	return -1, errors.New("docker: exec output ended but the process is still running")
+}
+
+// execMarkEnv is the variable that marks an exec's processes.
+const execMarkEnv = "FCTL_EXEC"
+
+func execMark() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// killScript kills every process whose environment carries the mark $1.
+const killScript = `for p in /proc/[0-9]*; do
+  if tr '\0' '\n' < "$p/environ" 2>/dev/null | grep -qx "` + execMarkEnv + `=$1"; then kill -KILL "${p#/proc/}" 2>/dev/null; fi
+done; exit 0`
+
+// killExec stops what a cancelled exec started, so that a cancelled session
+// leaves no process behind in a container that stays up.
+func (x *box) killExec(mark string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ex, err := x.b.cli.ExecCreate(ctx, x.id, client.ExecCreateOptions{
+		User: sandbox.User,
+		Cmd:  []string{"sh", "-c", killScript, "sh", mark},
+	})
+	if err != nil {
+		return
+	}
+	if _, err := x.b.cli.ExecStart(ctx, ex.ID, client.ExecStartOptions{}); err != nil {
+		return
+	}
+	for ctx.Err() == nil {
+		res, err := x.b.cli.ExecInspect(ctx, ex.ID, client.ExecInspectOptions{})
+		if err != nil || !res.Running {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (x *box) CopyIn(ctx context.Context, dir string, r io.Reader) error {

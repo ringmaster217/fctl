@@ -93,12 +93,14 @@ func (r *Registry) Declare(d Descriptor) {
 	r.descs[d.Type] = d
 }
 
-// Lookup returns the adapter for t.
+// Lookup returns the adapter for t. Its Start refuses, with ErrUnsupported
+// and before anything runs, a request that needs a capability t's descriptor
+// does not claim.
 func (r *Registry) Lookup(t string) (Harness, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	if h, ok := r.adapters[t]; ok {
-		return h, nil
+		return guarded{Harness: h, d: r.descs[t]}, nil
 	}
 	if _, ok := r.descs[t]; ok {
 		return nil, fmt.Errorf("harness %q has no adapter in this build of fctl", t)

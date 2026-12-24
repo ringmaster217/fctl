@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -174,5 +175,42 @@ func TestReadOnlyMount(t *testing.T) {
 	defer func() { _ = sb.Remove(ctx) }()
 	if _, code := execOut(t, sb, "touch /opt/fctl/bin/x"); code == 0 {
 		t.Error("wrote to a read-only mount")
+	}
+}
+
+// TestExecCancelKills checks that a cancelled exec stops its process and the
+// process's children, not only the attach stream.
+func TestExecCancelKills(t *testing.T) {
+	b := backend(t)
+	sb, _ := start(t, b, sandbox.Spec{})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := sb.Exec(ctx, sandbox.ExecRequest{Cmd: []string{"sh", "-c", "sleep 597 & sleep 598; wait"}})
+		done <- err
+	}()
+	running := func() string {
+		out, _ := execOut(t, sb, `for p in /proc/[0-9]*; do tr '\0' ' ' < "$p/cmdline" 2>/dev/null; echo; done`)
+		var hits []string
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, "sleep 597") || strings.Contains(l, "sleep 598") {
+				hits = append(hits, strings.TrimSpace(l))
+			}
+		}
+		return strings.Join(hits, "; ")
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for running() == "" {
+		if time.Now().After(deadline) {
+			t.Fatal("the exec never started")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	if left := running(); left != "" {
+		t.Fatalf("left running after cancel: %s", left)
 	}
 }

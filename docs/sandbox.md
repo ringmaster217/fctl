@@ -167,7 +167,8 @@ the telemetry endpoints the variables switch off. The live check through a
 logging proxy (one session with a tool call and a resume, and one
 classification call in the utility container) is
 `TestLiveConformance` in `pkg/harness/claudecode`, which runs the
-`harnesstest` suite's platform-only scenario nightly. It has not yet run on
+`harnesstest` suite, including its platform-only scenario, nightly
+([harnesses.md](harnesses.md#the-conformance-suite)). It has not yet run on
 a machine with a setup token, so the list above is provisional until it does;
 a host it finds is added to the adapter's descriptor and this table.
 
@@ -285,7 +286,15 @@ CLAUDE_CODE_OAUTH_TOKEN=... go test -tags live ./pkg/harness/claudecode
 They run a short headless session on Haiku (`FCTL_LIVE_MODEL` overrides the
 model), resume it in a fresh container on the same volumes and again on a new
 workspace volume at the same path (see [Session resume](#session-resume)), and
-check that a bad token is reported as a sign-in failure.
+check that a bad token is reported as a sign-in failure. `TestLiveConformance`
+runs the harness conformance suite against Claude Code; see
+[harnesses.md](harnesses.md#the-conformance-suite).
+
+A cancelled `Exec` kills what it started, children included. Docker has no
+call that stops an exec, so every exec carries a marker variable
+(`FCTL_EXEC`). On cancel the backend kills each process in the container
+whose environment has that marker. A cancelled agent session therefore
+leaves nothing running in a container that stays up.
 
 `make e2e` runs the whole of `fctl run` against a real GitHub repository in
 every delivery mode, and scans the state directory and a kept sandbox for

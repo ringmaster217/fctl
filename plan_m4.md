@@ -172,6 +172,14 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** the suite passes against both adapters, and a deliberately broken fake adapter (events after close, missing session ID, leaked credential) fails the matching scenarios.
 
+**Built (2026-12-23):**
+
+- The suite passes against the fake adapter in two places: on the fake backend in `make test`, and on Docker in `make test-docker`. On Docker it runs behind a real egress proxy and checks for leftover processes.
+- `TestBrokenFakes` shows that each of the three faults fails its scenario.
+- The capability check is a guard on the adapter `Registry.Lookup` returns. It fails with the new `harness.ErrUnsupported` before the adapter or the sandbox sees the request.
+- The cancel scenario found a real gap. A cancelled Docker exec returned at once but left its process running, because Docker has no call that stops an exec. The backend now marks each exec's environment (`FCTL_EXEC`) and kills the marked processes on cancel (`TestExecCancelKills`).
+- Not run here: `TestLiveConformance` against Claude Code, which needs a setup token. It compiles and skips without one. `.github/workflows/conformance.yml` runs it nightly with the e2e token. Until it has passed once, the Claude Code half of "passes against both adapters", and the platform host list in docs/sandbox.md, are unchecked.
+
 ### T82. Runtime error messages (`pkg/engine`, `pkg/sandbox/docker`, `pkg/forge`, `cmd/fctl`) (2½ days)
 
 **Depends on:** T74 · **Packages:** `pkg/engine`, `pkg/sandbox/docker`, `pkg/forge`, `pkg/auth`, `cmd/fctl`
