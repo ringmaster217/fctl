@@ -1,2 +1,2 @@
-ID       STATUS  WORKER   MODE   STARTED           DURATION  COST   OUTCOME
-0bcdefg  failed  builder  local  2026-12-21 11:00  21s       $0.00  setup-failed
+ID       STATUS  WORKER   MODE   STARTED           DURATION  COST   SCORES  OUTCOME
+0bcdefg  failed  builder  local  2026-12-21 11:00  21s       $0.00  -       setup-failed

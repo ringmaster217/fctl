@@ -9,6 +9,7 @@
       "size": 73
     }
   ],
+  "passes": [],
   "phases": [
     {
       "phase": "preflight",
@@ -100,6 +101,7 @@
       "changed": true
     }
   },
+  "scores": [],
   "setupTail": [
     "$ npm ci",
     "added 12 packages"

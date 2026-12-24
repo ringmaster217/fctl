@@ -1,5 +1,6 @@
 {
   "artifacts": [],
+  "passes": [],
   "phases": [
     {
       "phase": "agent",
@@ -31,5 +32,6 @@
       "changed": false
     }
   },
+  "scores": [],
   "setupTail": null
 }

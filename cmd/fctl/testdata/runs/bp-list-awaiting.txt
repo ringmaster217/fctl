@@ -1,2 +1,2 @@
-ID       STATUS         WORKER   MODE    STARTED           DURATION  COST   OUTCOME
-1gate00  awaiting_gate  foreman  report  2026-12-21 11:00  36s       $0.00  gate schema of spec
+ID       STATUS         WORKER   MODE    STARTED           DURATION  COST   SCORES  OUTCOME
+1gate00  awaiting_gate  foreman  report  2026-12-21 11:00  36s       $0.00  -       gate schema of spec

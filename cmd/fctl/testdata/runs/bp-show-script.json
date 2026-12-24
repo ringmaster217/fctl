@@ -1,5 +1,6 @@
 {
   "artifacts": [],
+  "passes": [],
   "path": {
     "stages": [
       {
@@ -272,5 +273,6 @@
       "timeoutMs": 7200000
     }
   },
+  "scores": [],
   "setupTail": null
 }

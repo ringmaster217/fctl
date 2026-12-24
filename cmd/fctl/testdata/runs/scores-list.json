@@ -1,0 +1,569 @@
+{
+  "runs": [
+    {
+      "id": "1test00000000000",
+      "factory": "test factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Fix the failing test",
+      "taskSource": "argument",
+      "worker": "foreman",
+      "mode": "draft-pr",
+      "modeSource": "default",
+      "status": "succeeded",
+      "phase": "setup",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:02:04Z",
+      "usage": {
+        "inputTokens": 16000,
+        "outputTokens": 1800,
+        "cacheReadTokens": 40000,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.075
+      },
+      "turns": 3,
+      "sessionId": "s-fixed.txt",
+      "resultSource": "result.json",
+      "bases": [
+        {
+          "repo": "acme/widget",
+          "dir": "widget",
+          "branch": "main",
+          "sha": "7e34d255ac973e391c627ce7fad5b455d4201353",
+          "work": "fctl/1test00-fix-the-failing-test"
+        }
+      ],
+      "delivery": {
+        "outcome": "pushed",
+        "prs": [
+          "https://github.com/acme/widget/pull/1"
+        ],
+        "branches": [
+          "acme/widget:fctl/1test00-fix-the-failing-test"
+        ],
+        "changed": true
+      },
+      "blueprint": true,
+      "stage": "test",
+      "factoryHash": "0cbf9d7538aa883f16b6f24a94b8078c864879d8a5dd75329c8b66e0b2f6c68f",
+      "stages": [
+        {
+          "attempt": 1,
+          "stage": "implement",
+          "usage": {
+            "inputTokens": 8000,
+            "outputTokens": 900,
+            "cacheReadTokens": 20000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0375
+          }
+        },
+        {
+          "attempt": 2,
+          "stage": "test",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        },
+        {
+          "attempt": 3,
+          "stage": "implement",
+          "usage": {
+            "inputTokens": 8000,
+            "outputTokens": 900,
+            "cacheReadTokens": 20000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0375
+          }
+        },
+        {
+          "attempt": 4,
+          "stage": "test",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        }
+      ],
+      "deliveries": [
+        {
+          "stage": "implement",
+          "attempt": 1,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "opened",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1test00-fix-the-failing-test"
+            ],
+            "changed": true
+          }
+        },
+        {
+          "stage": "implement",
+          "attempt": 3,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "pushed",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1test00-fix-the-failing-test"
+            ],
+            "changed": true
+          }
+        }
+      ],
+      "request": {
+        "timeoutMs": 7200000
+      }
+    },
+    {
+      "id": "1readme000000000",
+      "factory": "test factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Track who created each order.",
+      "taskSource": "argument",
+      "worker": "foreman",
+      "mode": "draft-pr",
+      "modeSource": "default",
+      "status": "succeeded",
+      "phase": "commit",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:02:44Z",
+      "usage": {
+        "inputTokens": 52500,
+        "outputTokens": 6150,
+        "cacheReadTokens": 160000,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.256
+      },
+      "sessionId": "f1",
+      "resultSource": "result.json",
+      "bases": [
+        {
+          "repo": "acme/widget",
+          "dir": "widget",
+          "branch": "main",
+          "sha": "cee422f38da11ae9f625db5c0bdd147326c37a61",
+          "work": "fctl/1readme-track-who-created-each-order"
+        }
+      ],
+      "delivery": {
+        "outcome": "pushed",
+        "prs": [
+          "https://github.com/acme/widget/pull/1"
+        ],
+        "branches": [
+          "acme/widget:fctl/1readme-track-who-created-each-order"
+        ],
+        "changed": true
+      },
+      "blueprint": true,
+      "stage": "handoff",
+      "factoryHash": "b477161a3ace0ce2ce771aed2eb69e4a14104808dac50764adccb70c936f8796",
+      "stages": [
+        {
+          "attempt": 1,
+          "stage": "triage",
+          "usage": {
+            "inputTokens": 12000,
+            "outputTokens": 1500,
+            "cacheReadTokens": 40000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0625
+          }
+        },
+        {
+          "attempt": 2,
+          "stage": "spec",
+          "usage": {
+            "inputTokens": 12000,
+            "outputTokens": 1500,
+            "cacheReadTokens": 40000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0625
+          }
+        },
+        {
+          "attempt": 3,
+          "stage": "spec",
+          "usage": {
+            "inputTokens": 12000,
+            "outputTokens": 1500,
+            "cacheReadTokens": 40000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0625
+          }
+        },
+        {
+          "attempt": 4,
+          "stage": "implement",
+          "usage": {
+            "inputTokens": 12000,
+            "outputTokens": 1500,
+            "cacheReadTokens": 40000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0625
+          }
+        },
+        {
+          "attempt": 5,
+          "stage": "handoff",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        }
+      ],
+      "deliveries": [
+        {
+          "stage": "spec",
+          "attempt": 2,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "opened",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1readme-track-who-created-each-order"
+            ],
+            "changed": true
+          }
+        },
+        {
+          "stage": "spec",
+          "attempt": 3,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "pushed",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1readme-track-who-created-each-order"
+            ],
+            "changed": true
+          }
+        },
+        {
+          "stage": "implement",
+          "attempt": 4,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "pushed",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1readme-track-who-created-each-order"
+            ],
+            "changed": true
+          }
+        }
+      ],
+      "request": {
+        "timeoutMs": 7200000
+      },
+      "scores": {
+        "pass": 2,
+        "passed": 0,
+        "judged": 2,
+        "errored": 1
+      }
+    },
+    {
+      "id": "1gate00000000000",
+      "factory": "test factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Fix the failing test",
+      "taskSource": "argument",
+      "worker": "foreman",
+      "mode": "report",
+      "modeSource": "--deliver",
+      "status": "awaiting_gate",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:00:36Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0
+      },
+      "sessionId": "s1",
+      "resultSource": "result.json",
+      "bases": [
+        {
+          "repo": "acme/widget",
+          "dir": "widget",
+          "branch": "main",
+          "sha": "7e34d255ac973e391c627ce7fad5b455d4201353",
+          "work": "fctl/1gate00-fix-the-failing-test"
+        }
+      ],
+      "delivery": {
+        "changed": false
+      },
+      "blueprint": true,
+      "stage": "spec",
+      "gate": "schema",
+      "factoryHash": "156790b70ca5b924f96cf16be3241c8286337138aa39edeec02d80ee984db8cf",
+      "stages": [
+        {
+          "attempt": 1,
+          "stage": "spec",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        }
+      ],
+      "request": {
+        "deliver": "report",
+        "timeoutMs": 7200000
+      }
+    },
+    {
+      "id": "1fan000000000000",
+      "factory": "test factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Fix the failing test",
+      "taskSource": "argument",
+      "worker": "foreman",
+      "mode": "draft-pr",
+      "modeSource": "default",
+      "status": "succeeded",
+      "phase": "commit",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:02:28Z",
+      "usage": {
+        "inputTokens": 32000,
+        "outputTokens": 3600,
+        "cacheReadTokens": 80000,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.15
+      },
+      "sessionId": "s-finish",
+      "resultSource": "result.json",
+      "bases": [
+        {
+          "repo": "acme/widget",
+          "dir": "widget",
+          "branch": "main",
+          "sha": "cee422f38da11ae9f625db5c0bdd147326c37a61",
+          "work": "fctl/1fan000-fix-the-failing-test"
+        }
+      ],
+      "delivery": {
+        "outcome": "pushed",
+        "prs": [
+          "https://github.com/acme/widget/pull/1"
+        ],
+        "branches": [
+          "acme/widget:fctl/1fan000-fix-the-failing-test"
+        ],
+        "changed": true
+      },
+      "blueprint": true,
+      "stage": "finish",
+      "factoryHash": "792ed442d8c0002effdae5427de86dd56fb645138f5425b3ff5b388d449f4c85",
+      "stages": [
+        {
+          "attempt": 1,
+          "stage": "plan",
+          "usage": {
+            "inputTokens": 8000,
+            "outputTokens": 900,
+            "cacheReadTokens": 20000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0375
+          }
+        },
+        {
+          "attempt": 5,
+          "stage": "fix",
+          "scope": "checks",
+          "usage": {
+            "inputTokens": 8000,
+            "outputTokens": 900,
+            "cacheReadTokens": 20000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0375
+          }
+        },
+        {
+          "attempt": 4,
+          "stage": "lint",
+          "scope": "checks",
+          "usage": {
+            "inputTokens": 8000,
+            "outputTokens": 900,
+            "cacheReadTokens": 20000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0375
+          }
+        },
+        {
+          "attempt": 3,
+          "stage": "review",
+          "scope": "checks",
+          "usage": {
+            "inputTokens": 8000,
+            "outputTokens": 900,
+            "cacheReadTokens": 20000,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0375
+          }
+        },
+        {
+          "attempt": 6,
+          "stage": "finish",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        }
+      ],
+      "deliveries": [
+        {
+          "stage": "plan",
+          "attempt": 1,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "opened",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1fan000-fix-the-failing-test"
+            ],
+            "changed": true
+          }
+        },
+        {
+          "stage": "checks",
+          "attempt": 2,
+          "mode": "draft-pr",
+          "delivery": {
+            "outcome": "pushed",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ],
+            "branches": [
+              "acme/widget:fctl/1fan000-fix-the-failing-test"
+            ],
+            "changed": true
+          }
+        }
+      ],
+      "request": {
+        "timeoutMs": 7200000
+      }
+    },
+    {
+      "id": "1back00000000000",
+      "factory": "test factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Fix the failing test",
+      "taskSource": "argument",
+      "worker": "foreman",
+      "mode": "report",
+      "modeSource": "--deliver",
+      "status": "succeeded",
+      "phase": "deliver",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:01:32Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0
+      },
+      "sessionId": "s2",
+      "resultSource": "result.json",
+      "bases": [
+        {
+          "repo": "acme/widget",
+          "dir": "widget",
+          "branch": "main",
+          "sha": "7e34d255ac973e391c627ce7fad5b455d4201353",
+          "work": "fctl/1back00-fix-the-failing-test"
+        }
+      ],
+      "delivery": {
+        "outcome": "reported",
+        "report": "Built it.",
+        "changed": false
+      },
+      "blueprint": true,
+      "stage": "build",
+      "factoryHash": "156790b70ca5b924f96cf16be3241c8286337138aa39edeec02d80ee984db8cf",
+      "stages": [
+        {
+          "attempt": 1,
+          "stage": "spec",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        },
+        {
+          "attempt": 2,
+          "stage": "build",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        }
+      ],
+      "deliveries": [
+        {
+          "stage": "build",
+          "attempt": 2,
+          "mode": "report",
+          "delivery": {
+            "outcome": "reported",
+            "report": "Built it.",
+            "changed": false
+          }
+        }
+      ],
+      "request": {
+        "deliver": "report",
+        "timeoutMs": 7200000
+      }
+    }
+  ]
+}

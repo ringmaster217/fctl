@@ -185,12 +185,21 @@ reason `cancelled-by-user`.
 ```sh
 fctl runs list                      # newest first; --status failed, --limit 50
 fctl runs list --status awaiting_gate   # runs waiting at a gate, and which gate
-fctl runs show 0abcdef              # record, phases, setup output, usage, delivery
+fctl runs show 0abcdef              # record, phases, setup output, usage, delivery, scores
+fctl runs show 0abcdef --all-passes # every scoring pass (--pass 1 for one)
 fctl runs logs 0abcdef              # messages, tool calls and phases
 fctl runs logs -f 0abcdef           # follow a run in progress
 fctl runs logs --raw 0abcdef        # the redacted Claude Code stream-json
 fctl runs logs 0abcdef --stage spec # one stage's latest attempt (--attempt 3 for another)
+fctl runs logs 0abcdef --judge quality  # a sandboxed judge's transcript
 ```
+
+When the factory has scorers, a run that ends `succeeded` or `failed` is
+scored before `fctl run` exits (`--no-score` skips it), and `fctl score
+0abcdef` scores it again with the factory as it is now. `runs list` shows the
+latest pass as targets passed out of judged; `runs show` lists each judged
+target with its label, score, pass or fail, judge kind and model, and reason,
+then what was left out and why.
 
 For a blueprint run, `runs show` prints its path: every stage attempt as a
 tree by scope (parallel jobs and nested scopes indented under their scope

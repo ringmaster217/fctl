@@ -83,22 +83,32 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			type listed struct {
+				*store.Run
+				Scores *scoreTally `json:"scores,omitempty"`
+			}
+			items := []listed{}
+			for _, r := range runs {
+				t, err := tallyScores(cmd.Context(), st, r.ID)
+				if err != nil {
+					return err
+				}
+				items = append(items, listed{r, t})
+			}
 			out := cmd.OutOrStdout()
 			if gf.output == outputJSON {
-				if runs == nil {
-					runs = []*store.Run{}
-				}
-				return writeJSON(out, map[string]any{"runs": runs})
+				return writeJSON(out, map[string]any{"runs": items})
 			}
 			if len(runs) == 0 {
 				_, _ = fmt.Fprintln(out, "no runs")
 				return nil
 			}
 			tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-			_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tWORKER\tMODE\tSTARTED\tDURATION\tCOST\tOUTCOME")
-			for _, r := range runs {
-				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t$%.2f\t%s\n", events.ShortID(r.ID), r.Status, r.Worker, r.Mode,
-					r.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), duration(r), r.Usage.CostUSD, outcome(r))
+			_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tWORKER\tMODE\tSTARTED\tDURATION\tCOST\tSCORES\tOUTCOME")
+			for _, it := range items {
+				r := it.Run
+				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t$%.2f\t%s\t%s\n", events.ShortID(r.ID), r.Status, r.Worker, r.Mode,
+					r.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), duration(r), r.Usage.CostUSD, it.Scores, outcome(r))
 			}
 			return tw.Flush()
 		},
@@ -186,10 +196,17 @@ func tailLines(r io.Reader, n int) []string {
 }
 
 func newRunsShowCmd(gf *globalFlags) *cobra.Command {
-	return &cobra.Command{
+	var passN int
+	var allPasses bool
+	cmd := &cobra.Command{
 		Use:   "show <id>",
-		Short: "Show a run's record, phases, usage and delivery",
-		Args:  cobra.ExactArgs(1),
+		Short: "Show a run's record, phases, usage, delivery and scores",
+		Long: `show prints a run's record: its task, factory, delivery, usage, repositories,
+stages, phases and summary, then its scores. Scores come from the latest
+scoring pass: each judged target with its label, score, pass or fail, judge
+kind and model, and reason, then the targets left out and why. --pass <n>
+shows an earlier pass and --all-passes shows every one.`,
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
 			st, err := openStore(ctx, gf)
@@ -223,21 +240,31 @@ func newRunsShowCmd(gf *globalFlags) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if passN != 0 && allPasses {
+				return errors.New("--pass and --all-passes cannot be used together")
+			}
+			rs, err := loadScores(ctx, st, r, passN, allPasses)
+			if err != nil {
+				return err
+			}
 			out := cmd.OutOrStdout()
 			if gf.output == outputJSON {
 				if arts == nil {
 					arts = []store.ArtifactInfo{}
 				}
-				doc := map[string]any{"run": r, "phases": phases, "setupTail": setup, "artifacts": arts}
+				doc := map[string]any{"run": r, "phases": phases, "setupTail": setup, "artifacts": arts, "passes": rs.Passes, "scores": rs.Scores}
 				if path != nil {
 					doc["path"] = path
 				}
 				return writeJSON(out, doc)
 			}
-			writeRunText(out, r, phases, setup, arts, path)
+			writeRunText(out, r, phases, setup, arts, path, rs)
 			return nil
 		},
 	}
+	cmd.Flags().IntVar(&passN, "pass", 0, "show the scores of this scoring pass (1 is the first) instead of the latest")
+	cmd.Flags().BoolVar(&allPasses, "all-passes", false, "show the scores of every scoring pass")
+	return cmd
 }
 
 // failedSetupLog names the setup log of the stage attempt whose setup
@@ -254,7 +281,7 @@ func failedSetupLog(r *store.Run, p *runPath) string {
 	return ""
 }
 
-func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []string, arts []store.ArtifactInfo, path *runPath) {
+func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []string, arts []store.ArtifactInfo, path *runPath, rs *runScores) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	p("Run %s (%s)\n", r.ID, r.Status)
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
@@ -388,6 +415,9 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 	if r.Delivery.Note != "" {
 		p("\nNote: %s\n", r.Delivery.Note)
 	}
+	if rs != nil {
+		writeScoresText(w, rs)
+	}
 	if len(arts) > 0 {
 		var names []string
 		for _, a := range arts {
@@ -435,7 +465,7 @@ func pickAttempt(r *store.Run, evs []events.Event, stage string, n int) (int, st
 
 func newRunsLogsCmd(gf *globalFlags) *cobra.Command {
 	var follow, raw bool
-	var stage string
+	var stage, judge string
 	var attempt int
 	cmd := &cobra.Command{
 		Use:   "logs <id>",
@@ -448,7 +478,11 @@ line.
 
 In a blueprint run, --stage <name> picks that stage's latest attempt and
 --attempt <n> a given one: the log shows only that attempt, and --raw prints
-its transcript.`,
+its transcript.
+
+--judge <scorer> prints the redacted transcript of that scorer's sandboxed
+judge from the latest pass that ran one, for the whole run or, with
+--attempt <n>, for the attempt it judged.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -462,6 +496,22 @@ its transcript.`,
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if judge != "" {
+				if follow || stage != "" {
+					return errors.New("--judge cannot be used with -f or --stage")
+				}
+				name, err := judgeTranscript(ctx, st, r, judge, attempt)
+				if err != nil {
+					return err
+				}
+				rc, err := st.OpenArtifact(ctx, r.ID, name)
+				if err != nil {
+					return failed(fmt.Errorf("the judge left no transcript (%s)", name))
+				}
+				defer func() { _ = rc.Close() }()
+				_, err = io.Copy(out, rc)
+				return err
+			}
 			pick := 0 // the attempt to show; 0 for all
 			transcript := store.ArtifactTranscript
 			if stage != "" || attempt != 0 {
@@ -532,7 +582,8 @@ its transcript.`,
 	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "keep printing until the run ends")
 	cmd.Flags().BoolVar(&raw, "raw", false, "print the redacted harness transcript (stream-json)")
 	cmd.Flags().StringVar(&stage, "stage", "", "show only this stage's latest attempt (blueprint runs)")
-	cmd.Flags().IntVar(&attempt, "attempt", 0, "show only this stage attempt (blueprint runs)")
+	cmd.Flags().IntVar(&attempt, "attempt", 0, "show only this stage attempt (blueprint runs); with --judge, the attempt judged")
+	cmd.Flags().StringVar(&judge, "judge", "", "print this scorer's sandboxed judge transcript (name or directory)")
 	return cmd
 }
 

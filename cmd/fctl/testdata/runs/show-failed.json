@@ -5,6 +5,7 @@
       "size": 292
     }
   ],
+  "passes": [],
   "phases": [
     {
       "phase": "preflight",
@@ -56,6 +57,7 @@
       "changed": false
     }
   },
+  "scores": [],
   "setupTail": [
     "npm verbose line f",
     "npm verbose line g",

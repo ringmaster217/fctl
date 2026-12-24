@@ -1,6 +1,6 @@
-ID       STATUS         WORKER   MODE      STARTED           DURATION  COST   OUTCOME
-1test00  succeeded      foreman  draft-pr  2026-12-21 11:00  2m4s      $0.07  pushed https://github.com/acme/widget/pull/1
-1readme  succeeded      foreman  draft-pr  2026-12-21 11:00  2m44s     $0.26  pushed https://github.com/acme/widget/pull/1
-1gate00  awaiting_gate  foreman  report    2026-12-21 11:00  36s       $0.00  gate schema of spec
-1fan000  succeeded      foreman  draft-pr  2026-12-21 11:00  2m28s     $0.15  pushed https://github.com/acme/widget/pull/1
-1back00  succeeded      foreman  report    2026-12-21 11:00  1m32s     $0.00  reported
+ID       STATUS         WORKER   MODE      STARTED           DURATION  COST   SCORES  OUTCOME
+1test00  succeeded      foreman  draft-pr  2026-12-21 11:00  2m4s      $0.07  -       pushed https://github.com/acme/widget/pull/1
+1readme  succeeded      foreman  draft-pr  2026-12-21 11:00  2m44s     $0.26  -       pushed https://github.com/acme/widget/pull/1
+1gate00  awaiting_gate  foreman  report    2026-12-21 11:00  36s       $0.00  -       gate schema of spec
+1fan000  succeeded      foreman  draft-pr  2026-12-21 11:00  2m28s     $0.15  -       pushed https://github.com/acme/widget/pull/1
+1back00  succeeded      foreman  report    2026-12-21 11:00  1m32s     $0.00  -       reported
