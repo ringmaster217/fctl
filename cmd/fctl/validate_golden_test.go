@@ -118,7 +118,8 @@ func readJSON(t *testing.T, path string) any {
 }
 
 // TestExplainJSONMatchesResolveGolden checks that the explain object is the
-// resolve package's JSON, unchanged, plus the blueprint section.
+// resolve package's JSON, unchanged, plus the blueprint and benchmarks
+// sections.
 func TestExplainJSONMatchesResolveGolden(t *testing.T) {
 	for _, name := range []string{"readme-blueprint", "kitchen-sink"} {
 		cli := readJSON(t, filepath.Join("testdata", "validate", "explain-"+name+".json")).(map[string]any)
@@ -128,6 +129,7 @@ func TestExplainJSONMatchesResolveGolden(t *testing.T) {
 			t.Errorf("%s: explain has no blueprint section", name)
 		}
 		delete(explain, "blueprint")
+		delete(explain, "benchmarks")
 		if !reflect.DeepEqual(explain, want) {
 			t.Errorf("%s: explain differs from pkg/resolve/testdata/%s.json", name, name)
 		}

@@ -237,6 +237,8 @@ var (
 	PolicyCodeForgeUnsupported = define("policy.code-forge-unsupported", Error, "code forges other than github are not supported in fctl v1")
 	// PolicyBenchPinRepoUndeclared is reported for a benchmark startingRepoRefs entry naming a repository the factory does not declare.
 	PolicyBenchPinRepoUndeclared = define("policy.bench-pin-repo-undeclared", Error, "benchmark pins a repository the factory does not declare")
+	// PolicyScorerNameReserved is reported for a scorer named like the built-in correctness scorer in a factory with benchmark suites.
+	PolicyScorerNameReserved = define("policy.scorer-name-reserved", Error, "scorer uses the built-in correctness scorer's name")
 	// PolicyAutomationWillNotFire is reported for each enabled automation.
 	PolicyAutomationWillNotFire = define("policy.automation-will-not-fire", Warning, "automations do not fire in fctl v1")
 	// PolicyWebhookWillNotFire is reported for each enabled webhook.

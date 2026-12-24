@@ -22,9 +22,9 @@ type explainBlock struct {
 
 // writeExplainText renders res as described in docs/validate.md#explain: one
 // block per worker, automation and scorer, then the blueprint's visit limit
-// and one block per stage, with label, value and source columns aligned
+// and one block per stage, then one block per benchmark suite, with label, value and source columns aligned
 // across all blocks.
-func writeExplainText(w io.Writer, res *resolve.Resolution, bp *blueprintExplain) error {
+func writeExplainText(w io.Writer, res *resolve.Resolution, bp *blueprintExplain, suites []suiteExplain) error {
 	var blocks []explainBlock
 	for _, wk := range res.Workers {
 		blocks = append(blocks, workerBlock(wk))
@@ -36,6 +36,7 @@ func writeExplainText(w io.Writer, res *resolve.Resolution, bp *blueprintExplain
 		blocks = append(blocks, scorerBlock(s))
 	}
 	blocks = append(blocks, blueprintBlocks(bp)...)
+	blocks = append(blocks, suiteBlocks(suites)...)
 
 	var wl, wv int
 	for _, b := range blocks {

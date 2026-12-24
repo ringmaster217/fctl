@@ -330,6 +330,29 @@ func checkBenchPinPolicy(env *checkEnv, c *diag.Collector) {
 	}
 }
 
+// checkScorerNamePolicy reports a scorer whose directory or name is
+// "correctness" when the factory has benchmark suites: fctl's built-in
+// correctness scorer judges every trial under that name, and the two sets of
+// scores would mix.
+func checkScorerNamePolicy(env *checkEnv, c *diag.Collector) {
+	if len(env.f.Suites()) == 0 {
+		return
+	}
+	for _, s := range env.f.Scorers() {
+		pos := s.Pos
+		switch {
+		case strings.EqualFold(s.Name.Value(), "correctness"):
+			pos = s.Name.Pos()
+		case strings.EqualFold(s.Slug, "correctness"):
+		default:
+			continue
+		}
+		addPolicy(c, diag.PolicyScorerNameReserved, pos,
+			fmt.Sprintf("scorer %q (scorers/%s) uses the name of fctl's built-in correctness scorer, which judges every benchmark trial; this is %s, which keeps the two sets of scores apart by name", s.Name.Value(), s.Slug, unsupportedV1),
+			"rename the scorer and its directory, for example to criteria")
+	}
+}
+
 func checkAutomationsPolicy(env *checkEnv, c *diag.Collector) {
 	for _, a := range env.f.Automations() {
 		if !a.Enabled.Or(true) {

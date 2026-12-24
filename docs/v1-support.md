@@ -80,6 +80,14 @@ The spec lets a benchmark task's `startingRepoRefs` pin any repository. fctl clo
 
 Instead: declare the repository, with `deferred: true` if ordinary runs should not clone it. Cloning undeclared repositories is not planned.
 
+## The correctness scorer
+
+- Codes: `policy.scorer-name-reserved` (error)
+
+fctl judges every benchmark trial against its task's `successCriteria` with a built-in scorer named `correctness` (labels `pass`, `partial` and `fail`; it passes only on `pass`). Scores are kept and reported by scorer name, so in a factory with benchmark suites a scorer of its own named `correctness`, or in `scorers/correctness/`, would mix with the built-in's. The spec reserves no scorer names; fctl does, and only when the factory has suites.
+
+Instead: rename the scorer and its directory, for example to `criteria`. To change how correctness is judged, set the suite's `correctnessScorer` (`model`, `runner`) or `scorerDefaults`; the rubric itself is fctl's, written around each task's `successCriteria`.
+
 ## Automations and webhooks
 
 - Codes: `policy.automation-will-not-fire` (warning), `policy.webhook-will-not-fire` (warning)

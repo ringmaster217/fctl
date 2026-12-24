@@ -57,14 +57,16 @@ internal error. See docs/validate.md.`,
 			pass := r.Summary.Passes(vf.strict)
 			var res *resolve.Resolution
 			var bp *blueprintExplain
+			var suites []suiteExplain
 			if vf.explain && pass {
 				res, bp = resolve.Resolve(r.Factory), explainBlueprint(r.Factory)
+				suites = explainSuites(r.Factory, res)
 			}
 			out := cmd.OutOrStdout()
 			if gf.output == outputJSON {
-				err = writeValidateJSON(out, r, vf, pass, res, bp)
+				err = writeValidateJSON(out, r, vf, pass, res, bp, suites)
 			} else {
-				err = writeValidateText(out, r, vf, res, bp)
+				err = writeValidateText(out, r, vf, res, bp, suites)
 			}
 			if err != nil {
 				return err
@@ -82,10 +84,10 @@ internal error. See docs/validate.md.`,
 
 // writeValidateText writes the explain block (if any), the report and, when
 // explain was asked for but validation failed, the skip line, in one write.
-func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res *resolve.Resolution, bp *blueprintExplain) error {
+func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res *resolve.Resolution, bp *blueprintExplain, suites []suiteExplain) error {
 	var b strings.Builder
 	if res != nil {
-		if err := writeExplainText(&b, res, bp); err != nil {
+		if err := writeExplainText(&b, res, bp, suites); err != nil {
 			return err
 		}
 		b.WriteString("\n")
@@ -100,7 +102,7 @@ func writeValidateText(out io.Writer, r *validate.Result, vf validateFlags, res 
 	return err
 }
 
-func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass bool, res *resolve.Resolution, bp *blueprintExplain) error {
+func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass bool, res *resolve.Resolution, bp *blueprintExplain, suites []suiteExplain) error {
 	rep := jsonReport{
 		Summary: jsonSummary{
 			Valid:    pass,
@@ -114,7 +116,7 @@ func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass
 	if vf.explain {
 		rep.Explain = json.RawMessage("null")
 		if res != nil {
-			raw, err := explainJSON(res, bp)
+			raw, err := explainJSON(res, bp, suites)
 			if err != nil {
 				return err
 			}
@@ -125,10 +127,11 @@ func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass
 }
 
 // explainJSON is the explain object: the resolution's fields, plus
-// "blueprint" when the factory has one.
-func explainJSON(res *resolve.Resolution, bp *blueprintExplain) (json.RawMessage, error) {
+// "blueprint" when the factory has one and "benchmarks" when it has suites.
+func explainJSON(res *resolve.Resolution, bp *blueprintExplain, suites []suiteExplain) (json.RawMessage, error) {
 	return json.Marshal(struct {
 		*resolve.Resolution
-		Blueprint *blueprintExplain `json:"blueprint,omitempty"`
-	}{res, bp})
+		Blueprint  *blueprintExplain `json:"blueprint,omitempty"`
+		Benchmarks []suiteExplain    `json:"benchmarks,omitempty"`
+	}{res, bp, suites})
 }

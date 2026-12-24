@@ -638,6 +638,21 @@
           "deliverySource": "(default)"
         }
       ]
-    }
+    },
+    "benchmarks": [
+      {
+        "suite": "build",
+        "path": "benchmarks/build/suite.yaml",
+        "target": "stage build",
+        "worker": "builder",
+        "correctness": {
+          "judge": "sandboxed",
+          "model": "claude-haiku-4-5",
+          "modelSource": "correctnessScorer",
+          "runner": "linux",
+          "runnerSource": "correctnessScorer"
+        }
+      }
+    ]
   }
 }

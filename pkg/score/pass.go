@@ -47,6 +47,9 @@ type PassOptions struct {
 	FactoryHash string
 	Sample      bool
 	Only        func(*spec.Scorer) bool
+	// Correctness, for a benchmark trial, judges the trial with the
+	// built-in correctness scorer before the factory's scorers.
+	Correctness *Correctness
 	// OnScore, when set, sees each score as it is recorded.
 	OnScore func(*store.Score)
 }
@@ -59,6 +62,7 @@ type Planned struct {
 	ModelSource  string
 	Runner       string
 	RunnerSource string
+	Rubric       Rubric `json:"-"`
 }
 
 // Plan lists what a pass would judge, with each judge's kind and model,
@@ -67,8 +71,11 @@ type Planned struct {
 func Plan(f *spec.Factory, res *resolve.Resolution, h *History, opts PassOptions) ([]Planned, Selection) {
 	sel := Targets(f, h, SelectOptions{Sample: opts.Sample, Only: opts.Only})
 	var out []Planned
+	if opts.Correctness != nil {
+		out = append(out, opts.Correctness.plan(f, res))
+	}
 	for _, t := range sel.Targets {
-		p := Planned{Target: t, Judge: store.JudgeClassification}
+		p := Planned{Target: t, Judge: store.JudgeClassification, Rubric: sel.Rubrics[t.ScorerSlug]}
 		p.Model, p.ModelSource = JudgeModel(res, t.ScorerSlug)
 		if p.Runner, p.RunnerSource = JudgeRunner(res, t.ScorerSlug); p.Runner != "" {
 			p.Judge = store.JudgeSandboxed
@@ -131,7 +138,7 @@ func RunPass(ctx context.Context, d PassDeps, run *store.Run, opts PassOptions) 
 		}
 		s := scoreOf(p, run, pt.Target)
 		s.Judge, s.Model, s.ModelSource = pt.Judge, pt.Model, pt.ModelSource
-		v, jerr := d.judge(ctx, h, run, p, pt, sel.Rubrics[pt.ScorerSlug])
+		v, jerr := d.judge(ctx, h, run, p, pt)
 		if ctx.Err() != nil && jerr != nil {
 			// Stopped mid-judge: nothing to record for this target.
 			p.Usage = p.Usage.Add(v.Usage)
@@ -165,7 +172,10 @@ func RunPass(ctx context.Context, d PassDeps, run *store.Run, opts PassOptions) 
 }
 
 // judge builds one target's dossier and asks the judge.
-func (d PassDeps) judge(ctx context.Context, h *History, run *store.Run, p *store.ScoringPass, pt Planned, r Rubric) (Verdict, error) {
+func (d PassDeps) judge(ctx context.Context, h *History, run *store.Run, p *store.ScoringPass, pt Planned) (Verdict, error) {
+	if pt.Judge == store.JudgeSandboxed && pt.Runner == "" {
+		return Verdict{Model: pt.Model, Judge: pt.Judge}, errors.New("the correctness judge has no runner: set the suite's correctnessScorer.runner, scorerDefaults.runner or a runner on the worker it benchmarks")
+	}
 	opts := DossierOptions{Masker: d.Masker}
 	if pt.Runner != "" {
 		opts.DiffNote = SandboxDiffNote(run)
@@ -174,7 +184,7 @@ func (d PassDeps) judge(ctx context.Context, h *History, run *store.Run, p *stor
 	if err != nil {
 		return Verdict{Model: pt.Model, Judge: pt.Judge}, fmt.Errorf("building the dossier: %w", err)
 	}
-	req := JudgeRequest{Rubric: r, Target: pt.Target, Model: pt.Model, ModelSource: pt.ModelSource, Dossier: dos.Text,
+	req := JudgeRequest{Rubric: pt.Rubric, Target: pt.Target, Model: pt.Model, ModelSource: pt.ModelSource, Dossier: dos.Text,
 		Runner: pt.Runner, RunnerSource: pt.RunnerSource}
 	if pt.Runner != "" {
 		req.Run, req.From, req.Artifact = run, h.CodeAfter(pt.Target), JudgePrefix(int64(p.N), pt.ScorerSlug, pt.Target)

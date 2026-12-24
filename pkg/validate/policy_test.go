@@ -53,8 +53,8 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("invariant %q has the policy domain", ck.code)
 		}
 	}
-	if len(policies) != 14 || len(policyAnchors) != 14 {
-		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 14", len(policies), len(policyAnchors))
+	if len(policies) != 15 || len(policyAnchors) != 15 {
+		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 15", len(policies), len(policyAnchors))
 	}
 }
 
@@ -111,6 +111,16 @@ func benchTree(pins string) map[string]string {
 		"benchmarks/s/suite.yaml":   "name: S\nworker: foreman\ntasks: [t]\n",
 		"benchmarks/s/tasks/t.yaml": benchTask + "startingRepoRefs:\n" + pins,
 	})
+}
+
+func scorerDoc(front string) string {
+	return "---\n" + front + "workers: [foreman]\nlabels:\n  - value: good\n    score: 1\n  - value: bad\n    score: 0\npassingScore: 1\n---\nJudge.\n"
+}
+
+func scorerBench(path, front string) map[string]string {
+	t := benchTree("  - github.com:acme/app@" + sha40 + "\n")
+	t[path] = scorerDoc(front)
+	return t
 }
 
 func TestPolicyLevels(t *testing.T) {
@@ -241,6 +251,12 @@ func TestPolicyLevels(t *testing.T) {
 		{"pin undeclared object", benchTree("  - codeForge: github\n    owner: other\n    repo: app\n    ref: " + sha40 + "\n"),
 			[]string{"policy.bench-pin-repo-undeclared benchmarks/s/tasks/t.yaml:5"}, []string{"other/app"}},
 		{"pin declared any case", benchTree("  - github.com:ACME/App@" + sha40 + "\n"), []string{}, nil},
+		// the correctness scorer
+		{"scorer named correctness", scorerBench("scorers/judge/scorer.md", "name: Correctness\n"),
+			[]string{"policy.scorer-name-reserved scorers/judge/scorer.md:2"}, []string{"scorers/judge"}},
+		{"scorer dir correctness", scorerBench("scorers/correctness/scorer.md", "name: Criteria\n"),
+			[]string{"policy.scorer-name-reserved scorers/correctness/scorer.md:2"}, nil},
+		{"scorer correctness without suites", tree(map[string]string{"scorers/correctness/scorer.md": scorerDoc("name: Correctness\n")}), []string{}, nil},
 		// automations and webhooks
 		{"automation default", tree(map[string]string{"automations/a/automation.md": "---\ntriggers:\n  - provider: github\n    event: issue_labeled\n---\nGo.\n"}),
 			[]string{auto + " automations/a/automation.md:2"}, nil},
