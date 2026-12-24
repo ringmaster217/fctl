@@ -184,6 +184,7 @@ reason `cancelled-by-user`.
 
 ```sh
 fctl runs list                      # newest first; --status failed, --limit 50
+fctl runs list --bench 0b1c2d3      # one bench run's trials (--all: every run)
 fctl runs list --status awaiting_gate   # runs waiting at a gate, and which gate
 fctl runs show 0abcdef              # record, phases, setup output, usage, delivery, scores
 fctl runs show 0abcdef --all-passes # every scoring pass (--pass 1 for one)
@@ -199,7 +200,14 @@ scored before `fctl run` exits (`--no-score` skips it), and `fctl score
 0abcdef` scores it again with the factory as it is now. `runs list` shows the
 latest pass as targets passed out of judged; `runs show` lists each judged
 target with its label, score, pass or fail, judge kind and model, and reason,
-then what was left out and why.
+then what was left out and why. How scoring works, and how to write a
+scorer, is in [scoring.md](scoring.md).
+
+Benchmark trials ([benchmarks.md](benchmarks.md)) are ordinary runs, but
+`runs list` leaves them out so a suite's trials do not bury real work: `--bench
+<id>` lists one bench run's trials and `--all` lists every run. `runs show` on a
+trial names its bench run, suite, configuration, task and trial number, and
+every other `runs` command works on trials unchanged.
 
 For a blueprint run, `runs show` prints its path: every stage attempt as a
 tree by scope (parallel jobs and nested scopes indented under their scope

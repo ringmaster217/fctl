@@ -61,6 +61,8 @@ such as the 7 characters fctl prints.`,
 func newRunsListCmd(gf *globalFlags) *cobra.Command {
 	var status []string
 	var limit int
+	var bench string
+	var all bool
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List runs, newest first",
@@ -79,7 +81,17 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 				return err
 			}
 			defer func() { _ = st.Close() }()
-			runs, err := st.ListRuns(cmd.Context(), store.ListOptions{Status: sts, Limit: limit})
+			if bench != "" {
+				b, err := st.GetBenchRun(cmd.Context(), bench)
+				if errors.Is(err, store.ErrBenchNotFound) {
+					return failed(fmt.Errorf("no bench run %q (fctl bench list shows them)", bench))
+				}
+				if err != nil {
+					return err
+				}
+				bench = b.ID
+			}
+			runs, err := st.ListRuns(cmd.Context(), store.ListOptions{Status: sts, Limit: limit, Bench: bench, All: all})
 			if err != nil {
 				return err
 			}
@@ -115,6 +127,9 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 	}
 	cmd.Flags().StringSliceVar(&status, "status", nil, "only runs with this status (running, awaiting_gate, succeeded, failed, cancelled; repeatable)")
 	cmd.Flags().IntVar(&limit, "limit", 20, "show at most this many runs (0 for all)")
+	cmd.Flags().StringVar(&bench, "bench", "", "only the trial runs of this bench run")
+	cmd.Flags().BoolVar(&all, "all", false, "include benchmark trial runs")
+	cmd.MarkFlagsMutuallyExclusive("bench", "all")
 	return cmd
 }
 
@@ -302,6 +317,9 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 		}
 	}
 	row("Factory:", fac)
+	if b := r.Bench; b != nil {
+		row("Bench:", fmt.Sprintf("bench run %s, suite %s, configuration %s, task %s, trial %d", events.ShortID(b.BenchID), b.Suite, b.Configuration, b.Task, b.Trial))
+	}
 	row("Worker:", r.Worker)
 	mode := r.Mode + " (from " + r.ModeSource + ")"
 	if r.TargetPR != 0 {

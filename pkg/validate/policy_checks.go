@@ -8,6 +8,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/blueprint"
 	"github.com/ringmaster217/fctl/pkg/diag"
 	"github.com/ringmaster217/fctl/pkg/harness"
+	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/spec"
 )
 
@@ -350,6 +351,43 @@ func checkScorerNamePolicy(env *checkEnv, c *diag.Collector) {
 		addPolicy(c, diag.PolicyScorerNameReserved, pos,
 			fmt.Sprintf("scorer %q (scorers/%s) uses the name of fctl's built-in correctness scorer, which judges every benchmark trial; this is %s, which keeps the two sets of scores apart by name", s.Name.Value(), s.Slug, unsupportedV1),
 			"rename the scorer and its directory, for example to criteria")
+	}
+}
+
+// checkScorerToolsPolicy reports a scorer whose effective secrets or MCP
+// servers (its own or scorerDefaults') are not empty while it has no
+// effective runner: it is judged by a classification call, which has no
+// tools, so they are never used.
+func checkScorerToolsPolicy(env *checkEnv, c *diag.Collector) {
+	if len(env.f.Scorers()) == 0 {
+		return
+	}
+	res := resolve.Resolve(env.f)
+	for _, s := range env.f.Scorers() {
+		rs, ok := res.Scorer(s.Slug)
+		if !ok || (rs.Config.Runner.State == resolve.Set && rs.Config.Runner.Value != "") {
+			continue
+		}
+		var what []string
+		pos := s.Pos
+		if v := rs.Config.Secrets; v.State == resolve.Set && len(v.Value) > 0 {
+			what = append(what, "secrets ("+string(v.Source.Level)+")")
+			if v.Source.Level == resolve.LevelScorer {
+				pos = s.Secrets.KeyPos()
+			}
+		}
+		if v := rs.Config.MCPServers; v.State == resolve.Set && len(v.Value) > 0 {
+			what = append(what, "mcpServers ("+string(v.Source.Level)+")")
+			if v.Source.Level == resolve.LevelScorer && pos == s.Pos {
+				pos = s.MCPServers.KeyPos()
+			}
+		}
+		if len(what) == 0 {
+			continue
+		}
+		addPolicy(c, diag.PolicyScorerToolsWithoutRunner, pos,
+			fmt.Sprintf("scorer %q has %s but no runner; giving a scorer tools without a runner is %s, which judges such a scorer with a single model call that has no tools, so they are never used", s.Name.Value(), strings.Join(what, " and "), unsupportedV1),
+			"give the scorer (or scorerDefaults) a runner to judge it in a sandbox with them, or remove them")
 	}
 }
 

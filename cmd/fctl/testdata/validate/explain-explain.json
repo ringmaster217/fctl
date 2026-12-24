@@ -536,6 +536,19 @@
           }
         }
       }
+    ],
+    "judges": [
+      {
+        "scorer": "review",
+        "targets": "workers builder",
+        "judge": "sandboxed",
+        "model": "claude-haiku-4-5",
+        "modelSource": "scorerDefaults",
+        "runner": "linux",
+        "runnerSource": "scorerDefaults",
+        "samplingRate": 50,
+        "samplingSource": "scorers/review/scorer.md:16:15 (scorer)"
+      }
     ]
   }
 }

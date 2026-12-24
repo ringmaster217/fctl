@@ -130,6 +130,7 @@ func TestExplainJSONMatchesResolveGolden(t *testing.T) {
 		}
 		delete(explain, "blueprint")
 		delete(explain, "benchmarks")
+		delete(explain, "judges")
 		if !reflect.DeepEqual(explain, want) {
 			t.Errorf("%s: explain differs from pkg/resolve/testdata/%s.json", name, name)
 		}

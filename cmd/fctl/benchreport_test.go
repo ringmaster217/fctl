@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -199,5 +200,37 @@ func TestBenchReportErrors(t *testing.T) {
 		if code != c.code || !strings.Contains(errs, c.err) {
 			t.Errorf("%v: exit %d %q, want %d %q", c.args, code, errs, c.code, c.err)
 		}
+	}
+}
+
+func TestRunsListTrials(t *testing.T) {
+	state := reportState(t)
+	count := func(args ...string) int {
+		t.Helper()
+		code, out, errs := runIn(t, "", append([]string{"--state-dir", state, "--output", "json", "runs", "list", "--limit", "0"}, args...)...)
+		if code != 0 {
+			t.Fatalf("runs list %v: exit %d: %s", args, code, errs)
+		}
+		var got struct{ Runs []json.RawMessage }
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatal(err)
+		}
+		return len(got.Runs)
+	}
+	if n := count(); n != 0 {
+		t.Errorf("runs list shows %d trial runs, want none", n)
+	}
+	if n := count("--all"); n != 19 {
+		t.Errorf("runs list --all = %d runs, want 19", n)
+	}
+	if n := count("--bench", "0b01"); n != 4 {
+		t.Errorf("runs list --bench 0b01 = %d runs, want 4", n)
+	}
+	if code, _, errs := runIn(t, "", "--state-dir", state, "runs", "list", "--bench", "0zzz"); code != 1 || !strings.Contains(errs, "0zzz") {
+		t.Errorf("unknown bench: exit %d, %q", code, errs)
+	}
+	code, out, errs := runIn(t, "", "--state-dir", state, "runs", "show", "0r01000000000000")
+	if code != 0 || !strings.Contains(out, "bench run 0b01000, suite trio, configuration sonnet, task alpha, trial 1") {
+		t.Errorf("runs show on a trial: exit %d\n%s%s", code, out, errs)
 	}
 }

@@ -24,7 +24,7 @@ type explainBlock struct {
 // block per worker, automation and scorer, then the blueprint's visit limit
 // and one block per stage, then one block per benchmark suite, with label, value and source columns aligned
 // across all blocks.
-func writeExplainText(w io.Writer, res *resolve.Resolution, bp *blueprintExplain, suites []suiteExplain) error {
+func writeExplainText(w io.Writer, res *resolve.Resolution, bp *blueprintExplain, judges map[string]scorerExplain, suites []suiteExplain) error {
 	var blocks []explainBlock
 	for _, wk := range res.Workers {
 		blocks = append(blocks, workerBlock(wk))
@@ -33,7 +33,11 @@ func writeExplainText(w io.Writer, res *resolve.Resolution, bp *blueprintExplain
 		blocks = append(blocks, automationBlock(a))
 	}
 	for _, s := range res.Scorers {
-		blocks = append(blocks, scorerBlock(s))
+		b := scorerBlock(s)
+		if j, ok := judges[s.Slug]; ok {
+			b.rows = append(b.rows[:1], append(judgeRows(j), b.rows[1:]...)...)
+		}
+		blocks = append(blocks, b)
 	}
 	blocks = append(blocks, blueprintBlocks(bp)...)
 	blocks = append(blocks, suiteBlocks(suites)...)

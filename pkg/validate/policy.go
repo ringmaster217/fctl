@@ -42,6 +42,7 @@ var policies = []policyRule{
 	{diag.PolicyCodeForgeUnsupported, checkCodeForgePolicy},
 	{diag.PolicyBenchPinRepoUndeclared, checkBenchPinPolicy},
 	{diag.PolicyScorerNameReserved, checkScorerNamePolicy},
+	{diag.PolicyScorerToolsWithoutRunner, checkScorerToolsPolicy},
 	{diag.PolicyAutomationWillNotFire, checkAutomationsPolicy},
 	{diag.PolicyWebhookWillNotFire, checkWebhooksPolicy},
 }
@@ -68,6 +69,7 @@ var policyAnchors = map[diag.Code]string{
 	diag.PolicyCodeForgeUnsupported:        "code-forges",
 	diag.PolicyBenchPinRepoUndeclared:      "benchmark-pins",
 	diag.PolicyScorerNameReserved:          "the-correctness-scorer",
+	diag.PolicyScorerToolsWithoutRunner:    "scorer-tools",
 	diag.PolicyAutomationWillNotFire:       "automations-and-webhooks",
 	diag.PolicyWebhookWillNotFire:          "automations-and-webhooks",
 }

@@ -1,0 +1,2 @@
+scorers/docs-check/scorer.md:4:1: warning[policy.scorer-tools-without-runner]: scorer "Docs check" has secrets (scorer) and mcpServers (scorer) but no runner; giving a scorer tools without a runner is valid Open Factory Spec but not supported by fctl v1, which judges such a scorer with a single model call that has no tools, so they are never used
+  hint: give the scorer (or scorerDefaults) a runner to judge it in a sandbox with them, or remove them; see fctl docs/v1-support.md#scorer-tools

@@ -42,7 +42,8 @@ type; delete the key instead.
 A task's mode resolves from most to least specific: the `fctl run --deliver
 <mode>` flag, the blueprint stage (its own `delivery`, else the nearest
 enclosing scope stage's), the stage's worker, the factory default, then
-`draft-pr`. Benchmarks always run as `report` or `local`.
+`draft-pr`. Benchmark trials ignore all of these and run as `report`, or as
+`local` with `fctl bench run --deliver local` ([benchmarks.md](benchmarks.md)).
 
 In a blueprint run, fctl delivers after each stage whose mode is not `report`
 and whose run has changed code since the last delivery. The first PR-mode

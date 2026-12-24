@@ -344,10 +344,11 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | `fctl secrets set <name>` / `list` / `rm <name>` | Manage secret values in the local secrets file ([docs/secrets.md](docs/secrets.md)) | M1 |
 | `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images ([docs/sandbox.md](docs/sandbox.md)) | M1 |
 | `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or walk the blueprint; `--worker`, `--stage`, `--start-at`, `--skip`, `--deliver`, `--pr`, `--timeout`. Exit 3 when the run waits at a gate ([docs/run.md](docs/run.md), [docs/blueprints.md](docs/blueprints.md)) | M1–M2 |
-| `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons and transcripts; `list --status awaiting_gate`, `logs --stage` ([docs/run.md](docs/run.md#looking-at-runs)) | M1–M2 |
+| `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons, transcripts and scores; `list --status awaiting_gate`, `list --bench`/`--all` for benchmark trials, `show --all-passes`, `logs --stage`, `logs --judge` ([docs/run.md](docs/run.md#looking-at-runs)) | M1–M3 |
 | `fctl runs resume <id>` / `cancel <id>` | Continue a stopped run from its last saved step, answering (`--answer`) or re-asking any open gate, or throw one away ([docs/run.md](docs/run.md#resuming-and-cancelling-a-run)) | M2 |
-| `fctl score <run-id>` | Score or re-score a finished run | M3 |
-| `fctl bench run` / `report` / `add --from-run` | Run and compare benchmark suites; grow suites from real runs | M3 |
+| `fctl run ... --no-score` | Skip the automatic scoring pass after a run ([docs/scoring.md](docs/scoring.md)) | M3 |
+| `fctl score <run-id>` | Score or re-score a saved run as a new pass; `--scorer`, `--sample`, `--dry-run` ([docs/scoring.md](docs/scoring.md)) | M3 |
+| `fctl bench run` / `report` / `list` / `add --from-run` | Run a suite's tasks per configuration from pinned commits (`--trials`, `--jobs`, `--resume`, `--dry-run`), compare configurations (`--by-task`, `--format markdown`), list bench runs, and grow suites from real runs ([docs/benchmarks.md](docs/benchmarks.md)) | M3 |
 | `fctl automation fire`, `fctl serve` | Trigger-based intake | After v1 |
 
 **Interactive output.** `fctl run` shows a live view of the current stage, the active tool call, elapsed time and cost so far. Ctrl-C stops the run cleanly and saves state, so it can be resumed.

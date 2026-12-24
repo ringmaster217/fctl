@@ -85,7 +85,7 @@ func TestExplainNoTrailingWhitespace(t *testing.T) {
 			t.Fatal(err)
 		}
 		var b bytes.Buffer
-		if err := writeExplainText(&b, resolve.Resolve(r.Factory), nil, nil); err != nil {
+		if err := writeExplainText(&b, resolve.Resolve(r.Factory), nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		for i, line := range strings.Split(b.String(), "\n") {

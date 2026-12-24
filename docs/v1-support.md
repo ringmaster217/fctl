@@ -88,6 +88,22 @@ fctl judges every benchmark trial against its task's `successCriteria` with a bu
 
 Instead: rename the scorer and its directory, for example to `criteria`. To change how correctness is judged, set the suite's `correctnessScorer` (`model`, `runner`) or `scorerDefaults`; the rubric itself is fctl's, written around each task's `successCriteria`.
 
+## Scorer tools
+
+- Codes: `policy.scorer-tools-without-runner` (warning)
+
+A scorer with no `runner` (its own or from `scorerDefaults`) is judged by a classification call: one model call on a written dossier of the target, with no tools. Secrets and MCP servers on such a scorer are never used, so fctl warns. A scorer with a runner is judged by an agent session in a sandbox on that runner, with its secrets as environment variables and its MCP servers configured ([scoring.md](scoring.md)).
+
+Instead: give the scorer, or `scorerDefaults`, a `runner`, or remove its `secrets` and `mcpServers`.
+
+## Scorers and benchmarks
+
+- Codes: none of its own (see [Benchmark pins](#benchmark-pins), [The correctness scorer](#the-correctness-scorer) and [Scorer tools](#scorer-tools))
+
+fctl v1 runs scorers and benchmark suites from the terminal. A finished run is scored automatically when the factory has scorers, and `fctl score` scores a saved run again ([scoring.md](scoring.md)). `fctl bench run` runs a suite's tasks from their pinned commits once per configuration, `fctl bench report` compares the configurations, and `fctl bench add --from-run` turns a real run into a task ([benchmarks.md](benchmarks.md)). The limits are in the sections above: the built-in `correctness` scorer reserves its name, a scorer's tools need a runner, and pins must name declared repositories.
+
+Not in v1: self-improvement loops. Nothing reads scores or benchmark results to change a factory; comparing configurations and editing the factory is left to a person. Scores also never gate a run: a run's status is the same whether its scores pass or fail.
+
 ## Automations and webhooks
 
 - Codes: `policy.automation-will-not-fire` (warning), `policy.webhook-will-not-fire` (warning)

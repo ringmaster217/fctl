@@ -33,7 +33,7 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("code %q has no anchor", p.code)
 		}
 		want := diag.Error
-		if strings.HasSuffix(string(p.code), "-will-not-fire") {
+		if strings.HasSuffix(string(p.code), "-will-not-fire") || p.code == diag.PolicyScorerToolsWithoutRunner {
 			want = diag.Warning
 		}
 		if info.Severity != want {
@@ -53,8 +53,8 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("invariant %q has the policy domain", ck.code)
 		}
 	}
-	if len(policies) != 15 || len(policyAnchors) != 15 {
-		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 15", len(policies), len(policyAnchors))
+	if len(policies) != 16 || len(policyAnchors) != 16 {
+		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 16", len(policies), len(policyAnchors))
 	}
 }
 
@@ -226,7 +226,7 @@ func TestPolicyLevels(t *testing.T) {
 		{"secret scorer", tree(map[string]string{
 			"factory.yaml":        baseFactory + "scorerDefaults:\n  secrets: [x y]\n",
 			"scorers/s/scorer.md": "---\nname: S\nscopeMode: task\nsecrets: [k-1]\nlabels:\n  - value: a\n    score: 1\n  - value: b\n    score: 0\npassingScore: 1\n---\nRate.\n"}),
-			[]string{secretC + " factory.yaml:11", secretC + " scorers/s/scorer.md:4"}, nil},
+			[]string{secretC + " factory.yaml:11", "policy.scorer-tools-without-runner scorers/s/scorer.md:4", secretC + " scorers/s/scorer.md:4"}, nil},
 		{"secret suite auth", tree(map[string]string{"benchmarks/s/suite.yaml": "name: S\nworker: foreman\nconfigurations:\n  - name: c\n    workers:\n      - worker: foreman\n        harness:\n          type: claude-code\n          model: m\n          auth:\n            source: secret\n            secretName: a-b\n"}),
 			[]string{secretC + " benchmarks/s/suite.yaml:12"}, nil},
 		// code forges
@@ -257,6 +257,15 @@ func TestPolicyLevels(t *testing.T) {
 		{"scorer dir correctness", scorerBench("scorers/correctness/scorer.md", "name: Criteria\n"),
 			[]string{"policy.scorer-name-reserved scorers/correctness/scorer.md:2"}, nil},
 		{"scorer correctness without suites", tree(map[string]string{"scorers/correctness/scorer.md": scorerDoc("name: Correctness\n")}), []string{}, nil},
+		// scorer tools without a runner
+		{"scorer secrets no runner", tree(map[string]string{"scorers/q/scorer.md": scorerDoc("name: Q\nsecrets: [API_KEY]\n")}),
+			[]string{"policy.scorer-tools-without-runner scorers/q/scorer.md:3"}, []string{"secrets (scorer)"}},
+		{"scorer mcp no runner", tree(map[string]string{"scorers/q/scorer.md": scorerDoc("name: Q\nmcpServers:\n  docs:\n    url: https://docs.test/mcp\n")}),
+			[]string{"policy.scorer-tools-without-runner scorers/q/scorer.md:3"}, []string{"mcpServers (scorer)"}},
+		{"scorer secrets with runner", tree(map[string]string{"scorers/q/scorer.md": scorerDoc("name: Q\nsecrets: [API_KEY]\nrunner: linux\n"), "runners/linux.yaml": "platform:\n  os: linux\n  linux:\n    dockerImage: x\n"}), []string{}, nil},
+		{"scorer defaults secrets no runner", tree(map[string]string{"factory.yaml": strings.Replace(baseFactory, "repositories:", "scorerDefaults:\n  secrets: [API_KEY]\nrepositories:", 1), "scorers/q/scorer.md": scorerDoc("name: Q\n")}),
+			[]string{"policy.scorer-tools-without-runner scorers/q/scorer.md:2"}, []string{"secrets (scorerDefaults)"}},
+		{"scorer defaults runner", tree(map[string]string{"factory.yaml": strings.Replace(baseFactory, "repositories:", "scorerDefaults:\n  runner: linux\nrepositories:", 1), "scorers/q/scorer.md": scorerDoc("name: Q\nsecrets: [API_KEY]\n"), "runners/linux.yaml": "platform:\n  os: linux\n  linux:\n    dockerImage: x\n"}), []string{}, nil},
 		// automations and webhooks
 		{"automation default", tree(map[string]string{"automations/a/automation.md": "---\ntriggers:\n  - provider: github\n    event: issue_labeled\n---\nGo.\n"}),
 			[]string{auto + " automations/a/automation.md:2"}, nil},

@@ -639,19 +639,69 @@
         }
       ]
     },
+    "judges": [
+      {
+        "scorer": "quality",
+        "targets": "stages code",
+        "judge": "sandboxed",
+        "model": "claude-haiku-4-5",
+        "modelSource": "scorer",
+        "runner": "linux",
+        "runnerSource": "scorerDefaults",
+        "samplingRate": 50,
+        "samplingSource": "scorers/quality/scorer.md:16:15 (scorer)"
+      }
+    ],
     "benchmarks": [
       {
         "suite": "build",
         "path": "benchmarks/build/suite.yaml",
         "target": "stage build",
         "worker": "builder",
+        "configurations": [
+          {
+            "configuration": "opus",
+            "workers": [
+              {
+                "worker": "builder",
+                "harness": "claude-code",
+                "model": "claude-opus-4-1",
+                "source": "benchmarks/build/suite.yaml:11:9 (benchmark configuration opus)"
+              }
+            ]
+          },
+          {
+            "configuration": "sonnet",
+            "workers": [
+              {
+                "worker": "builder",
+                "harness": "claude-code",
+                "model": "claude-sonnet-4-5",
+                "source": "benchmarks/build/suite.yaml:19:9 (benchmark configuration sonnet)"
+              }
+            ]
+          }
+        ],
         "correctness": {
           "judge": "sandboxed",
           "model": "claude-haiku-4-5",
           "modelSource": "correctnessScorer",
           "runner": "linux",
           "runnerSource": "correctnessScorer"
-        }
+        },
+        "pins": [
+          {
+            "task": "add-flag",
+            "pins": {}
+          },
+          {
+            "task": "fix-retry",
+            "pins": {
+              "acme/app": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "acme/platform/docs": "4B825DC642CB6EB9A060E54BF8D69288FBEE4904"
+            }
+          }
+        ]
       }
     ]
   }

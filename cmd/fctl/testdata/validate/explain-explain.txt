@@ -57,6 +57,10 @@ automation triage (automations/triage/automation.md)
 
 scorer review (scorers/review/scorer.md)
   name                    Implementation quality
+  targets                 workers builder
+  judge                   sandboxed on linux    scorerDefaults
+  judge model             claude-haiku-4-5      scorerDefaults
+  sampling                50%                   scorers/review/scorer.md:16:15 (scorer)
   model                   claude-haiku-4-5      factory.yaml:20:3 (scorerDefaults)
   runner                  linux                 factory.yaml:21:3 (scorerDefaults)
   secrets                 SENTRY_TOKEN          scorers/review/scorer.md:17:1 (scorer)

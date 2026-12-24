@@ -162,4 +162,31 @@ stage lint
 
 How a run uses these is in [blueprints.md](blueprints.md).
 
-The text leaves out `requiredRepos`, and MCP `env` and `headers`. JSON has everything: `{workers, automations, scorers, blueprint}`, where each setting is `{state: "set"|"unset"|"cleared", value?, source?}` and a source is `{level, file?, line?, column?, pointer?, shorthand?}`. `blueprint` is absent for a factory without one; otherwise it is `{maxStageVisits, maxStageVisitsSource, stages}`, and each stage has the fields of its text block, with sources as text.
+A scorer block starts with how it judges, before its cascade rows: `targets` (`workers ...`, `stages ...` or `the whole run (scopeMode: task)`), `judge` (`classification`, a single model call, or `sandboxed on <runner>`), `judge model` (`(backend default)` when nothing sets one), and `sampling`. The `judge` and `judge model` sources name the level that decided them (for example `scorer`, `scorerDefaults` or `foreman`). From `testdata/factories/valid/kitchen-sink`:
+
+```text
+scorer quality (scorers/quality/scorer.md)
+  name                    Implementation quality
+  targets                 stages code
+  judge                   sandboxed on linux                      scorerDefaults
+  judge model             claude-haiku-4-5                        scorer
+  sampling                50%                                     scorers/quality/scorer.md:16:15 (scorer)
+...
+```
+
+For a factory with benchmark suites, the text ends with one `benchmark` block per suite: its target, one `configuration` row per configuration listing the worker settings it overrides, the model and runner the built-in `correctness` scorer uses, and one `task` row per task with its pins (`(no pins: default branches)` when it has none):
+
+```text
+benchmark build (benchmarks/build/suite.yaml)
+  target                  stage build (worker builder)
+  configuration opus      builder: claude-code claude-opus-4-1    benchmarks/build/suite.yaml:11:9 (benchmark configuration opus)
+  configuration sonnet    builder: claude-code claude-sonnet-4-5  benchmarks/build/suite.yaml:19:9 (benchmark configuration sonnet)
+  correctness model       claude-haiku-4-5                        correctnessScorer
+  correctness runner      linux                                   correctnessScorer
+  task add-flag           (no pins: default branches)
+  task fix-retry          acme/app@4b825dc, acme/platform/docs@4B825DC
+```
+
+Scoring is covered in [scoring.md](scoring.md) and benchmarks in [benchmarks.md](benchmarks.md).
+
+The text leaves out `requiredRepos`, and MCP `env` and `headers`. JSON has everything: `{workers, automations, scorers, blueprint, judges, benchmarks}`, where each setting is `{state: "set"|"unset"|"cleared", value?, source?}` and a source is `{level, file?, line?, column?, pointer?, shorthand?}`. `blueprint` is absent for a factory without one; otherwise it is `{maxStageVisits, maxStageVisitsSource, stages}`, and each stage has the fields of its text block, with sources as text. `judges` (one entry per scorer) and `benchmarks` (one entry per suite) are absent when the factory has none, and carry the fields of their text rows.
