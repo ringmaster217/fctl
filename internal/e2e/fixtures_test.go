@@ -23,6 +23,7 @@ const (
 	e2eBlueprint  = "../../testdata/e2e/blueprint"
 	e2eXfctl      = "../../testdata/e2e/xfctl"
 	e2eBench      = "../../testdata/e2e/bench"
+	e2eNetwork    = "../../testdata/e2e/network"
 
 	defaultRepo = "ringmaster217/fctl-e2e-target" // the repository the e2e factories are written for
 
@@ -165,6 +166,51 @@ func TestE2EBenchFactory(t *testing.T) {
 	for _, task := range tasks {
 		if got, want := bench.Pins(task), map[string]string{defaultRepo: targetPin}; !maps.Equal(got, want) {
 			t.Errorf("%s starts from %v, want %v", task.Path, got, want)
+		}
+	}
+}
+
+// TestE2ENetworkFactory keeps testdata/e2e/network fctl init's factory with
+// only the network pass's additions (an allowlist for registry.npmjs.org on
+// the foreman, a registry request in setup, and a blueprint whose script gate
+// requests example.com), and checks that it passes fctl validate --strict.
+func TestE2ENetworkFactory(t *testing.T) {
+	res, err := validate.Run(e2eNetwork)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary.Errors != 0 || res.Summary.Warnings != 0 {
+		t.Errorf("%s: %s: %v", e2eNetwork, res.Summary, res.Diagnostics)
+	}
+	got, want := files(t, e2eNetwork), files(t, initFactory)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("testdata/e2e/network has %v, want fctl init's %v", got, want)
+	}
+	for _, c := range []struct {
+		file  string
+		added []string // what the network pass adds; the rest is fctl init's
+	}{
+		{"workers/foreman/worker.md", []string{"networkPolicy:\n  allowedHosts: [registry.npmjs.org]\n"}},
+		{"runners/linux.yaml", []string{"setupCommands:\n  - npm view is-number@7.0.0 version\n"}},
+		{"factory.yaml", []string{"  stages:\n    implement:\n", "script: curl -sS --max-time 20 -o /dev/null https://example.com\n", "x-fctl: {exitCode: 0}\n"}},
+	} {
+		net := readFile(t, filepath.Join(e2eNetwork, c.file))
+		for _, a := range c.added {
+			if !strings.Contains(net, a) {
+				t.Errorf("testdata/e2e/network/%s lacks %q", c.file, a)
+			}
+		}
+		// Every line of fctl init's file is still there, in order.
+		rest := net
+		for _, line := range strings.SplitAfter(readFile(t, filepath.Join(initFactory, c.file)), "\n") {
+			i := strings.Index(rest, line)
+			if i < 0 {
+				t.Errorf("testdata/e2e/network/%s has lost or moved fctl init's line %q", c.file, line)
+				break
+			}
+			rest = rest[i+len(line):]
 		}
 	}
 }

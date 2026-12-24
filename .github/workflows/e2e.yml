@@ -8,9 +8,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "A release tag (such as v1.0.0-rc.1) to install and run the M1 pass with (TestReleaseEndToEnd); empty skips it"
+        required: false
+        default: ""
 
 permissions:
-  contents: read
+  contents: read # also lets gh download this repository's release archives
+  attestations: read # gh attestation verify in the release pass
 
 # One pass at a time. Never cancel a pass midway: its cleanup (closing the
 # pull requests and deleting their branches on the target repository) runs at
@@ -36,3 +42,6 @@ jobs:
         env:
           FCTL_E2E_CLAUDE_TOKEN: ${{ secrets.FCTL_E2E_CLAUDE_TOKEN }}
           FCTL_E2E_GITHUB_TOKEN: ${{ secrets.FCTL_E2E_GITHUB_TOKEN }}
+          # The release pass downloads and verifies the archive with gh.
+          FCTL_E2E_RELEASE: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}

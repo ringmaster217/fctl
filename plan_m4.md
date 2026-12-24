@@ -335,6 +335,13 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** `make e2e` passes locally and in GitHub Actions, and the another-team session ends with a draft PR from the volunteer's own factory with no help given. That is M4's exit condition.
 
+**Built (2026-12-24), partly; the exit condition is not met:**
+- **Network factory.** `testdata/e2e/network/` is `fctl init`'s factory plus three things: the foreman's allowlist for `registry.npmjs.org`; a registry request in setup; and a blueprint whose `implement` gate runs `curl https://example.com` and routes on its exit code (`0` to a `reached` script stage, anything else to `end`). The registry request is `npm view is-number@7.0.0 version`, not `npm ci`, because the target has no dependencies or lockfile, so `npm ci` would fail and never reach the registry. `TestE2ENetworkFactory` (in `make test`) checks `validate --strict` and that the only changes to `fctl init`'s files are those additions.
+- **`TestNetworkEndToEnd` (tag e2e).** It uses the pinned egress image or `FCTL_EGRESS_IMAGE`, or builds one. It covers pass 5 (`fctl doctor`), pass 1 (allowlist: the path, the gate's failed script and route, `example.com` denied in `runs show`, a draft PR with green checks), pass 2 (deny-all: a `report` answer, and `setup-failed` naming `registry.npmjs.org`) and pass 3 (the canary scan over the state directory with its egress logs, the output, and the kept run's volumes, listed by label).
+- **`TestReleaseEndToEnd` (pass 4).** It runs when `FCTL_E2E_RELEASE` names a tag (the e2e workflow's new `release` input). It downloads the archive with `gh`, checks the checksum and `gh attestation verify`, checks `--version`, and runs M1's draft-pr pass.
+- **Docs.** `testdata/e2e/README.md` documents both tests. `docs/acceptance/README.md` holds the session protocol and log template.
+- **Not run here.** Both e2e tests compile and pass vet and lint, but they need a Claude Code setup token, which this machine lacks, so they have not run. No release tag exists for the release pass. The week of green nightly conformance has not happened, and no volunteer session has been held.
+
 ## Sequencing
 
 Each task can start once every task it depends on is done (see each task's **Depends on**).

@@ -1,7 +1,8 @@
 # End-to-end acceptance
 
 `make e2e` is the exit condition of M1 (`TestEndToEnd`), M2
-(`TestBlueprintEndToEnd`) and M3 (`TestBenchEndToEnd`). It builds fctl and drives it the way a person
+(`TestBlueprintEndToEnd`), M3 (`TestBenchEndToEnd`) and, with the another-team
+session in `docs/acceptance/`, M4 (`TestNetworkEndToEnd`, `TestReleaseEndToEnd`). It builds fctl and drives it the way a person
 would, against a real GitHub repository, Claude Code and the local Docker
 daemon. It never runs as part of `make test`; `make test` only checks the
 factories below.
@@ -12,6 +13,7 @@ factories below.
 | `blueprint/` | the README blueprint (`testdata/factories/spec-examples/readme-blueprint`) with only its repository set to the target, its model set to `fctl init`'s default, and `fctl init`'s runner added, since the README defines none. `TestE2EBlueprintIsReadmeFixture` (in `make test`) fails on any other difference. |
 | `xfctl/` | a small factory using `x-fctl`: an inline `assess` stage on the foreman with a script gate that runs `npm test` and routes on its exit code, back through a parallel scope with one writer (`fix`) and one `readOnly` reviewer. `TestE2EFactoriesValidate` (in `make test`) checks that both factories pass `fctl validate --strict`. |
 | `bench/` | `fctl init`'s factory, unedited, plus the `stats-bench` suite (`scopeMode: task`; configurations `default`, the foreman on `fctl init`'s model, and `haiku`, the foreman on the current Haiku model; three tasks pinned to the target's first commit: fix `mean`, add `median`, and a question about the failing test) and one scorer, `focus`, that targets the foreman. `TestE2EBenchFactory` (in `make test`) checks that it passes `fctl validate --strict`, that its `fctl init` files are unedited, and the pins and models. |
+| `network/` | `fctl init`'s factory with `networkPolicy: {allowedHosts: [registry.npmjs.org]}` on the foreman, a registry request in `setupCommands` (`npm view is-number@7.0.0 version`, since the target has no dependencies or lockfile for `npm ci`), and a blueprint whose `implement` stage has a script gate that runs `curl https://example.com` and routes on its exit code: `0` to a `reached` script stage (a policy failure), anything else to `end`. `TestE2ENetworkFactory` (in `make test`) checks that it passes `fctl validate --strict` and differs from `fctl init`'s files only by those additions. |
 | `target/` | the target repository's contents: a small Node.js project whose `mean` divides by the wrong count, so one test fails, and a CI workflow that runs `npm test` |
 | `create-target.sh` | creates the target repository from `target/` with the `gh` CLI |
 
@@ -130,6 +132,32 @@ The test uses a fresh state directory and gives fctl the tokens only through
    that the new task pins the same commit and the factory still validates;
 6. scans the state directory for either token and checks that no container
    or volume of a trial or a judge is left.
+
+`TestNetworkEndToEnd` then, in a fresh state directory, with the egress image
+pinned in `pkg/sandbox/egress`, `FCTL_EGRESS_IMAGE`, or one it builds from
+`images/egress`:
+
+1. runs `fctl doctor` in the network factory and checks that it passes;
+2. runs `fctl run "Fix the failing test"` with `--keep-sandbox` under the
+   allowlist and checks that setup reached the registry, that the path is
+   `implement` alone (the gate's script failed and routed to `end`), that
+   `runs show` lists `example.com` as denied for the script container and
+   names it in text, and that the draft pull request is open and its checks
+   pass;
+3. sets the foreman to `networkPolicy: {}` in a copy and checks that a
+   `report` question is still answered (the model API is a platform host) and,
+   with the registry request back in setup, that the run fails with
+   `setup-failed` and an error naming `registry.npmjs.org`;
+4. scans the state directory (with its `*egress.jsonl` logs), everything fctl
+   printed and every volume of the kept run for either token and the worker
+   secret, and checks that no other run left anything behind.
+
+`TestReleaseEndToEnd` runs only when `FCTL_E2E_RELEASE` names a release tag
+(the workflow's `release` input). It downloads that release's archive for this
+machine and `checksums.txt` with `gh` (from `FCTL_E2E_RELEASE_REPO`, default
+`ringmaster217/fctl`), checks the checksum and `gh attestation verify`,
+unpacks it into an empty directory, checks that `fctl --version` names the
+tag, and runs M1's draft-pr pass with that binary.
 
 When the router takes another path in step 1 or 2 of `TestBlueprintEndToEnd`, the failure prints the
 run's path with every route and gate decision and its reason (`fctl runs

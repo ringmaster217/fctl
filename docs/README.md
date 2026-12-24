@@ -40,3 +40,4 @@
 - [Harnesses](harnesses.md): the harness interface and the conformance suite
 - [Dependencies](dependencies.md): the libraries fctl uses, and their licenses
 - [Releasing](releasing.md): how releases are built and verified
+- [Another-team acceptance](acceptance/README.md): how M4's acceptance session runs, and its logs
