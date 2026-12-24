@@ -152,12 +152,26 @@ func (j *JudgeAgents) RunAgent(ctx context.Context, req score.AgentRequest) (out
 		{Volume: vols.Out, Target: path.Dir(deliver.ResultPath)},
 	}
 	mounts = append(mounts, inst.Mounts...)
+	// A judge runs under factory.yaml's top-level networkPolicy (scorers
+	// declare none); its decisions go next to its transcript.
+	var eg *sandbox.Egress
+	if pol, ok := resolve.EgressOf(resolve.FactoryNetworkPolicy(j.F), e.Harnesses.PlatformHosts(fw.Config.Harness.Type.Value)).Netpol(); ok {
+		eg = &sandbox.Egress{Policy: pol, Tag: req.Artifact + "." + store.KindEgress}
+	}
 	sb, err := e.Backend.Start(ctx, sandbox.Spec{RunID: jid, Role: sandbox.RoleAgent, Image: rn.Image, Platform: rn.Platform,
-		Mounts: mounts, Env: cenv, WorkDir: workDir, Limits: rn.Limits})
+		Mounts: mounts, Env: cenv, WorkDir: workDir, Limits: rn.Limits, Egress: eg})
 	if err != nil {
 		return out, err
 	}
-	defer func() { _ = sb.Remove(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = sb.Remove(context.WithoutCancel(ctx))
+		if eg == nil {
+			return
+		}
+		if hosts := e.judgeEgress(ctx, run.ID, jid, eg.Tag); len(hosts) > 0 && err != nil {
+			err = fmt.Errorf("%w (%s)", err, DenialNote(hosts))
+		}
+	}()
 	if err := workspace.PreflightImage(ctx, sb, rn.Image, inst.Binary); err != nil {
 		return out, err
 	}

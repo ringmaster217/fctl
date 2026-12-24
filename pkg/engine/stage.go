@@ -100,6 +100,8 @@ func (r *run) artifact(n int, stage, kind string) string {
 			return store.ArtifactResult
 		case store.KindSetupLog:
 			return store.ArtifactSetupLog
+		case store.KindEgress:
+			return store.ArtifactEgress
 		}
 	}
 	return store.AttemptArtifact(n, stage, kind)
@@ -284,6 +286,10 @@ type boxRequest struct {
 	// quiet emits no phase events (a gate's script, which belongs to an
 	// attempt whose phases already ran).
 	quiet bool
+	// ref and gate name the stage attempt (and script gate) for egress
+	// events.
+	ref  events.StageRef
+	gate string
 }
 
 // box is a started container on a fresh, set-up workspace.
@@ -375,8 +381,12 @@ func (r *run) openBox(ctx context.Context, br boxRequest) (*box, error) {
 		mounts = append(mounts, b.inst.Mounts...)
 	}
 	maps.Copy(env, r.p.ident.Env())
+	container := events.EgressScript
+	if br.agent {
+		container = events.EgressAgent
+	}
 	b.sb, err = r.e.Backend.Start(ctx, sandbox.Spec{RunID: r.rec.ID, Role: sandbox.RoleAgent, Image: wp.runner.Image, Platform: wp.runner.Platform,
-		Mounts: mounts, Env: env, WorkDir: b.workDir, Limits: wp.runner.Limits})
+		Mounts: mounts, Env: env, WorkDir: b.workDir, Limits: wp.runner.Limits, Egress: r.egressSpec(ctx, wp, br.ref, br.name, br.gate, container)})
 	if err != nil {
 		return nil, fail(ReasonSandbox, events.PhaseSetup, err)
 	}
@@ -435,7 +445,8 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 			err = &attemptError{n: n, err: err}
 		}
 	}()
-	b, err := r.openBox(ctx, boxRequest{n: n, name: stage, wp: wp, from: in.a.From, vols: vols, keepHome: in.a.StageKind == events.KindInline, agent: true})
+	b, err := r.openBox(ctx, boxRequest{n: n, name: stage, wp: wp, from: in.a.From, vols: vols, keepHome: in.a.StageKind == events.KindInline, agent: true,
+		ref: events.StageRef{Stage: stage, Scope: in.a.Scope, Attempt: n}})
 	if err != nil {
 		return out, err
 	}

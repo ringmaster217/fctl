@@ -60,7 +60,8 @@ func Types() []Type {
 		StageStarted, StageFinished, StageFailed, StageSkipped, ScopeEntered, ScopeExited,
 		SessionResumed, SessionHandoff, RouteDecided, GateEvaluated, GateOpened, GateAnswered,
 		ScriptOutput, ScriptFinished, RunPaused, RunResumed,
-		ScoreStarted, ScoreRecorded, ScoreSkipped, ScoreFailed, BenchTrialStarted, BenchTrialFinished}
+		ScoreStarted, ScoreRecorded, ScoreSkipped, ScoreFailed, BenchTrialStarted, BenchTrialFinished,
+		EgressStarted, EgressDenied}
 }
 
 // Phase is one step of a single-worker run.
@@ -305,6 +306,10 @@ func newData(t Type) Data {
 		return &ScoreData{}
 	case BenchTrialStarted, BenchTrialFinished:
 		return &BenchTrialData{}
+	case EgressStarted:
+		return &EgressStartedData{}
+	case EgressDenied:
+		return &EgressDeniedData{}
 	}
 	return nil
 }
@@ -415,6 +420,10 @@ func deref(d Data) Data {
 	case *BenchTrialData:
 		return *v
 	case *RunResumedData:
+		return *v
+	case *EgressStartedData:
+		return *v
+	case *EgressDeniedData:
 		return *v
 	}
 	return d

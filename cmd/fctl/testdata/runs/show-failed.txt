@@ -6,12 +6,17 @@ Delivery:  local (from --deliver)
 Started:   2026-12-21 11:00:00, took 21s
 Usage:     0 tokens (0 in, 0 out, 0 cache read, 0 cache write), $0.0000, 0 turns
 Reason:    setup-failed
-Error:     setup command 1 (npm ci) exited 7
+Error:     setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHosts
 
 Phases:
   preflight  3s
   clone      3s
-  setup      6s  failed: setup command 1 (npm ci) exited 7
+  setup      9s  failed: setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHos…
+
+Egress:
+  agent: policy 5c0ffee1d00d, from workers/builder/worker.md:3:1 (worker builder); 3 requests, 2 denied
+    allows  api.anthropic.com, github.com
+    denied  registry.npmjs.org:443 2× (not-listed)
 
 Setup output (last 10 lines):
   npm verbose line f
@@ -25,4 +30,4 @@ Setup output (last 10 lines):
   npm verbose line n
   npm ERR! missing lockfile
 
-Artifacts: setup.log
+Artifacts: egress.jsonl, setup.log

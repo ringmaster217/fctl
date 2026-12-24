@@ -46,7 +46,7 @@ func fillStore(t *testing.T) string {
 
 	bad := &store.Run{ID: failedRunID, Factory: "widget factory", FactoryDir: "/src/widget-factory", Task: "Upgrade the build\nto Node 24",
 		TaskSource: "file task.md", Worker: "builder", Mode: "local", ModeSource: "--deliver", Status: store.StatusFailed, Reason: "setup-failed",
-		Error: "setup command 1 (npm ci) exited 7", Phase: "setup", StartedAt: start.Add(time.Hour), EndedAt: start.Add(time.Hour + 21*time.Second)}
+		Error: "setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHosts", Phase: "setup", StartedAt: start.Add(time.Hour), EndedAt: start.Add(time.Hour + 21*time.Second)}
 	ph := func(t events.Type, p events.Phase, e string) events.Event {
 		return events.Event{Type: t, Data: events.PhaseData{Phase: p, Error: e}}
 	}
@@ -54,8 +54,11 @@ func fillStore(t *testing.T) string {
 		{Type: events.RunStarted, Data: events.RunStartedData{Factory: bad.Factory, Worker: bad.Worker, Mode: bad.Mode, ModeSource: bad.ModeSource, Task: bad.Task}},
 		ph(events.PhaseStarted, events.PhasePreflight, ""), ph(events.PhaseFinished, events.PhasePreflight, ""),
 		ph(events.PhaseStarted, events.PhaseClone, ""), ph(events.PhaseFinished, events.PhaseClone, ""),
+		{Type: events.EgressStarted, Data: events.EgressStartedData{Container: events.EgressAgent, Tag: store.ArtifactEgress, Policy: "5c0ffee1d00d",
+			Allowed: []string{"api.anthropic.com", "github.com"}, Source: "workers/builder/worker.md:3:1 (worker builder)", Platform: []string{"api.anthropic.com"}}},
 		ph(events.PhaseStarted, events.PhaseSetup, ""),
 		{Type: events.SetupOutput, Data: events.OutputData{Index: 0, Command: "npm ci", Stream: "stderr", Line: "npm ERR! missing lockfile"}},
+		{Type: events.EgressDenied, Data: events.EgressDeniedData{Container: events.EgressAgent, Tag: store.ArtifactEgress, Host: "registry.npmjs.org", Port: 443, Rule: "not-listed", Count: 2}},
 		ph(events.PhaseFailed, events.PhaseSetup, bad.Error),
 		{Type: events.RunFinished, Data: events.RunFinishedData{Status: "failed", Reason: bad.Reason, Error: bad.Error}},
 	}, bad.StartedAt)
@@ -65,6 +68,11 @@ func fillStore(t *testing.T) string {
 	}
 	log.WriteString("npm ERR! missing lockfile\n")
 	writeArtifact(t, st, bad.ID, store.ArtifactSetupLog, log.String())
+	writeArtifact(t, st, bad.ID, store.ArtifactEgress, strings.Join([]string{
+		`{"time":"2026-12-21T11:00:09Z","tag":"egress.jsonl","role":"agent","policy":"5c0ffee1d00d","method":"CONNECT","host":"api.anthropic.com","port":443,"allowed":true,"rule":"platform"}`,
+		`{"time":"2026-12-21T11:00:10Z","tag":"egress.jsonl","role":"agent","policy":"5c0ffee1d00d","method":"CONNECT","host":"registry.npmjs.org","port":443,"allowed":false,"rule":"not-listed"}`,
+		`{"time":"2026-12-21T11:00:11Z","tag":"egress.jsonl","role":"agent","policy":"5c0ffee1d00d","method":"CONNECT","host":"registry.npmjs.org","port":443,"allowed":false,"rule":"not-listed"}`,
+	}, "\n")+"\n")
 
 	live := &store.Run{ID: runningRunID, Factory: "widget factory", Task: "Answer a question", TaskSource: "stdin", Worker: "foreman",
 		Mode: "report", ModeSource: "worker x-fctl.delivery", Status: store.StatusRunning, Phase: "agent", StartedAt: start.Add(2 * time.Hour)}
@@ -118,6 +126,7 @@ func TestRunsGolden(t *testing.T) {
 		{"logs", []string{"runs", "logs", "0abc"}},
 		{"logs-failed", []string{"runs", "logs", "0b"}},
 		{"logs-raw", []string{"runs", "logs", "0a", "--raw"}},
+		{"logs-egress", []string{"runs", "logs", "0b", "--egress"}},
 	} {
 		for _, format := range []string{"text", "json"} {
 			if c.name == "logs-raw" && format == "json" {

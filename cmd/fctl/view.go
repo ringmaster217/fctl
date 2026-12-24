@@ -51,6 +51,14 @@ func describe(ev events.Event) string {
 		}
 	case events.OutputData:
 		return fmt.Sprintf("setup %d | %s", d.Index+1, d.Line)
+	case events.EgressStartedData:
+		return fmt.Sprintf("egress (%s): only %s", egressContainer(d.Container, d.Gate), strings.Join(d.Allowed, ", "))
+	case events.EgressDeniedData:
+		times := ""
+		if d.Count > 1 {
+			times = fmt.Sprintf(", %d times", d.Count)
+		}
+		return fmt.Sprintf("egress (%s): denied %s:%d (%s%s)", egressContainer(d.Container, d.Gate), d.Host, d.Port, d.Rule, times)
 	case events.ToolData:
 		if ev.Type == events.ToolStarted {
 			if d.Input != "" {
@@ -354,4 +362,12 @@ func writeOutcome(w io.Writer, rec *store.Run) {
 	if d.Note != "" {
 		_, _ = fmt.Fprintf(w, "\nNote: %s\n", d.Note)
 	}
+}
+
+// egressContainer names the container of an egress event.
+func egressContainer(container, gate string) string {
+	if gate != "" {
+		return container + " gate " + gate
+	}
+	return container
 }

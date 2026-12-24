@@ -36,6 +36,9 @@ type Options struct {
 	Platform string
 	Install  harness.Install // from the Claude Code adapter's Prepare: the tools mount and environment
 	Token    string          // the Claude Code token for every call
+	// Egress holds the container to platform hosts when the run has a
+	// network policy (docs/network.md); nil means full egress.
+	Egress *sandbox.Egress
 }
 
 // Client is a running utility container.
@@ -55,7 +58,7 @@ func Start(ctx context.Context, b sandbox.Backend, o Options) (*Client, error) {
 	}
 	sb, err := b.Start(ctx, sandbox.Spec{
 		RunID: o.RunID, Role: sandbox.RoleUtility, Image: o.Image, Platform: o.Platform,
-		Mounts: o.Install.Mounts, Env: o.Install.Env,
+		Mounts: o.Install.Mounts, Env: o.Install.Env, Egress: o.Egress,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("model-call container: %w", err)

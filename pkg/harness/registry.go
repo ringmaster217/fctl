@@ -137,6 +137,9 @@ func (r *Registry) Check(t string, need Capabilities) ([]string, error) {
 
 // PlatformHosts returns t's platform hosts, or nil for an unknown type.
 func (r *Registry) PlatformHosts(t string) []string {
+	if t == "" {
+		t = Default
+	}
 	d, ok := r.Describe(t)
 	if !ok {
 		return nil

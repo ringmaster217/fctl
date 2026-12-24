@@ -203,6 +203,7 @@ const (
 	ArtifactSetupLog   = "setup.log"
 	ArtifactBundle     = "final.bundle"
 	ArtifactPatch      = "changes.patch"
+	ArtifactEgress     = "egress.jsonl"
 )
 
 var artifactRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -218,6 +219,9 @@ const (
 	KindBundle     = "bundle"
 	KindScriptLog  = "script.log"
 	KindPrompt     = "prompt.md"
+	// KindEgress is the egress proxy's decisions for the attempt's
+	// containers, one JSON sandbox.Decision per line (docs/network.md).
+	KindEgress = "egress.jsonl"
 	// KindDiff is git diff from the attempt's starting commit to its
 	// result: what the attempt changed (M3; earlier runs have none).
 	KindDiff = "diff"

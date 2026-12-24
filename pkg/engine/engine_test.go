@@ -160,8 +160,9 @@ func newEnv(t *testing.T, extra map[string]string) *env {
 	e.engine = &Engine{
 		Backend: e.backend, Harnesses: reg, Store: st, Secrets: sp, Bus: e.bus,
 		Forge: e.forge, GitHubToken: "ghp_testtoken",
-		Model: func(ctx context.Context, runID string, r workspace.Runner, _ string) (llm.Completer, error) {
-			sb, err := e.backend.Start(ctx, sandbox.Spec{RunID: runID, Role: sandbox.RoleUtility, Image: r.Image})
+		Model: func(ctx context.Context, mr ModelRequest) (llm.Completer, error) {
+			runID, r := mr.RunID, mr.Runner
+			sb, err := e.backend.Start(ctx, sandbox.Spec{RunID: runID, Role: sandbox.RoleUtility, Image: r.Image, Egress: mr.Egress})
 			if err != nil {
 				return nil, err
 			}

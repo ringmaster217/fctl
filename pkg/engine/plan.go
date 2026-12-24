@@ -59,6 +59,8 @@ type workerPlan struct {
 	secrets map[string]string
 	// canResume is set when the harness can resume a session.
 	canResume bool
+	// egress is the worker's effective egress (docs/network.md).
+	egress resolve.Egress
 }
 
 // singleStage is the one-stage blueprint of a run without a blueprint:
@@ -276,7 +278,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		if e.Model == nil {
 			return nil, errors.New("no model backend")
 		}
-		m, err := e.Model(ctx, r.rec.ID, p.root.runner, token)
+		m, err := e.Model(ctx, ModelRequest{RunID: r.rec.ID, Runner: p.root.runner, Token: token, Egress: e.platformOnly(p)})
 		if err != nil {
 			return nil, err
 		}
@@ -291,6 +293,9 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		if wp := p.workers[n]; wp.tokErr != nil {
 			report = append(report, auth.Check{Name: "Claude Code token for worker " + n, Detail: wp.tokErr.Error()})
 		}
+	}
+	if p.hasPolicy() {
+		report = append(report, e.egressCheck(ctx))
 	}
 	identity := e.Identity
 	if identity == nil {
@@ -418,6 +423,7 @@ func (e *Engine) workerPlan(f *spec.Factory, wp *workerPlan) error {
 	if d, ok := e.Harnesses.Describe(w.Config.Harness.Type.Value); ok {
 		wp.canResume = d.Capabilities.Resume
 	}
+	wp.egress = w.Config.Egress(e.Harnesses.PlatformHosts(w.Config.Harness.Type.Value))
 	var a resolve.HarnessAuth
 	if w.Config.Harness.Auth.State == resolve.Set {
 		a = w.Config.Harness.Auth.Value

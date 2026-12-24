@@ -72,9 +72,12 @@ type Engine struct {
 	Forge       forge.Forge
 	GitHubToken string
 
-	// Model starts the model-call backend for preflight with token, for
-	// runID's runner image. Its container is swept with the run.
-	Model func(ctx context.Context, runID string, r workspace.Runner, token string) (llm.Completer, error)
+	// Model starts the model-call backend for preflight. Its container is
+	// swept with the run.
+	Model func(ctx context.Context, req ModelRequest) (llm.Completer, error)
+	// EgressImage returns the egress proxy image preflight pulls when a run
+	// has a network policy; nil means pkg/sandbox/egress.Image.
+	EgressImage func() (string, error)
 
 	// Identity returns the commit identity; nil means workspace.HostIdentity.
 	Identity func(ctx context.Context) (workspace.Identity, error)
@@ -103,6 +106,16 @@ type Engine struct {
 	// classification calls on the container and sandboxed judges through
 	// agents. Tests replace it.
 	Judge func(c llm.Completer, agents score.AgentRunner) score.Judge
+}
+
+// ModelRequest starts a run's utility container: on runID's runner image,
+// signed in with Token, and under Egress (platform hosts only when the run
+// has a network policy; nil otherwise).
+type ModelRequest struct {
+	RunID  string
+	Runner workspace.Runner
+	Token  string
+	Egress *sandbox.Egress
 }
 
 // TaskRequest is one fctl run.
@@ -212,6 +225,10 @@ type run struct {
 	prepared map[string]harness.Install
 	pulled   map[string]bool
 	homes    map[string]bool // home volumes created, by name
+	// egressTags maps each container tag to its stage attempt, and
+	// egressLog holds every decision read so far, by tag (egress.go).
+	egressTags map[string]egressTag
+	egressLog  map[string][]sandbox.Decision
 }
 
 func (e *Engine) now() time.Time {

@@ -12,9 +12,12 @@ import (
 
 	"github.com/ringmaster217/fctl/pkg/auth"
 	"github.com/ringmaster217/fctl/pkg/bench"
+	"github.com/ringmaster217/fctl/pkg/engine"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/resolve"
+	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/store"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
@@ -121,7 +124,11 @@ func foremanModel(ctx context.Context, gf *globalFlags, lf *loadedFactory) (llm.
 			_ = c.Close()
 		}
 	}
-	c, err := startModel(ctx, b, rc, runID, tok.Value, chain)
+	var eg *sandbox.Egress
+	if engine.HasPolicy(harness.Builtin, lf.res.Factory, lf.rsl) {
+		eg = engine.UtilityEgress(harness.Builtin)
+	}
+	c, err := startModel(ctx, b, rc, runID, tok.Value, chain, eg)
 	if err != nil {
 		cleanup()
 		return nil, "", nil, failed(err)

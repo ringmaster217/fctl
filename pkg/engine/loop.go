@@ -146,7 +146,9 @@ func (r *run) start(ctx context.Context, a walk.Action) error {
 		out, err = r.leaf(ctx, a, n)
 	}
 	r.addStageUsage(n, a.Stage, a.Scope, out.res.Usage)
+	r.collectEgress(ctx)
 	if err != nil {
+		err = r.withDenials(err, n)
 		reason := ReasonAgent
 		var se *stepError
 		if errors.As(err, &se) {

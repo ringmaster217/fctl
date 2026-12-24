@@ -23,7 +23,6 @@ import (
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/store"
 	"github.com/ringmaster217/fctl/pkg/store/sqlite"
-	"github.com/ringmaster217/fctl/pkg/workspace"
 )
 
 // exitInterrupted is fctl run's exit code after Ctrl-C (the shell's SIGINT
@@ -88,8 +87,8 @@ var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, 
 	}
 	e := &engine.Engine{
 		Backend: b, Harnesses: reg, Store: st, Secrets: chain, Bus: bus, Forge: fg, GitHubToken: gh, Gates: gates,
-		Model: func(ctx context.Context, runID string, r workspace.Runner, token string) (llm.Completer, error) {
-			return startModel(ctx, b, r, runID, token, chain)
+		Model: func(ctx context.Context, req engine.ModelRequest) (llm.Completer, error) {
+			return startModel(ctx, b, req.Runner, req.RunID, req.Token, chain, req.Egress)
 		},
 	}
 	return e, cleanup, nil

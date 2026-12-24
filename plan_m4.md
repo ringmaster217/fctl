@@ -134,6 +134,8 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** engine tests with the fake backend cover a deny-all worker, an allowlisted worker, a setup failure with a denial (the message names the host), a script gate under a policy, a judge under the factory policy, the utility container at platform-only, a proxy that fails to start (`sandbox-failed`, no fallback), and a factory without a policy (no `Egress` on any spec). Golden tests cover `runs show` with denials.
 
+**Built (2026-12-23):** the utility container runs at platform-only whenever the factory has any policy (a worker's or the top-level one), not literally always, so that factories without a policy keep M3's behaviour with no proxy at all; plan.md and docs/network.md say so. Because the utility container starts during preflight, a proxy that cannot start fails a run under a policy at preflight, before any stage; the `sandbox-failed` path covers a proxy that fails later, when a stage's container needs it. A sandboxed judge's decisions are saved as `<judge prefix>.egress.jsonl` on the scored run and its denials are added to its error. The denial note is part of the error text for now; T82 moves the "add the host to allowedHosts" advice into the run's hint. Not run here: a real Docker run of the engine under a policy, which needs a Claude Code token (T88 covers it).
+
 ### T79. Redaction audit (`internal/leaktest`, `pkg/secrets`, `pkg/store`, `cmd/fctl`) (3 days)
 
 **Depends on:** T74 · **Packages:** `internal/leaktest`, `pkg/secrets`, `pkg/store`, `pkg/engine`, `cmd/fctl`

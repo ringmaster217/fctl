@@ -237,6 +237,7 @@ shows an earlier pass and --all-passes shows every one.`,
 			if err != nil {
 				return err
 			}
+			egress := egressViews(ctx, st, r.ID, evs, 0)
 			var path *runPath
 			setupLog := store.ArtifactSetupLog
 			if r.Blueprint {
@@ -271,9 +272,12 @@ shows an earlier pass and --all-passes shows every one.`,
 				if path != nil {
 					doc["path"] = path
 				}
+				if egress != nil {
+					doc["egress"] = egress
+				}
 				return writeJSON(out, doc)
 			}
-			writeRunText(out, r, phases, setup, arts, path, rs)
+			writeRunText(out, r, phases, setup, arts, path, rs, egress)
 			return nil
 		},
 	}
@@ -296,7 +300,7 @@ func failedSetupLog(r *store.Run, p *runPath) string {
 	return ""
 }
 
-func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []string, arts []store.ArtifactInfo, path *runPath, rs *runScores) {
+func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []string, arts []store.ArtifactInfo, path *runPath, rs *runScores, egress []egressView) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	p("Run %s (%s)\n", r.ID, r.Status)
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
@@ -418,6 +422,7 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 			p("%s", strings.TrimRight(l, " \n")+strings.Repeat("\n", strings.Count(l, "\n")))
 		}
 	}
+	writeEgressText(w, egress, r.Blueprint)
 	if len(setup) > 0 {
 		p("\nSetup output (last %d lines):\n", len(setup))
 		for _, l := range setup {
@@ -482,7 +487,7 @@ func pickAttempt(r *store.Run, evs []events.Event, stage string, n int) (int, st
 }
 
 func newRunsLogsCmd(gf *globalFlags) *cobra.Command {
-	var follow, raw bool
+	var follow, raw, egress bool
 	var stage, judge string
 	var attempt int
 	cmd := &cobra.Command{
@@ -500,7 +505,12 @@ its transcript.
 
 --judge <scorer> prints the redacted transcript of that scorer's sandboxed
 judge from the latest pass that ran one, for the whole run or, with
---attempt <n>, for the attempt it judged.`,
+--attempt <n>, for the attempt it judged.
+
+--egress prints the egress proxy's decisions for the run's containers under
+a network policy (docs/network.md), one request per line: allowed or
+denied, the host and port, and the rule that decided. With --stage or
+--attempt, only that attempt's; with --output json, one decision per line.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()
@@ -545,6 +555,20 @@ judge from the latest pass that ran one, for the whole run or, with
 					return err
 				}
 				pick, transcript = n, store.AttemptArtifact(n, name, store.KindTranscript)
+			}
+			if egress {
+				if follow || raw {
+					return errors.New("--egress cannot be used with -f or --raw")
+				}
+				evs, err := st.Events(ctx, r.ID, 0)
+				if err != nil {
+					return err
+				}
+				vs := egressViews(ctx, st, r.ID, evs, pick)
+				if len(vs) == 0 {
+					return failed(fmt.Errorf("run %s ran no container under a network policy", events.ShortID(r.ID)))
+				}
+				return writeEgressLogs(ctx, out, st, r.ID, vs, r.Blueprint, gf.output == outputJSON)
 			}
 			if raw {
 				if follow {
@@ -599,6 +623,7 @@ judge from the latest pass that ran one, for the whole run or, with
 	}
 	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "keep printing until the run ends")
 	cmd.Flags().BoolVar(&raw, "raw", false, "print the redacted harness transcript (stream-json)")
+	cmd.Flags().BoolVar(&egress, "egress", false, "print the egress proxy's decisions (runs under a network policy)")
 	cmd.Flags().StringVar(&stage, "stage", "", "show only this stage's latest attempt (blueprint runs)")
 	cmd.Flags().IntVar(&attempt, "attempt", 0, "show only this stage attempt (blueprint runs); with --judge, the attempt judged")
 	cmd.Flags().StringVar(&judge, "judge", "", "print this scorer's sandboxed judge transcript (name or directory)")

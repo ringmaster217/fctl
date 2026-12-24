@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 
+	"github.com/ringmaster217/fctl/pkg/engine"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
@@ -225,6 +226,16 @@ func runnerShell(cmd *cobra.Command, gf *globalFlags, sf shellFlags, runnerName 
 		}
 	}
 	workDir := workspace.WorkDir(repos)
+	// With --worker the shell runs under that worker's network policy, so a
+	// setup that needs an unlisted host fails here as it would in a run.
+	var eg *sandbox.Egress
+	if w != nil {
+		if pol, ok := configEgress(&w.Config).Netpol(); ok {
+			eg = &sandbox.Egress{Policy: pol, Tag: "shell"}
+			progress("network policy of worker %s: only %s", w.Name, strings.Join(pol.Effective(), ", "))
+			defer func() { reportShellDenials(context.WithoutCancel(ctx), b, runID, progress) }()
+		}
+	}
 	sb, err := b.Start(ctx, sandbox.Spec{
 		RunID: runID, Role: sandbox.RoleShell, Image: rc.Image, Platform: rc.Platform,
 		Mounts: []sandbox.Mount{
@@ -232,7 +243,7 @@ func runnerShell(cmd *cobra.Command, gf *globalFlags, sf shellFlags, runnerName 
 			{Volume: vols.Home, Target: sandbox.Home},
 			{Volume: vols.State, Target: workspace.StateRoot},
 		},
-		Env: env, WorkDir: workDir, Limits: rc.Limits,
+		Env: env, WorkDir: workDir, Limits: rc.Limits, Egress: eg,
 	})
 	if err != nil {
 		return failed(err)
@@ -286,6 +297,25 @@ func runnerShell(cmd *cobra.Command, gf *globalFlags, sf shellFlags, runnerName 
 		return exitStatus(code)
 	}
 	return nil
+}
+
+// reportShellDenials prints the hosts the egress proxy refused during a
+// shell under a network policy.
+func reportShellDenials(ctx context.Context, b sandbox.Backend, runID string, progress func(string, ...any)) {
+	ds, err := b.Decisions(ctx, runID)
+	if err != nil {
+		return
+	}
+	var hosts []string
+	for _, d := range ds {
+		if !d.Allowed && !slices.Contains(hosts, d.Host) {
+			hosts = append(hosts, d.Host)
+		}
+	}
+	if len(hosts) > 0 {
+		slices.Sort(hosts)
+		progress("%s", engine.DenialNote(hosts))
+	}
 }
 
 func workerNames(r *resolve.Resolution) string {

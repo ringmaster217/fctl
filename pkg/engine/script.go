@@ -85,11 +85,14 @@ func (r *run) runScript(ctx context.Context, a walk.Action, n int, gate string, 
 			_ = r.e.Backend.RemoveVolume(context.WithoutCancel(ctx), vols.Home)
 		}
 	}()
-	b, err := r.openBox(ctx, boxRequest{n: n, name: name, wp: wp, from: a.From, vols: vols, quiet: gate != ""})
+	b, err := r.openBox(ctx, boxRequest{n: n, name: name, wp: wp, from: a.From, vols: vols, quiet: gate != "", ref: ref, gate: gate})
 	if err != nil {
 		return events.ScriptData{}, err
 	}
-	defer func() { _ = b.sb.Remove(context.WithoutCancel(ctx)) }()
+	defer func() {
+		_ = b.sb.Remove(context.WithoutCancel(ctx))
+		r.collectEgress(ctx)
+	}()
 	logName := r.artifact(n, name, store.KindScriptLog)
 	logw, err := r.e.Store.CreateArtifact(ctx, r.rec.ID, logName)
 	if err != nil {

@@ -416,14 +416,14 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 				_ = c.Close()
 			}
 		})
-		return startModel(ctx, b, rc, runID, token, chain)
+		return startModel(ctx, b, rc, runID, token, chain, nil)
 	}}
 	return pc, nil
 }
 
 // startModel pulls the runner image, installs Claude Code and starts the
 // model-call container.
-func startModel(ctx context.Context, b sandbox.Backend, rc workspace.Runner, runID, token string, chain secrets.Provider) (llm.Completer, error) {
+func startModel(ctx context.Context, b sandbox.Backend, rc workspace.Runner, runID, token string, chain secrets.Provider, eg *sandbox.Egress) (llm.Completer, error) {
 	lookup := func(name string) (string, error) {
 		ss, err := secrets.Require(chain, []string{name})
 		if err != nil {
@@ -438,5 +438,5 @@ func startModel(ctx context.Context, b sandbox.Backend, rc workspace.Runner, run
 	if err != nil {
 		return nil, err
 	}
-	return llmcc.Start(ctx, b, llmcc.Options{RunID: runID, Image: rc.Image, Platform: rc.Platform, Install: inst, Token: token})
+	return llmcc.Start(ctx, b, llmcc.Options{RunID: runID, Image: rc.Image, Platform: rc.Platform, Install: inst, Token: token, Egress: eg})
 }

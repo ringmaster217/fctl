@@ -193,7 +193,14 @@ fctl runs logs -f 0abcdef           # follow a run in progress
 fctl runs logs --raw 0abcdef        # the redacted Claude Code stream-json
 fctl runs logs 0abcdef --stage spec # one stage's latest attempt (--attempt 3 for another)
 fctl runs logs 0abcdef --judge quality  # a sandboxed judge's transcript
+fctl runs logs 0abcdef --egress     # the egress proxy's decisions (under a networkPolicy)
 ```
+
+Under a `networkPolicy`, `runs show` adds an Egress section: for each
+container under the policy, the policy, the hosts it allows, its allowed and
+denied request counts, and each denied host with its count. A setup, script
+or agent stage that failed with denials names the denied hosts in its error.
+See [network.md](network.md#debugging-denials).
 
 When the factory has scorers, a run that ends `succeeded` or `failed` is
 scored before `fctl run` exits (`--no-score` skips it), and `fctl score

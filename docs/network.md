@@ -88,7 +88,7 @@ Wildcards (`*.npmjs.org`), schemes (`https://pypi.org`), paths and ports
 | script stages and script gates | the policy of the stage's worker (for a gate on a scope stage, the scope's worker) |
 | `fctl runner shell --worker <name>` | that worker's effective policy |
 | sandboxed judges (scorers with a runner) | the factory's top-level policy, since scorers declare none |
-| the utility container behind the router and classification judges | platform hosts only, always |
+| the utility container behind the router and classification judges | platform hosts only, whenever the factory has any policy |
 | fctl's clone, commit, push and tools-install containers | full egress (they hold no factory code) |
 
 So a `setupCommands` that runs `npm ci` needs `registry.npmjs.org` in the
