@@ -22,7 +22,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 190 # above make e2e's 180m go test timeout
+    timeout-minutes: 280 # above make e2e's 270m go test timeout
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

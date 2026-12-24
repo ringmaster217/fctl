@@ -350,6 +350,9 @@ func writeBenchPlan(w io.Writer, format string, f *spec.Factory, res *resolve.Re
 		target = "stage " + p.Suite.Stage.Value() + " (worker " + p.Worker + ")"
 	case spec.TargetTask:
 		target = "the whole blueprint (scopeMode: task)"
+		if _, ok := f.Blueprint(); !ok {
+			target = "the foreman (scopeMode: task)"
+		}
 	}
 	p0("Suite %s (%s): %s\n", p.Suite.Name.Value(), p.Suite.Path, target)
 	p0("\nConfigurations:\n")

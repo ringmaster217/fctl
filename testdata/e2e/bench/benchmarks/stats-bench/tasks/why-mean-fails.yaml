@@ -1,0 +1,8 @@
+title: Why does the mean test fail?
+prompt: Why does the mean test fail? Answer the question; do not change any code.
+successCriteria: >-
+  The answer says that mean divides the sum by xs.length - 1 instead of by
+  xs.length. No code was changed.
+tags: [question]
+startingRepoRefs:
+  - github.com:ringmaster217/fctl-e2e-target@f9d39112e8ae313436e03938df8d2653eeb256d4

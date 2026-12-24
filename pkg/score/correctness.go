@@ -156,15 +156,19 @@ func (c *Correctness) plan(f *spec.Factory, res *resolve.Resolution) Planned {
 
 // BenchScorers picks the factory scorers that judge a suite's trials: those
 // that target the suite's worker (for a stage suite, its stage's worker) or
-// its stage, or for a scopeMode: task suite the task-scope scorers.
+// its stage, or for a scopeMode: task suite the task-scope scorers. A
+// scopeMode: task trial in a factory without a blueprint is the foreman's
+// run alone, so the scorers that target the foreman judge it too.
 func BenchScorers(f *spec.Factory, res *resolve.Resolution, s *spec.BenchmarkSuite) func(*spec.Scorer) bool {
 	worker, _ := SuiteWorker(f, res, s)
+	_, hasBlueprint := f.Blueprint()
+	workerTrial := s.Target() != spec.TargetTask || !hasBlueprint
 	return func(sc *spec.Scorer) bool {
 		switch sc.Target() {
 		case spec.TargetTask:
 			return s.Target() == spec.TargetTask
 		case spec.TargetWorker:
-			return s.Target() != spec.TargetTask && worker != "" && slices.ContainsFunc(sc.Workers.Value(), func(w spec.Field[string]) bool { return w.Value() == worker })
+			return workerTrial && worker != "" && slices.ContainsFunc(sc.Workers.Value(), func(w spec.Field[string]) bool { return w.Value() == worker })
 		case spec.TargetStage:
 			return s.Target() == spec.TargetStage && slices.ContainsFunc(sc.Stages.Value(), func(st spec.Field[string]) bool { return st.Value() == s.Stage.Value() })
 		}

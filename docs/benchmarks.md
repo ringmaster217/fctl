@@ -91,7 +91,9 @@ it has the same toolchain as the trial. A factory with suites cannot have a
 scorer of its own named `correctness` (`policy.scorer-name-reserved`).
 
 After correctness, the factory's scorers that target the suite's worker or
-stage (task-scope scorers for a `scopeMode: task` suite) judge the trial too,
+stage (task-scope scorers for a `scopeMode: task` suite, plus the foreman's
+scorers when the factory has no blueprint, since the trial is then the
+foreman's run alone) judge the trial too,
 ignoring `samplingRate`. All of a trial's verdicts form one scoring pass with
 trigger `bench` ([scoring.md](scoring.md)).
 

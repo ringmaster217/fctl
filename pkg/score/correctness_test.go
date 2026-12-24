@@ -175,3 +175,52 @@ func TestSuiteWorkerUnknown(t *testing.T) {
 		t.Errorf("unknown stage: %q %v", w, ok)
 	}
 }
+
+func TestBenchScorers(t *testing.T) {
+	scorer := func(name, target string) string {
+		return "---\nname: " + name + "\n" + target + "labels:\n  - value: good\n    score: 1\n  - value: poor\n    score: 0\npassingScore: 1\n---\nJudge it.\n"
+	}
+	edit := map[string]string{
+		"benchmarks/whole/suite.yaml":                         "name: Whole\nscopeMode: task\ntasks: [fix-webhook-idempotency]\n",
+		"benchmarks/whole/tasks/fix-webhook-idempotency.yaml": "title: Fix it\nprompt: Fix the webhook.\nsuccessCriteria: Duplicates record one entry.\n",
+		"scorers/run/scorer.md":                               scorer("Run", "scopeMode: task\n"),
+		"scorers/boss/scorer.md":                              scorer("Boss", "workers: [foreman]\n"),
+		"scorers/impl/scorer.md":                              scorer("Impl", "workers: [implementer]\n"),
+		"scorers/stage/scorer.md":                             scorer("Stage", "stages: [implement]\n"),
+	}
+	picked := func(f *spec.Factory, suite string) string {
+		t.Helper()
+		s, ok := f.Suite(suite)
+		if !ok {
+			t.Fatalf("no suite %s", suite)
+		}
+		only := BenchScorers(f, resolve.Resolve(f), s)
+		var out []string
+		for _, sc := range f.Scorers() {
+			if only(sc) {
+				out = append(out, sc.Slug)
+			}
+		}
+		return strings.Join(out, ",")
+	}
+
+	f := loadFactory(t, docsBenchmarks(t, edit))
+	if got := picked(f, "implementation-bench"); got != "impl,stage" {
+		t.Errorf("stage suite: %s", got)
+	}
+	if got := picked(f, "whole"); got != "run" {
+		t.Errorf("task suite with a blueprint: %s", got)
+	}
+
+	// Without a blueprint, a task trial is the foreman's run alone.
+	files := docsBenchmarks(t, edit)
+	m := files["factory.yaml"]
+	files["factory.yaml"] = m[:strings.Index(m, "blueprint:")]
+	delete(files, "benchmarks/implementation-bench/suite.yaml")
+	delete(files, "benchmarks/implementation-bench/tasks/fix-webhook-idempotency.yaml")
+	delete(files, "scorers/stage/scorer.md")
+	f = loadFactory(t, files)
+	if got := picked(f, "whole"); got != "boss,run" {
+		t.Errorf("task suite without a blueprint: %s", got)
+	}
+}

@@ -1,7 +1,7 @@
 # End-to-end acceptance
 
-`make e2e` is the exit condition of M1 (`TestEndToEnd`) and M2
-(`TestBlueprintEndToEnd`). It builds fctl and drives it the way a person
+`make e2e` is the exit condition of M1 (`TestEndToEnd`), M2
+(`TestBlueprintEndToEnd`) and M3 (`TestBenchEndToEnd`). It builds fctl and drives it the way a person
 would, against a real GitHub repository, Claude Code and the local Docker
 daemon. It never runs as part of `make test`; `make test` only checks the
 factories below.
@@ -11,6 +11,7 @@ factories below.
 | `factory/` | the output of `fctl init --repo ringmaster217/fctl-e2e-target`, unedited. `TestE2EFactoryIsInitOutput` (in `make test`) fails when the scaffold changes; regenerate with `make update-golden`. |
 | `blueprint/` | the README blueprint (`testdata/factories/spec-examples/readme-blueprint`) with only its repository set to the target, its model set to `fctl init`'s default, and `fctl init`'s runner added, since the README defines none. `TestE2EBlueprintIsReadmeFixture` (in `make test`) fails on any other difference. |
 | `xfctl/` | a small factory using `x-fctl`: an inline `assess` stage on the foreman with a script gate that runs `npm test` and routes on its exit code, back through a parallel scope with one writer (`fix`) and one `readOnly` reviewer. `TestE2EFactoriesValidate` (in `make test`) checks that both factories pass `fctl validate --strict`. |
+| `bench/` | `fctl init`'s factory, unedited, plus the `stats-bench` suite (`scopeMode: task`; configurations `default`, the foreman on `fctl init`'s model, and `haiku`, the foreman on the current Haiku model; three tasks pinned to the target's first commit: fix `mean`, add `median`, and a question about the failing test) and one scorer, `focus`, that targets the foreman. `TestE2EBenchFactory` (in `make test`) checks that it passes `fctl validate --strict`, that its `fctl init` files are unedited, and the pins and models. |
 | `target/` | the target repository's contents: a small Node.js project whose `mean` divides by the wrong count, so one test fails, and a CI workflow that runs `npm test` |
 | `create-target.sh` | creates the target repository from `target/` with the `gh` CLI |
 
@@ -25,8 +26,9 @@ factories below.
 
    To use another repository, create it the same way and set
    `FCTL_E2E_REPO=owner/name`; the test then runs `fctl init --repo` for it
-   instead of using `factory/`, and points the copies of `blueprint/` and
-   `xfctl/` at it. Never merge the pull requests the test opens:
+   instead of using `factory/`, and points the copies of `blueprint/`,
+   `xfctl/` and `bench/` at it, with the `stats-bench` pins rewritten to that
+   repository's first commit. Never merge the pull requests the test opens:
    it expects `main` to keep the failing test.
 
 2. Create a fine-grained GitHub token for the target repository only, with
@@ -49,8 +51,9 @@ FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_GITHUB_TOKEN=github_pat_... make
 `CLAUDE_CODE_OAUTH_TOKEN` and `GH_TOKEN` or `GITHUB_TOKEN` work too.
 `FCTL_E2E_CI_TIMEOUT` (default `15m`) bounds the wait for the pull request's
 checks. The runs use the model `fctl init` writes (`claude-sonnet-5-5`).
-`FCTL_E2E_MODEL` overrides it in the test's temporary copy of the factory,
-leaving `factory/` as it is.
+`FCTL_E2E_MODEL` overrides it in the test's temporary copy of the factory
+(and of the `stats-bench` default configuration), leaving the committed files
+as they are.
 
 ### In GitHub Actions
 
@@ -105,10 +108,34 @@ The test uses a fresh state directory and gives fctl the tokens only through
    volume is left, and closes the pull requests and deletes their branches,
    whether or not the steps passed.
 
-When the router takes another path in step 1 or 2, the failure prints the
+`TestBenchEndToEnd` then, in a fresh state directory:
+
+1. runs `fctl bench run stats-bench --yes --trials 1 --jobs 2` and checks that
+   six trials ran and were judged, that every trial's clone started at the
+   pin, that no trial delivered anything, and that the target gained no
+   branch and no pull request;
+2. checks that every trial has a `correctness` score and a `focus` score
+   with no judge error, and that at least one correctness judge transcript
+   (`fctl runs logs <trial> --judge correctness`) ran `npm test`. A
+   configuration that fails every trial has each trial's correctness reason
+   printed; the test fails only when no trial passes at all, which points at
+   the judge rather than a model;
+3. runs `fctl bench report stats-bench` in text and JSON and checks one row
+   per configuration with its pass rate, mean correctness score, the Focus
+   mean, median duration, tokens and estimated cost (the exit condition);
+4. runs `fctl score` on the default configuration's `fix-mean` trial and
+   checks that `fctl runs show --all-passes` shows the `bench` pass and the
+   new one;
+5. runs `fctl bench add stats-bench --from-run` on the same trial and checks
+   that the new task pins the same commit and the factory still validates;
+6. scans the state directory for either token and checks that no container
+   or volume of a trial or a judge is left.
+
+When the router takes another path in step 1 or 2 of `TestBlueprintEndToEnd`, the failure prints the
 run's path with every route and gate decision and its reason (`fctl runs
 show`), so a wording problem is easy to tell apart from an engine bug.
 
-A full `make e2e` costs about a dozen agent runs on that model, a few router
-calls, and a few one-turn preflight calls on Haiku, and takes up to an hour
-or more, most of it waiting for agents and CI.
+A full `make e2e` costs about fifteen agent runs on that model and three on
+Haiku, six sandboxed correctness judges and a dozen classification calls, a
+few router calls, and a few one-turn preflight calls on Haiku. It takes up to
+two hours or more, most of it waiting for agents and CI.

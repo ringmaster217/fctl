@@ -26,11 +26,10 @@ import (
 )
 
 const (
-	factoryDir  = "../../testdata/e2e/factory"
-	targetDir   = "../../testdata/e2e/target"
-	defaultRepo = "ringmaster217/fctl-e2e-target" // the repository testdata/e2e/factory was generated for
-	githubAPI   = "https://api.github.com"
-	runTimeout  = "30m"
+	factoryDir = "../../testdata/e2e/factory"
+	targetDir  = "../../testdata/e2e/target"
+	githubAPI  = "https://api.github.com"
+	runTimeout = "30m"
 )
 
 // env is one end-to-end run's setup.

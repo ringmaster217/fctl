@@ -19,7 +19,7 @@ test-docker:
 # Docker (testdata/e2e/README.md). Never part of make test, which only checks
 # the e2e factories.
 e2e:
-	go test -tags e2e -count=1 -timeout 180m -v ./internal/e2e/
+	go test -tags e2e -count=1 -timeout 270m -v ./internal/e2e/
 
 lint:
 	go vet ./...

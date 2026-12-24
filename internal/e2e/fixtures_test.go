@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ringmaster217/fctl/pkg/bench"
 	"github.com/ringmaster217/fctl/pkg/validate"
 )
 
@@ -20,6 +22,16 @@ const (
 	initFactory   = "../../testdata/e2e/factory" // fctl init's output, kept so by TestE2EFactoryIsInitOutput
 	e2eBlueprint  = "../../testdata/e2e/blueprint"
 	e2eXfctl      = "../../testdata/e2e/xfctl"
+	e2eBench      = "../../testdata/e2e/bench"
+
+	defaultRepo = "ringmaster217/fctl-e2e-target" // the repository the e2e factories are written for
+
+	// targetPin is the first commit of ringmaster217/fctl-e2e-target, which
+	// the stats-bench tasks start from.
+	targetPin = "f9d39112e8ae313436e03938df8d2653eeb256d4"
+	// haikuModel is the stats-bench configuration that runs the foreman on
+	// the current Haiku model.
+	haikuModel = "claude-haiku-5-5"
 )
 
 func readFile(t *testing.T, path string) string {
@@ -110,6 +122,49 @@ func TestE2EFactoriesValidate(t *testing.T) {
 		}
 		if !strings.Contains(readFile(t, filepath.Join(dir, "factory.yaml")), model+"\n") {
 			t.Errorf("%s/factory.yaml does not use fctl init's model (%s)", dir, strings.TrimSpace(model))
+		}
+	}
+}
+
+// TestE2EBenchFactory keeps testdata/e2e/bench fctl init's factory plus the
+// stats-bench suite and one scorer, and checks that it passes fctl validate
+// --strict. The suite's default configuration uses fctl init's model, and
+// every task starts from targetPin.
+func TestE2EBenchFactory(t *testing.T) {
+	for _, f := range files(t, initFactory) {
+		if readFile(t, filepath.Join(e2eBench, f)) != readFile(t, filepath.Join(initFactory, f)) {
+			t.Errorf("testdata/e2e/bench/%s is not fctl init's", f)
+		}
+	}
+	res, err := validate.Run(e2eBench)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary.Errors != 0 || res.Summary.Warnings != 0 {
+		t.Errorf("%s: %s: %v", e2eBench, res.Summary, res.Diagnostics)
+	}
+	suites := res.Factory.Suites()
+	if len(suites) != 1 || suites[0].Slug != "stats-bench" {
+		t.Fatalf("testdata/e2e/bench has suites %v, want stats-bench alone", suites)
+	}
+	model := regexp.MustCompile(`(?m)^    model: (\S+)$`).FindStringSubmatch(readFile(t, filepath.Join(initFactory, "factory.yaml")))
+	if model == nil {
+		t.Fatal("cannot find the model in fctl init's factory.yaml; has the scaffold changed?")
+	}
+	suite := readFile(t, filepath.Join(e2eBench, "benchmarks", "stats-bench", "suite.yaml"))
+	for _, want := range []string{"  - name: default\n    workers:\n      - worker: foreman\n        model: " + model[1] + "\n",
+		"  - name: haiku\n    workers:\n      - worker: foreman\n        model: " + haikuModel + "\n"} {
+		if !strings.Contains(suite, want) {
+			t.Errorf("stats-bench/suite.yaml lacks %q", want)
+		}
+	}
+	tasks := res.Factory.Tasks("stats-bench")
+	if len(tasks) != 3 {
+		t.Errorf("stats-bench has %d tasks, want 3", len(tasks))
+	}
+	for _, task := range tasks {
+		if got, want := bench.Pins(task), map[string]string{defaultRepo: targetPin}; !maps.Equal(got, want) {
+			t.Errorf("%s starts from %v, want %v", task.Path, got, want)
 		}
 	}
 }
