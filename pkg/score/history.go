@@ -38,8 +38,11 @@ type Attempt struct {
 	Source    string // where the result came from (result.json, final-message, script)
 	Changed   bool
 	Discarded bool
-	Usage     events.Usage
-	Duration  int64
+	// From is the bundle artifact the attempt started from and Bundle the
+	// one it left; "" means the bases and no change.
+	From, Bundle string
+	Usage        events.Usage
+	Duration     int64
 	// Inner lists the attempts inside a scope stage's nested scope, in
 	// order, nested scopes included.
 	Inner []int
@@ -73,6 +76,51 @@ func (h *History) HasArtifact(name string) bool {
 	return slices.ContainsFunc(h.Artifacts, func(a store.ArtifactInfo) bool { return a.Name == name })
 }
 
+// CodeAfter is the bundle artifact holding the code a target left: the
+// attempt's own bundle, or the one it started from when it changed
+// nothing; a scope stage's last inner attempt's; for the whole task, the
+// run's final bundle. "" means the bases.
+func (h *History) CodeAfter(t Target) string {
+	if h.Single {
+		if h.HasArtifact(store.ArtifactBundle) || h.hasFinalBundles() {
+			return store.ArtifactBundle
+		}
+		return ""
+	}
+	if t.Kind == store.TargetTask {
+		last := ""
+		for _, at := range h.Attempts {
+			if at.Status == AttemptFinished && at.Bundle != "" {
+				last = at.Bundle
+			}
+		}
+		return last
+	}
+	at, ok := h.Attempt(t.Attempt)
+	if !ok {
+		return ""
+	}
+	for at.Kind == events.KindScope && at.Bundle == "" && len(at.Inner) > 0 {
+		inner, ok := h.Attempt(at.Inner[len(at.Inner)-1])
+		if !ok {
+			break
+		}
+		at = inner
+	}
+	if at.Bundle != "" {
+		return at.Bundle
+	}
+	return at.From
+}
+
+// hasFinalBundles reports whether an M1 run with several repositories
+// stored final-<dir>.bundle files.
+func (h *History) hasFinalBundles() bool {
+	return slices.ContainsFunc(h.Artifacts, func(a store.ArtifactInfo) bool {
+		return strings.HasPrefix(a.Name, "final-") && strings.HasSuffix(a.Name, ".bundle")
+	})
+}
+
 // Load reads a run's history from the store.
 func Load(ctx context.Context, st store.Store, run *store.Run) (*History, error) {
 	evs, err := st.Events(ctx, run.ID, 0)
@@ -100,7 +148,7 @@ func Build(run *store.Run, evs []events.Event, arts []store.ArtifactInfo) *Histo
 				byN[d.Attempt] = at
 				h.Attempts = append(h.Attempts, at)
 			}
-			at.Stage, at.Scope, at.Worker, at.Kind, at.Status = d.Stage, d.Scope, d.Worker, d.Kind, AttemptRunning
+			at.Stage, at.Scope, at.Worker, at.Kind, at.Status, at.From = d.Stage, d.Scope, d.Worker, d.Kind, AttemptRunning, d.From
 			for _, o := range open {
 				if inScope(d.Scope, joinScope(o.Scope, o.Stage)) && !slices.Contains(o.Inner, d.Attempt) {
 					o.Inner = append(o.Inner, d.Attempt)
@@ -120,7 +168,7 @@ func Build(run *store.Run, evs []events.Event, arts []store.ArtifactInfo) *Histo
 		case events.StageFinishedData:
 			if at := byN[d.Attempt]; at != nil {
 				at.Status, at.Result, at.Source = AttemptFinished, d.Result, d.Source
-				at.Changed, at.Discarded, at.Usage, at.Duration = d.Changed, d.Discarded, d.Usage, d.Duration
+				at.Changed, at.Discarded, at.Usage, at.Duration, at.Bundle = d.Changed, d.Discarded, d.Usage, d.Duration, d.Bundle
 			}
 		case events.StageFailedData:
 			if at := byN[d.Attempt]; at != nil {

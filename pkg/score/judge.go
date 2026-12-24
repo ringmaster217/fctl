@@ -10,6 +10,7 @@ import (
 
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/llm"
+	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/store"
 )
 
@@ -26,6 +27,14 @@ type JudgeRequest struct {
 	// Runner is the scorer's runner; "" means a classification call.
 	Runner       string
 	RunnerSource string
+	// Sandboxed judges only: the judged run, the bundle with the target's
+	// code ("" for the bases), the scorer's secrets and MCP servers, and
+	// the prefix of the judge's artifacts.
+	Run        *store.Run
+	From       string
+	Secrets    []string
+	MCPServers []resolve.MCPServer
+	Artifact   string
 }
 
 // Verdict is a judge's answer. A judge that fails returns an error, and the
