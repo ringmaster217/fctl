@@ -13,6 +13,7 @@ import (
 // Hints for the environment errors the backend classifies
 // (docs/troubleshooting.md).
 const (
+	contextHint     = "fctl picks the Docker daemon like the docker CLI does: DOCKER_HOST, else DOCKER_CONTEXT or the current context (docker context ls), else /var/run/docker.sock. Fix the context with docker context use, or set DOCKER_HOST."
 	unreachableHint = "Start Docker (Docker Desktop, OrbStack, Colima, or `sudo systemctl start docker`), or point DOCKER_HOST at a running daemon."
 	permissionHint  = "Your user cannot use the Docker socket. Add it to the docker group (`sudo usermod -aG docker $USER`, then log in again), or set DOCKER_HOST to a daemon you can use."
 	diskHint        = "Free disk space for Docker: `fctl runs prune` removes stopped runs' volumes, and `docker system prune` removes unused images and containers."

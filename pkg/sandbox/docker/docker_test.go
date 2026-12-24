@@ -221,7 +221,11 @@ func TestInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.Version == "" || h.OS != "linux" || h.Arch == "" {
+	if h.Version == "" || h.OS != "linux" || h.Arch == "" || h.Endpoint == "" {
 		t.Fatalf("%+v", h)
+	}
+	p, err := b.DefaultPlatform(context.Background())
+	if err != nil || (p != "linux/amd64" && p != "linux/arm64") {
+		t.Fatalf("default platform %q %v", p, err)
 	}
 }

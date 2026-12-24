@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"path"
 	"strings"
 	"sync"
@@ -46,6 +47,7 @@ var keepalive = []string{"sh", "-c", "trap 'exit 0' TERM INT; while :; do sleep 
 // Backend implements sandbox.Backend on a Docker Engine.
 type Backend struct {
 	cli *client.Client
+	ep  Endpoint
 	eg  egressState
 	// egressImage returns the egress proxy image (pkg/sandbox/egress).
 	egressImage func() (string, error)
@@ -53,15 +55,23 @@ type Backend struct {
 
 var _ sandbox.Backend = (*Backend)(nil)
 
-// New connects to the Docker Engine named by DOCKER_HOST (default: the local
-// socket). The API version is negotiated with the daemon.
+// New connects to the Docker Engine the docker CLI would use
+// (ResolveEndpoint): DOCKER_HOST, else the current docker context, else the
+// local socket. The API version is negotiated with the daemon.
 func New() (*Backend, error) {
-	cli, err := client.New(client.WithHostFromEnv())
+	ep, err := ResolveEndpoint(os.Getenv)
 	if err != nil {
-		return nil, fmt.Errorf("connecting to Docker: %w", err)
+		return nil, fault.New(fault.DockerUnreachable, contextHint, fmt.Errorf("connecting to Docker: %w", err))
 	}
-	return &Backend{cli: cli, egressImage: egressimg.Image}, nil
+	cli, err := client.New(ep.options()...)
+	if err != nil {
+		return nil, fmt.Errorf("connecting to Docker at %s (%s): %w", ep.Host, ep.Source, err)
+	}
+	return &Backend{cli: cli, ep: ep, egressImage: egressimg.Image}, nil
 }
+
+// Endpoint is the daemon the backend connects to.
+func (b *Backend) Endpoint() Endpoint { return b.ep }
 
 // Close releases the client.
 func (b *Backend) Close() error { return b.cli.Close() }
@@ -72,7 +82,7 @@ func (b *Backend) Ping(ctx context.Context) error {
 		if c := Classify(err); isFault(c) {
 			return c
 		}
-		return fault.New(fault.DockerUnreachable, unreachableHint, fmt.Errorf("the Docker daemon is not reachable: %w", err))
+		return fault.New(fault.DockerUnreachable, unreachableHint, fmt.Errorf("the Docker daemon at %s (%s) is not reachable: %w", b.ep.Host, b.ep.Source, err))
 	}
 	return nil
 }

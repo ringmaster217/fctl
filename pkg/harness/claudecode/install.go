@@ -98,10 +98,21 @@ mv "$tmp" "$dst"
 `, sum, url, Version, exitChecksum)
 }
 
-// EnsureTools installs Version's binary into the platform's tools volume the
-// first time it is used, in a one-shot container from the git helper image,
+// EnsureTools installs Version's binary into the platform's tools volume (the
+// daemon's default platform for "") the first time it is used, in a one-shot container from the git helper image,
 // and checks its SHA-256 against the value compiled in.
 func EnsureTools(ctx context.Context, b sandbox.Backend, platform string) (string, error) {
+	if platform == "" {
+		// The daemon's architecture, not fctl's: an amd64 fctl can drive
+		// an arm64 daemon (Rosetta on Apple Silicon, or a remote host).
+		if p, ok := b.(sandbox.DefaultPlatformer); ok {
+			def, err := p.DefaultPlatform(ctx)
+			if err != nil {
+				return "", err
+			}
+			platform = def
+		}
+	}
 	dist, err := distPlatform(platform)
 	if err != nil {
 		return "", err

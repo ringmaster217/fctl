@@ -212,8 +212,13 @@ fctl could not reach the Docker daemon.
 
 - Start Docker: Docker Desktop, OrbStack, Colima, or
   `sudo systemctl start docker`.
-- If the daemon is not at the default socket, set `DOCKER_HOST`. fctl reads
-  `DOCKER_HOST`, but not the `docker context` setting.
+- fctl picks the daemon the way the `docker` CLI does: `DOCKER_HOST`, else
+  the context `DOCKER_CONTEXT` names, else the current context
+  (`docker context ls`, from `$DOCKER_CONFIG` or `~/.docker`), else
+  `/var/run/docker.sock`. `fctl doctor` prints which one it used. If
+  `docker ps` works and fctl does not, compare the two.
+- Contexts that connect over SSH are not supported. Forward the socket and set
+  `DOCKER_HOST` instead.
 
 ### `docker-permission`
 

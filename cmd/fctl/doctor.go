@@ -212,6 +212,9 @@ func (d *doctor) daemon(ctx context.Context) auth.Check {
 	if info.OperatingSystem != "" {
 		c.Detail += " (" + info.OperatingSystem + ")"
 	}
+	if info.Endpoint != "" {
+		c.Detail += " at " + info.Endpoint
+	}
 	return c
 }
 

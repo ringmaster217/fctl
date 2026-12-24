@@ -141,6 +141,14 @@ type Lister interface {
 	Resources(ctx context.Context) ([]Resource, error)
 }
 
+// DefaultPlatformer is a backend that knows the platform its daemon runs
+// images on when none is given ("linux/arm64" on Apple Silicon). Without
+// it, callers assume the host's architecture, which is wrong for an amd64
+// fctl under Rosetta or a remote daemon.
+type DefaultPlatformer interface {
+	DefaultPlatform(ctx context.Context) (string, error)
+}
+
 // Decision is one request a container under a policy made through the
 // egress proxy.
 type Decision struct {

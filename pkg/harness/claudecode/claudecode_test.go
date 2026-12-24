@@ -513,3 +513,28 @@ func shell(t *testing.T, bin, script string) int {
 	}
 	return 0
 }
+
+// armDaemon is a fake backend whose daemon runs arm64 images.
+type armDaemon struct{ *fake.Backend }
+
+func (armDaemon) DefaultPlatform(context.Context) (string, error) { return "linux/arm64", nil }
+
+// TestEnsureToolsDaemonPlatform: with no platform, the tools match the
+// daemon's architecture, not fctl's (an amd64 fctl under Rosetta drives an
+// arm64 daemon).
+func TestEnsureToolsDaemonPlatform(t *testing.T) {
+	b := armDaemon{fake.New(t.TempDir())}
+	var specs []sandbox.Spec
+	b.BeforeRun = func(spec sandbox.Spec, _ []string, _ sandbox.Streams) (bool, int, error) {
+		specs = append(specs, spec)
+		return true, 0, nil
+	}
+	vol, err := EnsureTools(context.Background(), b, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if vol != ToolsVolume("linux-arm64") || len(specs) != 1 || specs[0].Platform != "linux/arm64" ||
+		!strings.Contains(specs[0].Cmd[len(specs[0].Cmd)-1], checksums["linux-arm64"]) {
+		t.Fatalf("volume %s, specs %+v", vol, specs)
+	}
+}

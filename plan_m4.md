@@ -281,6 +281,12 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** each of the three runtimes passes or has a documented limit, and the M1 e2e pass succeeds on at least Docker Desktop.
 
+**Built (2026-12-24), partly:**
+- **Not checked.** There is no Mac here, so none of the macOS checks ran, and the done-when condition is not met. `docs/install.md` records each macOS runtime as "Not checked yet" and lists what remains to check.
+- **Fixed: daemon discovery.** Code review found two problems that would hit macOS, and both are fixed and tested on Linux. The first was that fctl read only `DOCKER_HOST`. Colima, and Docker Desktop with its default socket turned off, are reachable only through the current `docker context`. `docker.ResolveEndpoint` now follows the docker CLI: `DOCKER_HOST`, then `DOCKER_CONTEXT`, then `currentContext` in `$DOCKER_CONFIG/config.json`, then the default socket. It supports TLS material and gives clear errors for SSH contexts and missing contexts. `fctl doctor` prints the endpoint and its source, and an unreachable daemon's error names both. `TestResolveEndpoint` covers this. A manual check ran `fctl doctor` against the real daemon through a context created with the docker CLI in a temporary `DOCKER_CONFIG`.
+- **Fixed: Claude Code architecture.** With no runner arch, Claude Code was installed for fctl's own architecture. An amd64 fctl under Rosetta, or one driving a remote daemon, would have put an x64 binary into arm64 containers. The new `sandbox.DefaultPlatformer` interface is implemented by the Docker backend from the daemon's architecture, and `claudecode.EnsureTools` uses it. `TestEnsureToolsDaemonPlatform` covers this, and the docker test `TestInfo` checks `DefaultPlatform`.
+- **Checked by reading the code.** No bind mounts, so macOS file sharing does not matter. Internal networks are created as `Internal: true`. A darwin/arm64 `go vet` and build pass.
+
 ### T87. Documentation for a new team (`README.md`, `docs/`) (4 days)
 
 **Depends on:** T78, T80, T82, T83, T84, T85 · **Location:** `README.md`, `docs/`, `cmd/fctl`, `internal/docs`
