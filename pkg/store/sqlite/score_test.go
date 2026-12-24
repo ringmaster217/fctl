@@ -3,6 +3,7 @@ package sqlite
 import (
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -297,5 +298,77 @@ func TestConcurrentWrites(t *testing.T) {
 		if ps, _ := s.ScoringPasses(ctx, r.ID); len(ps) != 10 || ps[9].N != 10 {
 			t.Errorf("run %s: %d passes", r.ID, len(ps))
 		}
+	}
+}
+
+func TestDeleteRun(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	at := time.Date(2026, 12, 23, 13, 0, 0, 0, time.UTC)
+	keep := newRun(t, s, at, "foreman", store.StatusSucceeded)
+	b := &store.BenchRun{ID: events.NewRunID(at), Suite: "s", Status: store.BenchFinished, StartedAt: at}
+	if err := s.CreateBenchRun(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	r := &store.Run{ID: events.NewRunID(at.Add(time.Second)), Factory: "f", Worker: "foreman", Mode: "report", Status: store.StatusSucceeded,
+		StartedAt: at, EndedAt: at.Add(time.Minute), Usage: events.Usage{CostUSD: 0.5},
+		Bench: &store.BenchRef{BenchID: b.ID, Suite: "s", Configuration: "a", Task: "fix", Trial: 1}}
+	if err := s.CreateRun(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendEvents(ctx, events.Event{RunID: r.ID, Seq: 1, Time: at, Type: events.RunStarted, Data: events.RunStartedData{Worker: "foreman"}}); err != nil {
+		t.Fatal(err)
+	}
+	w, err := s.CreateArtifact(ctx, r.ID, store.ArtifactTranscript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = w.Close()
+	p := &store.ScoringPass{RunID: r.ID, Trigger: store.TriggerBench, Status: store.PassDone, StartedAt: at}
+	if err := s.BeginScoringPass(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddScore(ctx, &store.Score{PassID: p.ID, RunID: r.ID, Scorer: "Correctness", ScorerSlug: "correctness", Target: store.TargetTask, Score: 1, Passed: true, CreatedAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	tr := &store.BenchTrial{BenchID: b.ID, Configuration: "a", Task: "fix", Trial: 1, Status: store.TrialPassed, RunID: r.ID, PassID: p.ID}
+	if err := s.AddBenchTrial(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DeleteRun(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetRun(ctx, r.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("record left: %v", err)
+	}
+	if evs, err := s.Events(ctx, r.ID, 0); err != nil || len(evs) != 0 {
+		t.Errorf("events left: %v %v", evs, err)
+	}
+	if got, err := s.Scores(ctx, r.ID, store.ScoreFilter{}); err != nil || len(got) != 0 {
+		t.Errorf("scores left: %v %v", got, err)
+	}
+	if got, err := s.ScoringPasses(ctx, r.ID); err != nil || len(got) != 0 {
+		t.Errorf("passes left: %v %v", got, err)
+	}
+	if _, err := os.Stat(s.RunDir(r.ID)); !os.IsNotExist(err) {
+		t.Errorf("artifacts left: %v", err)
+	}
+	trials, err := s.BenchTrials(ctx, b.ID)
+	if err != nil || len(trials) != 1 {
+		t.Fatalf("trials %v %v", trials, err)
+	}
+	pr := trials[0].Pruned
+	if pr == nil || pr.Run == nil || pr.Run.Usage.CostUSD != 0.5 || pr.Pass == nil || pr.Pass.ID != p.ID || len(pr.Scores) != 1 || pr.Scores[0].Score != 1 {
+		t.Errorf("pruned trial %+v", pr)
+	}
+	if _, err := s.GetRun(ctx, keep.ID); err != nil {
+		t.Errorf("other run: %v", err)
+	}
+	if err := s.DeleteRun(ctx, r.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("deleting twice: %v", err)
+	}
+	if err := s.DeleteRun(ctx, "../x"); err == nil {
+		t.Error("deleted an invalid run ID")
 	}
 }

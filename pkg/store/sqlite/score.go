@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -319,4 +320,81 @@ func (s *Store) BenchTrials(ctx context.Context, benchID string) ([]*store.Bench
 		out = append(out, &t)
 	}
 	return out, rows.Err()
+}
+
+// DeleteRun implements store.Store.
+func (s *Store) DeleteRun(ctx context.Context, id string) error {
+	if !events.ValidRunID(id) {
+		return fmt.Errorf("store: invalid run ID %q", id)
+	}
+	rec, err := s.GetRun(ctx, id)
+	if err != nil {
+		return err
+	}
+	// A trial keeps what its bench report reads from the run.
+	var trials []*store.BenchTrial
+	if rec.Bench != nil {
+		all, err := s.BenchTrials(ctx, rec.Bench.BenchID)
+		if err != nil {
+			return err
+		}
+		for _, t := range all {
+			if t.RunID != id {
+				continue
+			}
+			p := &store.PrunedTrial{Run: rec}
+			if t.PassID != 0 {
+				if p.Scores, err = s.Scores(ctx, id, store.ScoreFilter{Pass: t.PassID}); err != nil {
+					return err
+				}
+				passes, err := s.ScoringPasses(ctx, id)
+				if err != nil {
+					return err
+				}
+				for _, sp := range passes {
+					if sp.ID == t.PassID {
+						p.Pass = sp
+					}
+				}
+			}
+			t.Pruned = p
+			trials = append(trials, t)
+		}
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, t := range trials {
+		b, err := json.Marshal(t)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE bench_trials SET record = ? WHERE bench_id = ? AND configuration = ? AND task = ? AND trial = ?`,
+			string(b), t.BenchID, t.Configuration, t.Task, t.Trial); err != nil {
+			return err
+		}
+	}
+	// Scores name their run without a foreign key; passes and events go
+	// with the run.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM scores WHERE run_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM scoring_passes WHERE run_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE run_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM runs WHERE id = ?`, id); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	delete(s.maskers, id)
+	s.mu.Unlock()
+	return os.RemoveAll(s.RunDir(id))
 }

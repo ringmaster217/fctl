@@ -247,7 +247,9 @@ one for your platform.
 
 Docker ran out of disk space.
 
-- `fctl runs prune` removes the volumes of stopped runs.
+- `fctl runs prune` removes the volumes and records of runs that stopped more
+  than a week ago (`--older-than` changes that; `--volumes-only` keeps the
+  records).
 - `docker system prune` removes unused images and containers.
 - On Docker Desktop, OrbStack or Colima, the disk belongs to the VM. Its
   size is a setting of the VM.

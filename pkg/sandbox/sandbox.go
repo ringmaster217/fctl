@@ -118,6 +118,29 @@ type Egress struct {
 	Tag string
 }
 
+// Resource is a container, volume or network a backend created for a run.
+type Resource struct {
+	Kind    string    `json:"kind"` // container, volume or network
+	Name    string    `json:"name"`
+	RunID   string    `json:"run"`
+	Created time.Time `json:"created,omitzero"`
+	Running bool      `json:"running,omitempty"` // a running container
+	Keep    bool      `json:"keep,omitempty"`    // a volume created with Keep
+}
+
+// The kinds of Resource.
+const (
+	KindContainer = "container"
+	KindVolume    = "volume"
+	KindNetwork   = "network"
+)
+
+// Lister is a backend that can list every resource labelled with a run,
+// so that fctl runs prune can find what crashed runs left behind.
+type Lister interface {
+	Resources(ctx context.Context) ([]Resource, error)
+}
+
 // Decision is one request a container under a policy made through the
 // egress proxy.
 type Decision struct {

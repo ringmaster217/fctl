@@ -142,6 +142,17 @@ type BenchTrial struct {
 	Error         string    `json:"error,omitempty"`
 	StartedAt     time.Time `json:"startedAt,omitzero"`
 	EndedAt       time.Time `json:"endedAt,omitzero"`
+	// Pruned marks a trial whose run fctl runs prune deleted. What the
+	// bench report reads from the run is kept here instead.
+	Pruned *PrunedTrial `json:"pruned,omitempty"`
+}
+
+// PrunedTrial is what a bench report needs from a trial's deleted run: the
+// run record and the bench pass with its scores.
+type PrunedTrial struct {
+	Run    *Run         `json:"run"`
+	Pass   *ScoringPass `json:"pass,omitempty"`
+	Scores []*Score     `json:"scores,omitempty"`
 }
 
 // Key identifies the trial within its bench run.

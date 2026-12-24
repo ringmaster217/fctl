@@ -107,7 +107,10 @@ If fctl itself is killed, the run is left marked `running` with no process
 behind it. The next `fctl run` marks such runs `failed` with reason
 `interrupted` and removes their containers and workspace volumes. From M2 the
 harness-state (home) volumes stay, so `fctl runs resume` can continue the
-sessions; they are removed when the run succeeds or by `fctl runs cancel`. To clean up by hand:
+sessions; they are removed when the run succeeds, by `fctl runs cancel`, or by
+`fctl runs prune` once the run is old enough ([run.md](run.md#pruning-old-runs)).
+`fctl runs prune` also removes orphans: anything labelled with a run the state
+directory has no record of. To clean up everything by hand, live runs included:
 
 ```sh
 docker rm -f $(docker ps -aq --filter label=fctl.run)

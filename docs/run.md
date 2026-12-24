@@ -310,6 +310,46 @@ stop. The run is then marked `cancelled` with reason `cancelled-by-user` and all
 its volumes are removed, saved sessions included. A cancelled-by-user run can
 still be resumed, but its stages start fresh sessions.
 
+## Pruning old runs
+
+```sh
+fctl runs prune --dry-run                    # list what would go
+fctl runs prune                              # runs that stopped over a week ago
+fctl runs prune --older-than 24h --status failed,cancelled
+fctl runs prune --volumes-only --yes         # free disk, keep the history
+```
+
+Runs that fail, pause at a gate or are interrupted keep their harness-state
+volumes so they can be resumed, and every run keeps its record, event log,
+scores and artifacts under the state directory. `fctl runs prune` removes them
+for runs that stopped long enough ago:
+
+| Flag | Default | What it does |
+|------|---------|--------------|
+| `--older-than` | `168h` | Picks runs that ended at least this long ago (a run with no end time counts from its start). `0` picks every stopped run. |
+| `--status` | every stopped status | Picks only runs with these statuses: `succeeded`, `failed`, `cancelled`, `awaiting_gate`. An interrupted run counts as `failed`. |
+| `--volumes-only` | off | Removes the volumes and keeps the records, so `fctl runs show` and `fctl runs logs` still work. |
+| `--dry-run` | off | Lists what would be removed and removes nothing. |
+| `--yes` | off | Does not ask first. Without a terminal, prune needs `--yes` (or `--dry-run`). |
+
+A pruned run is gone for good: it no longer lists, and it cannot be resumed.
+Prune never touches a run whose fctl process is alive; it takes each run's lock
+before removing it. Benchmark trials keep a summary of their run (its record,
+bench scoring pass and scores) on the trial, so `fctl bench report` reads the
+same after its trials are pruned.
+
+Prune also removes orphans: containers, volumes and networks labelled
+`fctl.run` with a run this state directory has no record of, created before the
+same cutoff, none of whose containers is still running. A crashed process, or a
+record deleted by hand, leaves these behind. Docker is shared by every state
+directory on the machine, so a run of another state directory (another
+`--state-dir` or `FCTL_STATE_DIR`) looks orphaned from this one. Prune from the
+state directory that owns the runs, and check with `--dry-run` first when you
+use more than one.
+
+With `--output json`, prune prints the plan (`cutoff`, `runs`, `orphans`) and
+whether it was carried out (`removed`).
+
 ## Debugging a runner
 
 `fctl runner shell [runner]` starts a sandbox the way a run does (pull, clone,

@@ -80,6 +80,12 @@ func Load(ctx context.Context, st store.Store, runs []*store.BenchRun) (*Data, e
 		}
 		for _, t := range trials {
 			td := TrialData{Trial: t}
+			if p := t.Pruned; p != nil {
+				// fctl runs prune deleted the run; its summary stayed.
+				td.Run, td.Pass, td.Scores = p.Run, p.Pass, p.Scores
+				d.Trials = append(d.Trials, td)
+				continue
+			}
 			if t.RunID != "" {
 				r, err := st.GetRun(ctx, t.RunID)
 				if err != nil && !errors.Is(err, store.ErrNotFound) {

@@ -360,6 +360,11 @@ type Store interface {
 	// can sweep their containers and workspace volumes. Such a run can be
 	// resumed, so the caller keeps its harness-state volumes.
 	RecoverOrphans(ctx context.Context) ([]*Run, error)
+	// DeleteRun removes a run's record, events, scoring passes, scores and
+	// artifacts (fctl runs prune). A benchmark trial's row keeps what its
+	// report needs (BenchTrial.Pruned). The caller makes sure the run is
+	// not live.
+	DeleteRun(ctx context.Context, id string) error
 
 	// Scoring passes and scores (M3). Reasons and errors pass through the
 	// run's masker.

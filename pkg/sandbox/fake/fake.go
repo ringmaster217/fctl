@@ -61,9 +61,13 @@ type Backend struct {
 	// to simulate failures.
 	BeforeRun func(spec sandbox.Spec, cmd []string, s sandbox.Streams) (handled bool, code int, err error)
 
+	// Now dates the resources Resources lists; nil means time.Now.
+	Now func() time.Time
+
 	mu      sync.Mutex
-	volumes map[string]string // name -> run ID
-	keep    map[string]bool   // volumes created with Keep
+	created map[string]time.Time // volume name -> when it was created
+	volumes map[string]string    // name -> run ID
+	keep    map[string]bool      // volumes created with Keep
 	images  map[string]bool
 	calls   []Call
 	live    map[string]*box
@@ -73,7 +77,7 @@ type Backend struct {
 
 // New returns a backend that keeps its volumes under root.
 func New(root string) *Backend {
-	return &Backend{root: root, volumes: map[string]string{}, keep: map[string]bool{}, images: map[string]bool{}, live: map[string]*box{}, pending: map[string][]sandbox.Decision{}}
+	return &Backend{root: root, volumes: map[string]string{}, keep: map[string]bool{}, created: map[string]time.Time{}, images: map[string]bool{}, live: map[string]*box{}, pending: map[string][]sandbox.Decision{}}
 }
 
 var _ sandbox.Backend = (*Backend)(nil)
@@ -132,6 +136,7 @@ func (b *Backend) CreateVolume(_ context.Context, v sandbox.Volume) error {
 	defer b.mu.Unlock()
 	if _, ok := b.volumes[v.Name]; !ok {
 		b.volumes[v.Name] = v.RunID
+		b.created[v.Name] = b.now()
 		if v.Keep {
 			b.keep[v.Name] = true
 		}
@@ -513,4 +518,33 @@ func (x *box) Remove(context.Context) error {
 	defer x.b.mu.Unlock()
 	delete(x.b.live, x.id)
 	return nil
+}
+
+var _ sandbox.Lister = (*Backend)(nil)
+
+func (b *Backend) now() time.Time {
+	if b.Now != nil {
+		return b.Now()
+	}
+	return time.Now()
+}
+
+// Resources implements sandbox.Lister: the live containers and the volumes
+// that belong to a run. The fake creates no networks.
+func (b *Backend) Resources(context.Context) ([]sandbox.Resource, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []sandbox.Resource
+	for id, sb := range b.live {
+		if sb.spec.RunID != "" {
+			out = append(out, sandbox.Resource{Kind: sandbox.KindContainer, Name: id, RunID: sb.spec.RunID, Running: true})
+		}
+	}
+	for n, r := range b.volumes {
+		if r != "" {
+			out = append(out, sandbox.Resource{Kind: sandbox.KindVolume, Name: n, RunID: r, Created: b.created[n], Keep: b.keep[n]})
+		}
+	}
+	slices.SortFunc(out, func(a, c sandbox.Resource) int { return strings.Compare(a.Kind+a.Name, c.Kind+c.Name) })
+	return out, nil
 }

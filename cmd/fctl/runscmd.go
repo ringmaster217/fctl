@@ -54,7 +54,7 @@ such as the 7 characters fctl prints.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newRunsListCmd(gf), newRunsShowCmd(gf), newRunsLogsCmd(gf), newRunsResumeCmd(gf), newRunsCancelCmd(gf))
+	cmd.AddCommand(newRunsListCmd(gf), newRunsShowCmd(gf), newRunsLogsCmd(gf), newRunsResumeCmd(gf), newRunsCancelCmd(gf), newRunsPruneCmd(gf))
 	return cmd
 }
 
