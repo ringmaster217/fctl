@@ -98,7 +98,7 @@ Sizes are in engineer-days. The total is about 31 engineer-days: roughly 3 weeks
 
 - `Dossier(ctx, store, run, target)` builds a judge's input from stored artifacts only: the sections and caps in the decisions table, in a fixed order, each with a heading, and a note when a section was cut naming the artifact that holds it all.
 - The condensed transcript reads Claude Code stream-json: assistant text in full, each tool call as name, arguments and result cut to 2 KB, and the final result line. Unknown event types are skipped.
-- The diff of an attempt comes from its starting and resulting bundles (an M1 run: `final.bundle` against `Bases`), computed in a git helper container with no network and no token. A task-scope dossier uses the run's first and final bundles and lists every stage's result.
+- The diff of an attempt comes from its starting and resulting bundles (an M1 run: `final.bundle` against `Bases`), computed in a git helper container with no network and no token. A task-scope dossier uses the run's first and final bundles and lists every stage's result. *(Changed at implementation: stage bundles are thin, cut against the base, so two bundles cannot be diffed without fetching the base from GitHub. Instead the commit step, which already has the full history, writes each attempt's own diff as `NNN-<stage>.diff`. Runs recorded before M3, the whole run and M1 runs use the stored `changes.patch`, which is cumulative from the base; an M2 attempt's dossier says so.)*
 - Every dossier passes through the redactor before it is stored as a judge artifact.
 
 **Done when:** golden tests cover an inline stage attempt, a child attempt, a nested-scope stage, a task-scope run, an M1 run, each cap, and a transcript with an unknown event type.

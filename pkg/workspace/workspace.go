@@ -34,6 +34,7 @@ const (
 	SetupMarker   = StateRoot + "/setup-done"
 	bundleDir     = StateRoot + "/bundles"
 	patchDir      = StateRoot + "/patches"
+	diffDir       = StateRoot + "/diffs"
 	restoreDir    = StateRoot + "/restore"
 )
 

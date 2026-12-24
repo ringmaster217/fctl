@@ -30,6 +30,10 @@ type Change struct {
 	Commits int    // commits in base..head
 	Bundle  []byte // git bundle of base..head, refs/fctl/runs/<id>/final; nil when unchanged
 	Patch   []byte // git format-patch --stdout base..head; nil when unchanged
+	// Diff is git diff from the attempt's starting commit (CommitRequest.From,
+	// or the base) to head: what this attempt changed. Nil when it changed
+	// nothing.
+	Diff []byte
 }
 
 // CommitRequest describes the commit and bundle step.
@@ -41,6 +45,10 @@ type CommitRequest struct {
 	Image    string // "" means HelperImage
 	Platform string
 	Log      io.Writer
+	// From is the commit each repository (by directory) started this
+	// attempt at, for Change.Diff; a repository not listed started at its
+	// base.
+	From map[string]string
 }
 
 // Commit runs a git helper container on the workspace after the agent's
@@ -103,6 +111,10 @@ func Commit(ctx context.Context, b sandbox.Backend, req CommitRequest) ([]Change
 	if err != nil {
 		return nil, err
 	}
+	diffs, err := copyOutAll(ctx, sb, diffDir)
+	if err != nil {
+		return nil, err
+	}
 	for i := range changes {
 		c := &changes[i]
 		if !c.Changed {
@@ -110,6 +122,7 @@ func Commit(ctx context.Context, b sandbox.Backend, req CommitRequest) ([]Change
 		}
 		c.Bundle = files[c.Dir+".bundle"]
 		c.Patch = patches[c.Dir+".patch"]
+		c.Diff = diffs[c.Dir+".diff"]
 		if c.Bundle == nil {
 			return nil, fmt.Errorf("commit container wrote no bundle for %s", c.Repo)
 		}
@@ -149,13 +162,18 @@ func commitScript(req CommitRequest) string {
 	var b strings.Builder
 	ref := FinalRef(req.RunID)
 	fmt.Fprintf(&b, `set -eu
-mkdir -p %s %s
-rm -f %s/* %s/*
+mkdir -p %s %s %s
+rm -f %s/* %s/* %s/*
 gc() { git -c core.hooksPath=/dev/null -c user.name=%s -c user.email=%s -c commit.gpgsign=false "$@"; }
-`, bundleDir, patchDir, bundleDir, patchDir, shq(req.Identity.Name), shq(req.Identity.Email))
+`, bundleDir, patchDir, diffDir, bundleDir, patchDir, diffDir, shq(req.Identity.Name), shq(req.Identity.Email))
 	for _, base := range req.Bases {
 		d := shq(WorkspaceRoot + "/" + base.Dir)
 		bs := shq(base.SHA)
+		from := base.SHA
+		if f := req.From[base.Dir]; f != "" {
+			from = f
+		}
+		fs := shq(from)
 		fmt.Fprintf(&b, `cd %s
 gc add -A
 if ! gc diff --cached --quiet; then
@@ -168,6 +186,7 @@ if [ "$head" != %s ]; then
   n=$(gc rev-list --count %s..HEAD)
   gc bundle create -q %s %s ^%s
   gc format-patch -q --stdout %s..HEAD > %s
+  if [ "$head" != %s ]; then gc diff --no-ext-diff --no-textconv %s HEAD > %s || true; fi
   echo "FCTL-CHANGE %s changed $head $n $branch"
 else
   echo "FCTL-CHANGE %s unchanged $head 0 $branch"
@@ -177,6 +196,7 @@ fi
 			shq(ref), bs, bs,
 			shq(bundleDir+"/"+base.Dir+".bundle"), shq(ref), bs,
 			bs, shq(patchDir+"/"+base.Dir+".patch"),
+			fs, fs, shq(diffDir+"/"+base.Dir+".diff"),
 			base.Dir, base.Dir)
 	}
 	return b.String()

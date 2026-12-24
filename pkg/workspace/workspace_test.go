@@ -14,6 +14,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/sandbox/fake"
+	"github.com/ringmaster217/fctl/pkg/store"
 )
 
 var ctx = context.Background()
@@ -225,6 +226,38 @@ func TestCommitUncommittedWork(t *testing.T) {
 	}
 	if !bytes.Contains(c.Patch, []byte("Subject: [PATCH 1/2] fix test")) {
 		t.Errorf("patch:\n%s", c.Patch)
+	}
+}
+
+// TestCommitDiffFrom checks Change.Diff: the attempt's own changes, from
+// the commit it started at (CommitRequest.From) rather than the base.
+func TestCommitDiffFrom(t *testing.T) {
+	e := newEnv(t, "0abcdefghjkmnpqa")
+	first := cloneAndWork(t, e, `echo one > one.txt && git add one.txt && git commit -qm one`)[0]
+	if !bytes.Contains(first.Diff, []byte("+one")) {
+		t.Fatalf("first diff (from the base):\n%s", first.Diff)
+	}
+	sb := e.start(t)
+	ident := Identity{Name: "Agent", Email: "agent@example.com"}.Env()
+	if code, err := sb.Exec(ctx, sandbox.ExecRequest{Cmd: []string{"sh", "-c", "echo two > two.txt"}, Env: ident, WorkDir: e.repo.Path()}); err != nil || code != 0 {
+		t.Fatalf("agent: %d %v", code, err)
+	}
+	_ = sb.Remove(ctx)
+	bases := []store.Base{{Repo: e.repo.FullName(), Dir: e.repo.Dir, SHA: first.Base}}
+	changes, err := Commit(ctx, e.b, CommitRequest{RunID: e.runID, Volumes: e.vols, Bases: bases, Identity: Identity{Name: "Dev", Email: "d@example.com"},
+		From: map[string]string{e.repo.Dir: first.Head}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := changes[0]
+	if !bytes.Contains(c.Diff, []byte("+two")) || bytes.Contains(c.Diff, []byte("+one")) || !bytes.Contains(c.Patch, []byte("one.txt")) {
+		t.Errorf("second diff should hold two.txt only:\n%s\npatch:\n%s", c.Diff, c.Patch)
+	}
+	// An attempt that changed nothing since its start has no diff.
+	again, err := Commit(ctx, e.b, CommitRequest{RunID: e.runID, Volumes: e.vols, Bases: bases, Identity: Identity{Name: "Dev", Email: "d@example.com"},
+		From: map[string]string{e.repo.Dir: c.Head}})
+	if err != nil || len(again[0].Diff) != 0 || !again[0].Changed {
+		t.Errorf("unchanged attempt: %+v %v", again[0], err)
 	}
 }
 

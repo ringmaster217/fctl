@@ -485,7 +485,8 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 func (r *run) commit(ctx context.Context, in stageInput, out *stageOutput) error {
 	n, stage := in.n, in.a.Stage
 	bases := r.bases()
-	changes, err := workspace.Commit(ctx, r.e.Backend, workspace.CommitRequest{RunID: r.rec.ID, Volumes: out.ws.vols, Bases: bases, Identity: r.p.ident, Image: r.e.HelperImage})
+	changes, err := workspace.Commit(ctx, r.e.Backend, workspace.CommitRequest{RunID: r.rec.ID, Volumes: out.ws.vols, Bases: bases, Identity: r.p.ident, Image: r.e.HelperImage,
+		From: in.fromHeads})
 	if err != nil {
 		return fail(ReasonCommit, events.PhaseCommit, err)
 	}
@@ -524,6 +525,18 @@ func (r *run) storeBundles(ctx context.Context, n int, stage string, changes []w
 	key := store.ArtifactBundle
 	if !r.p.single {
 		key = store.AttemptArtifact(n, stage, store.KindBundle)
+	}
+	var diff []byte
+	for _, c := range changes {
+		if len(c.Diff) > 0 {
+			if len(changes) > 1 {
+				diff = append(diff, "# "+c.Repo+" ("+c.Dir+")\n"...)
+			}
+			diff = append(diff, c.Diff...)
+		}
+	}
+	if !r.p.single && len(diff) > 0 {
+		r.writeArtifact(ctx, store.AttemptArtifact(n, stage, store.KindDiff), diff)
 	}
 	for _, c := range changes {
 		if !c.Changed {

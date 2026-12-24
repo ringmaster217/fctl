@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
@@ -71,6 +72,12 @@ func TestStageFromBundle(t *testing.T) {
 		if _, err := r.readArtifact(context.Background(), name); err != nil && name != "001-foreman.result.json" {
 			t.Errorf("artifact %s: %v", name, err)
 		}
+	}
+	// Each attempt's own diff: the second holds b.txt only.
+	d1, err1 := r.readArtifact(context.Background(), "001-foreman.diff")
+	d2, err2 := r.readArtifact(context.Background(), "002-foreman.diff")
+	if err1 != nil || err2 != nil || !strings.Contains(string(d1), "+first") || !strings.Contains(string(d2), "+second") || strings.Contains(string(d2), "+first") {
+		t.Errorf("attempt diffs:\n%s\n%s\n(%v %v)", d1, d2, err1, err2)
 	}
 }
 

@@ -215,6 +215,9 @@ const (
 	KindBundle     = "bundle"
 	KindScriptLog  = "script.log"
 	KindPrompt     = "prompt.md"
+	// KindDiff is git diff from the attempt's starting commit to its
+	// result: what the attempt changed (M3; earlier runs have none).
+	KindDiff = "diff"
 )
 
 // maxStageSlug bounds the stage part of an attempt artifact name.
