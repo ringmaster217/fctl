@@ -1,0 +1,2 @@
+fctl: GitHub rejected the token while trying to read acme/widget (401 Bad credentials)
+fctl: hint: The GitHub token is invalid, expired or revoked. Store a new one with `fctl auth github`. See docs/troubleshooting.md#github-token-invalid.

@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/ringmaster217/fctl/pkg/fault"
 )
 
 type route struct {
@@ -153,7 +156,7 @@ func TestCommentOnPullRequest(t *testing.T) {
 		t.Errorf("request %s", (*bodies)[0])
 	}
 	err := g.CommentOnPullRequest(context.Background(), "acme", "widget", 45, "x")
-	if err == nil || !strings.Contains(err.Error(), "Pull requests: write") {
+	if err == nil || !strings.Contains(withHint(err), "Pull requests: write") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -175,15 +178,32 @@ func TestErrorMessages(t *testing.T) {
 			t.Fatalf("%d: no error", tc.status)
 		}
 		for _, w := range tc.want {
-			if !strings.Contains(err.Error(), w) {
+			if !strings.Contains(withHint(err), w) {
 				t.Errorf("%d: %q lacks %q", tc.status, err, w)
 			}
 		}
 	}
 	g, _ := server(t, map[string]route{"GET /repos/acme/widget": {404, "error-404.json"}})
-	if _, err := g.Repo(context.Background(), "acme", "widget"); err == nil || !strings.Contains(err.Error(), "Contents: read") {
+	_, err := g.Repo(context.Background(), "acme", "widget")
+	if f, ok := fault.Of(err); !ok || f.Code != fault.GitHubNotFound || !strings.Contains(f.Hint, "Contents: read") {
 		t.Errorf("repo 404: %v", err)
 	}
+	codes := map[int]string{401: fault.GitHubTokenInvalid, 403: fault.GitHubForbidden, 404: fault.GitHubNotFound}
+	for status, code := range codes {
+		g, _ := server(t, map[string]route{"POST /repos/acme/widget/pulls": {status, fmt.Sprintf("error-%d.json", status)}})
+		_, err := g.CreatePullRequest(context.Background(), NewPR{Owner: "acme", Name: "widget", Head: "x", Base: "main"})
+		if f, ok := fault.Of(err); !ok || f.Code != code {
+			t.Errorf("%d: %v, want code %s", status, err, code)
+		}
+	}
+}
+
+// withHint is an error's message and its hint, as the CLI shows them.
+func withHint(err error) string {
+	if f, ok := fault.Of(err); ok {
+		return err.Error() + " " + f.Hint
+	}
+	return err.Error()
 }
 
 func TestGuardRails(t *testing.T) {

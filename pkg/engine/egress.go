@@ -10,6 +10,7 @@ import (
 
 	"github.com/ringmaster217/fctl/pkg/auth"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
@@ -200,18 +201,22 @@ func (r *run) deniedHosts(n int) []string {
 }
 
 // withDenials adds the hosts the proxy refused during attempt n to a failed
-// stage's error, keeping its reason and phase.
+// stage's error, keeping its reason and phase, and gives the run the hint to
+// allow them.
 func (r *run) withDenials(err error, n int) error {
 	hosts := r.deniedHosts(n)
 	if len(hosts) == 0 || err == nil {
 		return err
 	}
-	note := DenialNote(hosts)
+	note := "the egress proxy denied " + strings.Join(hosts, ", ")
+	wrap := func(err error) error {
+		return fault.New(fault.EgressDenied, denialHint(hosts), fmt.Errorf("%w; %s", err, note))
+	}
 	var se *stepError
 	if errors.As(err, &se) {
-		return &stepError{reason: se.reason, phase: se.phase, err: fmt.Errorf("%w; %s", se.err, note)}
+		return &stepError{reason: se.reason, phase: se.phase, err: wrap(se.err)}
 	}
-	return fmt.Errorf("%w; %s", err, note)
+	return wrap(err)
 }
 
 // judgeEgress saves a sandboxed judge's egress decisions as the artifact

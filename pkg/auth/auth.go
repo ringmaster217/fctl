@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/llm"
@@ -122,6 +123,17 @@ type Check struct {
 	OK      bool   `json:"ok"`
 	Warning bool   `json:"warning,omitempty"` // OK, with something to look at
 	Detail  string `json:"detail"`
+	Hint    string `json:"hint,omitempty"` // what to do about a failure or warning
+	Docs    string `json:"docs,omitempty"` // the docs/troubleshooting.md section
+}
+
+// Fail records err as the check's failure, with its hint when it has one.
+func (c *Check) Fail(err error) {
+	c.OK = false
+	c.Detail = fault.Clean(err.Error())
+	if f, ok := fault.Of(err); ok {
+		c.Hint, c.Docs = f.Hint, fault.Docs(f.Code)
+	}
 }
 
 // Report is every check, in order.
@@ -257,13 +269,13 @@ func (p *Preflight) github(ctx context.Context, req Request) []Check {
 		return nil
 	}
 	if !req.GitHub || p.Forge == nil {
-		c := Check{Name: "GitHub token"}
+		c := Check{Name: "GitHub token", Hint: forge.TokenMissingHint, Docs: fault.Docs(fault.GitHubTokenMissing)}
 		if req.Push {
-			c.Detail = "no GitHub token, and this run's delivery mode pushes; run `fctl auth github` or set GH_TOKEN"
+			c.Detail = "no GitHub token, and this run's delivery mode pushes"
 			return []Check{c}
 		}
 		c.OK, c.Warning = true, true
-		c.Detail = "no GitHub token; cloning works only for public repositories (run `fctl auth github` or set GH_TOKEN)"
+		c.Detail = "no GitHub token; cloning works only for public repositories"
 		return []Check{c}
 	}
 	var out []Check
@@ -271,12 +283,12 @@ func (p *Preflight) github(ctx context.Context, req Request) []Check {
 		c := Check{Name: "GitHub " + r.FullName()}
 		repo, err := p.Forge.Repo(ctx, r.Owner, r.Name)
 		if err != nil {
-			c.Detail = err.Error()
+			c.Fail(err)
 			out = append(out, c)
 			continue
 		}
 		if err := forge.CheckAccess(repo, req.Push); err != nil {
-			c.Detail = err.Error()
+			c.Fail(err)
 			out = append(out, c)
 			continue
 		}

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/ringmaster217/fctl/pkg/fault"
 )
 
 const factoryFile = "factory.yaml"
@@ -33,7 +35,9 @@ func resolveFactoryDir(flag, cwd string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no %s found in %s or any parent directory; pass --factory <dir>", factoryFile, cwd)
+			return "", fault.New(fault.FactoryNotFound,
+				"Run fctl inside a factory directory, pass --factory <dir>, or create a factory with `fctl init`.",
+				fmt.Errorf("no %s found in %s or any parent directory", factoryFile, cwd))
 		}
 		dir = parent
 	}

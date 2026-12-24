@@ -100,16 +100,24 @@ interrupted with Ctrl-C.`,
 
 // run executes fctl with args and returns the process exit code.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	cmd, _ := newRootCmd(stdin, stdout, stderr)
+	cmd, gf := newRootCmd(stdin, stdout, stderr)
 	cmd.SetArgs(args)
-	return finish(cmd.Execute(), stderr)
+	err := cmd.Execute()
+	return finishAs(err, stderr, gf.output == outputJSON)
 }
 
 // finish prints err to stderr unless its details were already reported on
 // stdout, and returns the exit code.
-func finish(err error, stderr io.Writer) int {
+func finish(err error, stderr io.Writer) int { return finishAs(err, stderr, false) }
+
+// finishAs is finish that prints the error as JSON under --output json.
+func finishAs(err error, stderr io.Writer, jsonOut bool) int {
 	if err != nil && !errors.Is(err, errReported) {
-		printError(stderr, err)
+		if jsonOut {
+			printErrorJSON(stderr, err)
+		} else {
+			printError(stderr, err)
+		}
 	}
 	return exitCode(err)
 }

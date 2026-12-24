@@ -17,6 +17,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/auth"
 	"github.com/ringmaster217/fctl/pkg/engine"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
@@ -50,7 +51,7 @@ var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, 
 	b, err := newBackend()
 	if err != nil {
 		_ = st.Close()
-		return nil, nil, failed(fmt.Errorf("connecting to Docker: %w", err))
+		return nil, nil, failed(dockerErr(err))
 	}
 	cleanup := func() {
 		_ = st.Close()
@@ -293,6 +294,9 @@ type runSummary struct {
 	OK     bool        `json:"ok"`
 	Run    *store.Run  `json:"run,omitempty"`
 	Error  string      `json:"error,omitempty"`
+	Reason string      `json:"reason,omitempty"` // a failed run's reason, or an environment error's code
+	Hint   string      `json:"hint,omitempty"`
+	Docs   string      `json:"docs,omitempty"`
 	Checks auth.Report `json:"checks,omitempty"`
 }
 
@@ -304,7 +308,13 @@ func runResult(gf *globalFlags, stdout, stderr io.Writer, rec *store.Run, err er
 	if jsonOut {
 		s := runSummary{V: events.Version, Type: "run.summary", OK: err == nil, Run: rec}
 		if err != nil {
-			s.Error = err.Error()
+			s.Error = fault.Clean(err.Error())
+			if f, ok := fault.Of(err); ok {
+				s.Reason, s.Hint, s.Docs = f.Code, f.Hint, fault.Docs(f.Code)
+			} else if rec != nil && rec.Reason != "" {
+				fillHint(rec)
+				s.Reason, s.Hint, s.Docs = rec.Reason, rec.Hint, rec.Docs
+			}
 		}
 		if errors.As(err, &pe) {
 			s.Checks = pe.Report
@@ -355,6 +365,9 @@ func runResult(gf *globalFlags, stdout, stderr io.Writer, rec *store.Run, err er
 	if !jsonOut {
 		writeOutcome(stdout, rec)
 		_, _ = fmt.Fprintf(stderr, "fctl: run %s failed (%s): %s\n", events.ShortID(rec.ID), rec.Reason, rec.Error)
+		if h := runHintLine(rec); h != "" {
+			_, _ = fmt.Fprintf(stderr, "fctl: hint: %s\n", h)
+		}
 		_, _ = fmt.Fprintf(stderr, "fctl: see `fctl runs show %s` and `fctl runs logs %s`\n", events.ShortID(rec.ID), events.ShortID(rec.ID))
 	}
 	return failed(errReported)

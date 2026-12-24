@@ -77,7 +77,7 @@ var scoreJudge = func(_ context.Context, gf *globalFlags, lf *loadedFactory, st 
 	}
 	b, err := newBackend()
 	if err != nil {
-		return nil, nil, failed(fmt.Errorf("connecting to Docker: %w", err))
+		return nil, nil, failed(dockerErr(err))
 	}
 	reg := harness.NewRegistry()
 	if err := reg.Register(hcc.New()); err != nil {

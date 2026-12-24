@@ -27,6 +27,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
 	"github.com/ringmaster217/fctl/pkg/deliver"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
@@ -421,7 +422,13 @@ func (r *run) redact(rec *store.Run, err error) (*store.Run, error) {
 		rec = &c
 	}
 	if err != nil {
-		err = &maskedError{msg: r.masker.String(err.Error()), err: err}
+		masked := &maskedError{msg: r.masker.String(err.Error()), err: err}
+		err = masked
+		// A hint can name what the run touched (a denied host), so the
+		// one fault.Of finds first is masked too.
+		if f, ok := fault.Of(masked.err); ok {
+			err = &fault.Error{Code: f.Code, Hint: r.masker.String(f.Hint), Err: masked}
+		}
 	}
 	return rec, err
 }
@@ -474,6 +481,13 @@ func (e *Engine) finish(parent, ctx context.Context, r *run, err error) {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				rec.Reason = ReasonTimeout
 			}
+		}
+	}
+	if err != nil {
+		rec.Error = fault.Clean(rec.Error)
+		rec.Hint, rec.Docs = RunHint(rec, err)
+		if _, ok := fault.Of(err); !ok && rec.Reason == ReasonSetup && r.p != nil && r.p.hasPolicy() {
+			rec.Hint = proxyHint
 		}
 	}
 	if err != nil && rec.Phase != "" {

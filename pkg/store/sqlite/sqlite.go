@@ -24,6 +24,7 @@ import (
 
 	"github.com/ringmaster217/fctl/internal/fsperm"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/store"
 )
@@ -76,6 +77,11 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	s := &Store{dir: dir, db: db, maskers: map[string]*secrets.Masker{}, locks: map[string]*os.File{}}
 	if err := s.migrate(ctx); err != nil {
 		_ = db.Close()
+		if strings.Contains(err.Error(), "database is locked") || strings.Contains(err.Error(), "SQLITE_BUSY") {
+			return nil, fault.New(fault.StateLocked,
+				"Another fctl process is writing to "+dir+". Wait for it to finish; if none is running, check that nothing else has "+DBFile+" open.",
+				fmt.Errorf("the state directory %s is locked: %w", dir, err))
+		}
 		return nil, err
 	}
 	return s, nil

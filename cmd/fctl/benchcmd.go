@@ -113,7 +113,7 @@ func foremanModel(ctx context.Context, gf *globalFlags, lf *loadedFactory) (llm.
 	}
 	b, err := newBackend()
 	if err != nil {
-		return nil, "", nil, failed(fmt.Errorf("connecting to Docker: %w", err))
+		return nil, "", nil, failed(dockerErr(err))
 	}
 	runID := events.NewRunID(now())
 	cleanup := func() {

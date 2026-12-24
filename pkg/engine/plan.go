@@ -14,6 +14,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/deliver"
 	"github.com/ringmaster217/fctl/pkg/diag"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
@@ -446,7 +447,7 @@ func (e *Engine) targetPR(ctx context.Context, p *plan) error {
 	}
 	p.mode.PR = ref
 	if e.Forge == nil {
-		return fmt.Errorf("--deliver update-pr needs a GitHub token (fctl auth github or GH_TOKEN)")
+		return fault.New(fault.GitHubTokenMissing, forge.TokenMissingHint, errors.New("--deliver update-pr needs a GitHub token"))
 	}
 	repo, err := e.Forge.Repo(ctx, ref.Owner, ref.Name)
 	if err != nil {

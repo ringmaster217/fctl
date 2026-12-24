@@ -118,6 +118,21 @@ func TestDenyAllWorker(t *testing.T) {
 	e.noLeftovers()
 }
 
+// TestSetupFailureUnderPolicyNoDenial: a setup failure under a policy with
+// nothing denied hints that the tool may ignore the proxy.
+func TestSetupFailureUnderPolicyNoDenial(t *testing.T) {
+	runner := strings.Replace(runnerYAML, "echo installing", "echo offline >&2; exit 7", 1)
+	e := egressEnv(t, map[string]string{"workers/foreman/worker.md": policyWorker, "runners/linux.yaml": runner})
+	e.harness.Script = fix()
+	rec, _, err := e.run(TaskRequest{})
+	if err == nil || rec.Reason != ReasonSetup {
+		t.Fatalf("%v %+v", err, rec)
+	}
+	if rec.Hint != proxyHint || rec.Docs != "docs/troubleshooting.md#setup-failed" {
+		t.Errorf("hint %q, docs %q", rec.Hint, rec.Docs)
+	}
+}
+
 func TestAllowlistedWorkerSetupDenial(t *testing.T) {
 	runner := strings.Replace(runnerYAML, "echo installing", "echo fetching pypi.org >&2; exit 7", 1)
 	e := egressEnv(t, map[string]string{"workers/foreman/worker.md": policyWorker, "runners/linux.yaml": runner})
@@ -127,8 +142,12 @@ func TestAllowlistedWorkerSetupDenial(t *testing.T) {
 	if err == nil || rec.Reason != ReasonSetup {
 		t.Fatalf("%v %+v", err, rec)
 	}
-	if !strings.Contains(rec.Error, "the egress proxy denied pypi.org, which is not in networkPolicy.allowedHosts") || !strings.Contains(rec.Error, "exited 7") {
+	if !strings.Contains(rec.Error, "the egress proxy denied pypi.org") || !strings.Contains(rec.Error, "exited 7") {
 		t.Errorf("error %q", rec.Error)
+	}
+	// The advice is the run's hint, not part of the cause (T82).
+	if !strings.Contains(rec.Hint, "If the stage needs pypi.org, add it to networkPolicy.allowedHosts") || rec.Docs != "docs/troubleshooting.md#egress-denied" {
+		t.Errorf("hint %q, docs %q", rec.Hint, rec.Docs)
 	}
 	agents := egressSpecs(e)[sandbox.RoleAgent]
 	if len(agents) != 1 || !slices.Equal(agents[0].Policy.Effective(), []string{"api.anthropic.com", "registry.npmjs.org"}) {

@@ -233,6 +233,7 @@ shows an earlier pass and --all-passes shows every one.`,
 			if err != nil {
 				return err
 			}
+			fillHint(r)
 			evs, err := st.Events(ctx, r.ID, 0)
 			if err != nil {
 				return err
@@ -378,6 +379,11 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 	}
 	if r.Error != "" {
 		row("Error:", oneLine(r.Error, 300))
+	}
+	if r.Status == store.StatusFailed || r.Status == store.StatusCancelled {
+		if h := runHintLine(r); h != "" {
+			row("Hint:", h)
+		}
 	}
 	if r.KeepSandbox {
 		row("Sandbox:", "volumes kept (--keep-sandbox)")

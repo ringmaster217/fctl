@@ -181,6 +181,21 @@ below), or
 next `fctl run`). A run thrown away with `fctl runs cancel` is `cancelled` with
 reason `cancelled-by-user`.
 
+A failed run prints three things: what failed (the run and its reason), the
+cause in one line, and a hint that ends in a link to the reason's section of
+[troubleshooting.md](troubleshooting.md):
+
+```text
+fctl: run 0bcdefg failed (rate-limited): the harness hit a rate limit: Claude Code was rate limited
+fctl: hint: Your Claude seat hit its usage limit. Wait for it to reset, then continue with `fctl runs resume 0bcdefg`. See docs/troubleshooting.md#rate-limited.
+```
+
+When the cause is a problem with the environment, such as Docker running out
+of disk or a GitHub token missing a permission, the hint is about that
+problem, and the link goes to its section instead. The run record keeps both
+as `hint` and `docs`. They appear in `fctl runs show` and in the `--output
+json` summary, next to `reason` and `error`.
+
 ## Secrets in a diff
 
 Before fctl pushes, it checks the changes for the secret values the run handed

@@ -1,0 +1,2 @@
+fctl: GitHub refused to open a pull request on acme/widget (403 Resource not accessible by personal access token)
+fctl: hint: Give the token Pull requests: write on acme/widget, then check with `fctl auth check`. See docs/troubleshooting.md#github-forbidden.

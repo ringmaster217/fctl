@@ -46,7 +46,9 @@ func fillStore(t *testing.T) string {
 
 	bad := &store.Run{ID: failedRunID, Factory: "widget factory", FactoryDir: "/src/widget-factory", Task: "Upgrade the build\nto Node 24",
 		TaskSource: "file task.md", Worker: "builder", Mode: "local", ModeSource: "--deliver", Status: store.StatusFailed, Reason: "setup-failed",
-		Error: "setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHosts", Phase: "setup", StartedAt: start.Add(time.Hour), EndedAt: start.Add(time.Hour + 21*time.Second)}
+		Error: "setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org",
+		Hint:  "If the stage needs registry.npmjs.org, add it to networkPolicy.allowedHosts, on the worker or the factory. docs/network.md lists the hosts common toolchains need.",
+		Docs:  "docs/troubleshooting.md#egress-denied", Phase: "setup", StartedAt: start.Add(time.Hour), EndedAt: start.Add(time.Hour + 21*time.Second)}
 	ph := func(t events.Type, p events.Phase, e string) events.Event {
 		return events.Event{Type: t, Data: events.PhaseData{Phase: p, Error: e}}
 	}

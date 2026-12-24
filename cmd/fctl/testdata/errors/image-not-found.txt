@@ -1,0 +1,2 @@
+fctl: pulling image ghcr.io/acme/runner:nope: manifest unknown
+fctl: hint: Check the image reference ghcr.io/acme/runner:nope in the runner's platform settings: the name, and a tag or digest that exists in its registry. See docs/troubleshooting.md#image-not-found.

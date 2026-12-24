@@ -1,0 +1,1 @@
+{"error":"pulling image ghcr.io/acme/private: unauthorized","reason":"image-pull-unauthorized","hint":"Check the image name. If the registry is private, log in with `docker login \u003cregistry\u003e` or set registryCredentialSecretName in the runner's platform settings.","docs":"docs/troubleshooting.md#image-pull-unauthorized"}

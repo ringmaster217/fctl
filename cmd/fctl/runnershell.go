@@ -182,7 +182,7 @@ func runnerShell(cmd *cobra.Command, gf *globalFlags, sf shellFlags, runnerName 
 
 	b, err := newBackend()
 	if err != nil {
-		return failed(fmt.Errorf("connecting to Docker: %w", err))
+		return failed(dockerErr(err))
 	}
 	if c, ok := b.(io.Closer); ok {
 		defer func() { _ = c.Close() }()
@@ -270,7 +270,7 @@ func runnerShell(cmd *cobra.Command, gf *globalFlags, sf shellFlags, runnerName 
 	if inTTY && outTTY {
 		state, err := term.MakeRaw(inFd)
 		if err != nil {
-			return failed(fmt.Errorf("terminal: %w", err))
+			return failed(fmt.Errorf("could not put the terminal in raw mode: %w", err))
 		}
 		defer func() { _ = term.Restore(inFd, state) }()
 		resize := make(chan sandbox.Size, 1)

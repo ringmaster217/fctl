@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/store"
 )
 
@@ -63,6 +64,7 @@ func (e *Engine) Cancel(ctx context.Context, runID string) (*store.Run, error) {
 		return rec, nil // it finished before it saw the signal
 	}
 	rec.Status, rec.Reason, rec.Gate = store.StatusCancelled, ReasonCancelledByUser, ""
+	rec.Hint, rec.Docs = ReasonHint(ReasonCancelledByUser, rec.ID), fault.Docs(ReasonCancelledByUser)
 	if rec.Error == "" {
 		rec.Error = "cancelled with fctl runs cancel"
 	}

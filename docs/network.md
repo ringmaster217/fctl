@@ -163,13 +163,17 @@ cannot connect under a policy.
 
 ## Debugging denials
 
-When a stage fails under a policy, its error names the hosts the proxy denied:
+When a stage fails under a policy, its error names the hosts the proxy
+denied, and the run's hint says how to allow them
+([troubleshooting.md](troubleshooting.md#egress-denied)):
 
 ```text
-setup failed: npm ci exited with code 1
-  cause: the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHosts
-  hint: add registry.npmjs.org to the worker's networkPolicy.allowedHosts; see docs/troubleshooting.md#setup-failed
+fctl: run 0bcdefg failed (setup-failed): setup command 1 (npm ci) exited 1; last output: …; the egress proxy denied registry.npmjs.org
+fctl: hint: If the stage needs registry.npmjs.org, add it to networkPolicy.allowedHosts, on the worker or the factory. docs/network.md lists the hosts common toolchains need. See docs/troubleshooting.md#egress-denied.
 ```
+
+A setup failure under a policy with no denial logged gets a different hint:
+the tool may ignore `HTTPS_PROXY` (below).
 
 - `fctl runs show <id>` lists, for each stage attempt, the policy, the counts
   of allowed and denied requests, and each denied host with its count.

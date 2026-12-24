@@ -1,0 +1,1 @@
+{"error":"GitHub rejected the token while trying to read acme/widget (401 Bad credentials)","reason":"github-token-invalid","hint":"The GitHub token is invalid, expired or revoked. Store a new one with `fctl auth github`.","docs":"docs/troubleshooting.md#github-token-invalid"}

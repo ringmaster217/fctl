@@ -6,12 +6,13 @@ Delivery:  local (from --deliver)
 Started:   2026-12-21 11:00:00, took 21s
 Usage:     0 tokens (0 in, 0 out, 0 cache read, 0 cache write), $0.0000, 0 turns
 Reason:    setup-failed
-Error:     setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHosts
+Error:     setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org
+Hint:      If the stage needs registry.npmjs.org, add it to networkPolicy.allowedHosts, on the worker or the factory. docs/network.md lists the hosts common toolchains need. See docs/troubleshooting.md#egress-denied.
 
 Phases:
   preflight  3s
   clone      3s
-  setup      9s  failed: setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org, which is not in networkPolicy.allowedHos…
+  setup      9s  failed: setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org
 
 Egress:
   agent: policy 5c0ffee1d00d, from workers/builder/worker.md:3:1 (worker builder); 3 requests, 2 denied

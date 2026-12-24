@@ -34,6 +34,7 @@ import (
 	"github.com/moby/moby/client"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	egressimg "github.com/ringmaster217/fctl/pkg/sandbox/egress"
 )
@@ -68,7 +69,10 @@ func (b *Backend) Close() error { return b.cli.Close() }
 // Ping checks that the daemon answers.
 func (b *Backend) Ping(ctx context.Context) error {
 	if _, err := b.cli.Ping(ctx, client.PingOptions{}); err != nil {
-		return fmt.Errorf("docker is not reachable (is the daemon running and can you use its socket?): %w", err)
+		if c := Classify(err); isFault(c) {
+			return c
+		}
+		return fault.New(fault.DockerUnreachable, unreachableHint, fmt.Errorf("the Docker daemon is not reachable: %w", err))
 	}
 	return nil
 }
@@ -86,6 +90,10 @@ func platform(p string) (*ocispec.Platform, error) {
 
 // EnsureImage implements sandbox.Backend.
 func (b *Backend) EnsureImage(ctx context.Context, img sandbox.Image) error {
+	return ClassifyPull(b.ensureImage(ctx, img), img.Ref, img.Platform)
+}
+
+func (b *Backend) ensureImage(ctx context.Context, img sandbox.Image) error {
 	plat, err := platform(img.Platform)
 	if err != nil {
 		return err
@@ -138,6 +146,10 @@ func labels(runID, role string) map[string]string {
 // CreateVolume implements sandbox.Backend. Ownership of the volume's root is
 // set when a container first mounts it (see chownMounts).
 func (b *Backend) CreateVolume(ctx context.Context, v sandbox.Volume) error {
+	return Classify(b.createVolume(ctx, v))
+}
+
+func (b *Backend) createVolume(ctx context.Context, v sandbox.Volume) error {
 	l := labels(v.RunID, "")
 	if v.Keep {
 		l[sandbox.LabelKeep] = "true"
@@ -311,6 +323,11 @@ func orDiscard(w io.Writer) io.Writer {
 
 // RunOnce implements sandbox.Backend.
 func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Streams) (int, error) {
+	code, err := b.runOnce(ctx, spec, s)
+	return code, Classify(err)
+}
+
+func (b *Backend) runOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Streams) (int, error) {
 	if len(spec.Cmd) == 0 {
 		return -1, errors.New("docker: RunOnce needs a command")
 	}
@@ -365,6 +382,11 @@ func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Stre
 
 // Start implements sandbox.Backend.
 func (b *Backend) Start(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
+	sb, err := b.start(ctx, spec)
+	return sb, Classify(err)
+}
+
+func (b *Backend) start(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
 	c, err := b.create(ctx, spec, keepalive, false)
 	if err != nil {
 		return nil, err
@@ -424,6 +446,11 @@ type box struct {
 func (x *box) ID() string { return x.id }
 
 func (x *box) Exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
+	code, err := x.exec(ctx, req)
+	return code, Classify(err)
+}
+
+func (x *box) exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
 	if len(req.Cmd) == 0 {
 		return -1, errors.New("docker: Exec needs a command")
 	}
@@ -549,7 +576,7 @@ func (x *box) killExec(mark string) {
 
 func (x *box) CopyIn(ctx context.Context, dir string, r io.Reader) error {
 	if _, err := x.b.cli.CopyToContainer(ctx, x.id, client.CopyToContainerOptions{DestinationPath: dir, Content: r}); err != nil {
-		return fmt.Errorf("copying into %s: %w", dir, err)
+		return Classify(fmt.Errorf("copying into %s: %w", dir, err))
 	}
 	return nil
 }

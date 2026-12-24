@@ -1,0 +1,2 @@
+fctl: no factory.yaml found in /nonexistent-fctl-test/home/me or any parent directory
+fctl: hint: Run fctl inside a factory directory, pass --factory <dir>, or create a factory with `fctl init`. See docs/troubleshooting.md#factory-not-found.

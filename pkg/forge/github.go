@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/go-github/v93/github"
+
+	"github.com/ringmaster217/fctl/pkg/fault"
 )
 
 // GitHub implements Forge with the GitHub REST API.
@@ -50,9 +52,22 @@ func NewGitHub(token string, opts GitHubOptions) (*GitHub, error) {
 	return &GitHub{c: c}, nil
 }
 
-// apiError turns a GitHub error into one that names the repository and, for
+// TokenInvalidHint is the hint for a token GitHub rejects.
+const TokenInvalidHint = "The GitHub token is invalid, expired or revoked. Store a new one with `fctl auth github`."
+
+// TokenMissingHint is the hint for a run that needs a GitHub token and has
+// none.
+const TokenMissingHint = "Store a GitHub token with `fctl auth github`, or set GH_TOKEN."
+
+// NotFoundHint is the hint for a 404 from GitHub, which means either a
+// wrong name or a token that cannot see the repository.
+func NotFoundHint(repo, need string) string {
+	return fmt.Sprintf("Check that %s is spelled right in the factory. If it is, the token cannot see it: give the token %s on it (a fine-grained token must list the repository).", repo, need)
+}
+
+// APIError turns a GitHub error into one that names the repository and, for
 // 401, 403 and 404, what is wrong with the token.
-func apiError(err error, repo, action, need string) error {
+func APIError(err error, repo, action, need string) error {
 	var er *github.ErrorResponse
 	if !errors.As(err, &er) || er.Response == nil {
 		return fmt.Errorf("GitHub: %s %s: %w", action, repo, err)
@@ -60,11 +75,14 @@ func apiError(err error, repo, action, need string) error {
 	msg := er.Message
 	switch er.Response.StatusCode {
 	case http.StatusUnauthorized:
-		return fmt.Errorf("GitHub rejected the token while trying to %s %s (401 %s): it is invalid, expired or revoked; store a new one with `fctl auth github`", action, repo, msg)
+		return fault.New(fault.GitHubTokenInvalid, TokenInvalidHint,
+			fmt.Errorf("GitHub rejected the token while trying to %s %s (401 %s)", action, repo, msg))
 	case http.StatusForbidden:
-		return fmt.Errorf("GitHub refused to %s %s (403 %s): the token needs %s on this repository", action, repo, msg, need)
+		return fault.New(fault.GitHubForbidden, fmt.Sprintf("Give the token %s on %s, then check with `fctl auth check`.", need, repo),
+			fmt.Errorf("GitHub refused to %s %s (403 %s)", action, repo, msg))
 	case http.StatusNotFound:
-		return fmt.Errorf("GitHub could not %s %s (404): the repository or object does not exist, or the token cannot see it (it needs %s)", action, repo, need)
+		return fault.New(fault.GitHubNotFound, NotFoundHint(repo, need),
+			fmt.Errorf("GitHub could not %s %s (404): it does not exist, or the token cannot see it", action, repo))
 	case http.StatusUnprocessableEntity:
 		var details []string
 		for _, e := range er.Errors {
@@ -86,7 +104,7 @@ func apiError(err error, repo, action, need string) error {
 func (g *GitHub) Repo(ctx context.Context, owner, name string) (Repo, error) {
 	r, _, err := g.c.Repositories.Get(ctx, owner, name)
 	if err != nil {
-		return Repo{}, apiError(err, owner+"/"+name, "read", "Metadata: read and Contents: read")
+		return Repo{}, APIError(err, owner+"/"+name, "read", "Metadata: read and Contents: read")
 	}
 	out := Repo{
 		Owner:         r.GetOwner().GetLogin(),
@@ -115,7 +133,7 @@ func (g *GitHub) Repo(ctx context.Context, owner, name string) (Repo, error) {
 func (g *GitHub) BranchSHA(ctx context.Context, owner, name, branch string) (string, error) {
 	b, _, err := g.c.Repositories.GetBranch(ctx, owner, name, branch, 1)
 	if err != nil {
-		return "", apiError(err, owner+"/"+name, "read branch "+branch+" of", "Contents: read")
+		return "", APIError(err, owner+"/"+name, "read branch "+branch+" of", "Contents: read")
 	}
 	return b.GetCommit().GetSHA(), nil
 }
@@ -143,7 +161,7 @@ func toPR(p *github.PullRequest) PR {
 func (g *GitHub) PullRequest(ctx context.Context, owner, name string, number int) (PR, error) {
 	p, _, err := g.c.PullRequests.Get(ctx, owner, name, number)
 	if err != nil {
-		return PR{}, apiError(err, owner+"/"+name, fmt.Sprintf("read pull request #%d of", number), "Pull requests: read")
+		return PR{}, APIError(err, owner+"/"+name, fmt.Sprintf("read pull request #%d of", number), "Pull requests: read")
 	}
 	return toPR(p), nil
 }
@@ -152,7 +170,7 @@ func (g *GitHub) PullRequest(ctx context.Context, owner, name string, number int
 func (g *GitHub) OpenPullRequestFor(ctx context.Context, owner, name, branch string) (PR, bool, error) {
 	ps, _, err := g.c.PullRequests.List(ctx, owner, name, &github.PullRequestListOptions{State: "open", Head: owner + ":" + branch})
 	if err != nil {
-		return PR{}, false, apiError(err, owner+"/"+name, "list pull requests of", "Pull requests: read")
+		return PR{}, false, APIError(err, owner+"/"+name, "list pull requests of", "Pull requests: read")
 	}
 	if len(ps) == 0 {
 		return PR{}, false, nil
@@ -170,7 +188,7 @@ func (g *GitHub) CreatePullRequest(ctx context.Context, pr NewPR) (PR, error) {
 		Draft: new(pr.Draft),
 	})
 	if err != nil {
-		return PR{}, apiError(err, pr.Owner+"/"+pr.Name, "open a pull request on", "Pull requests: write")
+		return PR{}, APIError(err, pr.Owner+"/"+pr.Name, "open a pull request on", "Pull requests: write")
 	}
 	return toPR(p), nil
 }
@@ -179,7 +197,7 @@ func (g *GitHub) CreatePullRequest(ctx context.Context, pr NewPR) (PR, error) {
 func (g *GitHub) CommentOnPullRequest(ctx context.Context, owner, name string, number int, body string) error {
 	_, _, err := g.c.Issues.CreateComment(ctx, owner, name, number, github.IssueCommentRequest{Body: body})
 	if err != nil {
-		return apiError(err, owner+"/"+name, fmt.Sprintf("comment on pull request #%d of", number), "Pull requests: write")
+		return APIError(err, owner+"/"+name, fmt.Sprintf("comment on pull request #%d of", number), "Pull requests: write")
 	}
 	return nil
 }
@@ -188,7 +206,7 @@ func (g *GitHub) CommentOnPullRequest(ctx context.Context, owner, name string, n
 func (g *GitHub) EditPullRequestBody(ctx context.Context, owner, name string, number int, body string) error {
 	_, _, err := g.c.PullRequests.Edit(ctx, owner, name, number, &github.PullRequest{Body: new(body)})
 	if err != nil {
-		return apiError(err, owner+"/"+name, fmt.Sprintf("edit pull request #%d of", number), "Pull requests: write")
+		return APIError(err, owner+"/"+name, fmt.Sprintf("edit pull request #%d of", number), "Pull requests: write")
 	}
 	return nil
 }

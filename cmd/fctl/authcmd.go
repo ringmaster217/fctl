@@ -315,6 +315,9 @@ func writeReport(w io.Writer, r auth.Report) {
 			mark = "warn"
 		}
 		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\n", mark, c.Name, c.Detail)
+		if (!c.OK || c.Warning) && (c.Hint != "" || c.Docs != "") {
+			_, _ = fmt.Fprintf(tw, "\t\thint: %s\n", hintLine(c.Hint, c.Docs))
+		}
 	}
 	_ = tw.Flush()
 }
@@ -405,7 +408,7 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 	pc.preflight = &auth.Preflight{Forge: fg, Secrets: chain, Now: now, Model: func(ctx context.Context, token string) (llm.Completer, error) {
 		b, err := newBackend()
 		if err != nil {
-			return nil, fmt.Errorf("connecting to Docker: %w", err)
+			return nil, dockerErr(err)
 		}
 		runID := events.NewRunID(now())
 		pc.closers = append(pc.closers, func() {

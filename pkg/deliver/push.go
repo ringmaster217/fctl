@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/workspace"
@@ -94,18 +95,33 @@ func (d *Deliverer) push(ctx context.Context, req Request, c workspace.Change, r
 	if err != nil {
 		return fmt.Errorf("push container: %w", err)
 	}
-	text := lastLines(out.String(), 15)
-	switch {
-	case code == 0:
+	if code == 0 {
 		return nil
+	}
+	return PushError(repo, branch, c, code, lastLines(out.String(), 15), update)
+}
+
+// PushError explains a push container that exited code with output text.
+func PushError(repo forge.Repo, branch string, c workspace.Change, code int, text string, update bool) error {
+	switch {
 	case code == exitNoCommit:
 		return fmt.Errorf("the run's final commit %s is missing from %s's workspace", c.Head[:12], c.Repo)
+	case protected(text):
+		return fault.New(fault.BranchProtected,
+			fmt.Sprintf("A branch protection rule or ruleset on %s refused the push to %s. Exempt fctl's branches from the rule, or deliver with --deliver local and push the patch yourself.", repo.FullName(), branch),
+			fmt.Errorf("%s refused the push to %s:\n%s", repo.FullName(), branch, text))
 	case rejected(text) && update:
 		return fmt.Errorf("%s's branch %s has commits the run did not start from; fctl never force-pushes, so it did not update the pull request (the run's commits are kept with the run):\n%s", repo.FullName(), branch, text)
 	case rejected(text):
 		return fmt.Errorf("the branch %s already exists in %s with other commits; fctl never force-pushes:\n%s", branch, repo.FullName(), text)
 	}
 	return fmt.Errorf("pushing %s to %s failed (exit %d):\n%s", branch, repo.FullName(), code, text)
+}
+
+// protected reports whether git's output is GitHub refusing a push for a
+// branch protection rule (GH006) or a ruleset (GH013).
+func protected(s string) bool {
+	return strings.Contains(s, "GH006") || strings.Contains(s, "GH013") || strings.Contains(s, "protected branch hook declined")
 }
 
 func rejected(s string) bool {

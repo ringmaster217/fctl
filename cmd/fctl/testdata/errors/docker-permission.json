@@ -1,0 +1,1 @@
+{"error":"permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock","reason":"docker-permission","hint":"Your user cannot use the Docker socket. Add it to the docker group (`sudo usermod -aG docker $USER`, then log in again), or set DOCKER_HOST to a daemon you can use.","docs":"docs/troubleshooting.md#docker-permission"}

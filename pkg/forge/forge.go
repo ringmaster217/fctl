@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/ringmaster217/fctl/pkg/fault"
 )
 
 // Permissions is what the token may do on a repository.
@@ -137,10 +139,12 @@ func CheckUpdatePR(repo Repo, pr PR) error {
 // cannot read repo, or cannot push to it and push is needed.
 func CheckAccess(repo Repo, push bool) error {
 	if !repo.Permissions.Pull {
-		return fmt.Errorf("the GitHub token cannot read %s: give it Contents: read on this repository", repo.FullName())
+		return fault.New(fault.GitHubForbidden, "Give the token Contents: read on "+repo.FullName()+", then check with `fctl auth check`.",
+			fmt.Errorf("the GitHub token cannot read %s", repo.FullName()))
 	}
 	if push && !repo.Permissions.Push {
-		return fmt.Errorf("the GitHub token cannot push to %s: give it Contents: write and Pull requests: write on this repository", repo.FullName())
+		return fault.New(fault.GitHubForbidden, "Give the token Contents: write and Pull requests: write on "+repo.FullName()+", then check with `fctl auth check`.",
+			fmt.Errorf("the GitHub token cannot push to %s", repo.FullName()))
 	}
 	return nil
 }

@@ -308,7 +308,7 @@ func TestInitUsageErrors(t *testing.T) {
 		{"two args", []string{"init", dir, dir, "--repo", "a/b"}, "accepts at most 1 arg"},
 		{"empty dir", []string{"init", "", "--repo", "a/b"}, "must not be empty"},
 		{"target is a file", []string{"init", file, "--repo", "a/b"}, "is not a directory"},
-		{"json bad repo", []string{"--output", "json", "init", dir, "--repo", "a"}, `invalid --repo "a"`},
+		{"json bad repo", []string{"--output", "json", "init", dir, "--repo", "a"}, `{"error":"invalid --repo \"a\"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

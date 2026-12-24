@@ -96,6 +96,8 @@ type Run struct {
 	Status        Status       `json:"status"`
 	Reason        string       `json:"reason,omitempty"`
 	Error         string       `json:"error,omitempty"`
+	Hint          string       `json:"hint,omitempty"` // what to do about a failure
+	Docs          string       `json:"docs,omitempty"` // the docs/troubleshooting.md section for it
 	Phase         string       `json:"phase,omitempty"`
 	StartedAt     time.Time    `json:"startedAt"`
 	EndedAt       time.Time    `json:"endedAt,omitzero"`
@@ -182,7 +184,7 @@ func (r *Run) Duration(now time.Time) time.Duration {
 // It replaces r.Deliveries with a masked copy, so a shallow copy of a run
 // can be masked without changing the original's deliveries.
 func (r *Run) Mask(f func(string) string) {
-	r.Task, r.Error, r.Reason = f(r.Task), f(r.Error), f(r.Reason)
+	r.Task, r.Error, r.Reason, r.Hint = f(r.Task), f(r.Error), f(r.Reason), f(r.Hint)
 	r.ResultNote = f(r.ResultNote)
 	r.Delivery.Report, r.Delivery.Note = f(r.Delivery.Report), f(r.Delivery.Note)
 	if r.Deliveries != nil {

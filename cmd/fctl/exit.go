@@ -1,9 +1,16 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"strings"
+
+	"github.com/ringmaster217/fctl/pkg/engine"
+	"github.com/ringmaster217/fctl/pkg/fault"
+	"github.com/ringmaster217/fctl/pkg/sandbox/docker"
+	"github.com/ringmaster217/fctl/pkg/store"
 )
 
 // Exit codes.
@@ -67,7 +74,68 @@ func exitCode(err error) int {
 	}
 }
 
-// printError writes err to w once, in a single line.
+// printError writes err to w once: what failed and why on one line, then,
+// for an error classified with a hint, what to do, ending in its
+// troubleshooting link. Nothing useful can be done if stderr is closed, so
+// write errors are ignored.
 func printError(w io.Writer, err error) {
-	_, _ = fmt.Fprintf(w, "fctl: %v\n", err) // nothing useful to do if stderr is closed
+	_, _ = fmt.Fprintf(w, "fctl: %s\n", fault.Clean(err.Error()))
+	if f, ok := fault.Of(err); ok && f.Hint != "" {
+		_, _ = fmt.Fprintf(w, "fctl: hint: %s\n", hintLine(f.Hint, fault.Docs(f.Code)))
+	}
+}
+
+// errorJSON is how a command's error is printed under --output json.
+type errorJSON struct {
+	Error  string `json:"error"`
+	Reason string `json:"reason,omitempty"` // the troubleshooting code, when classified
+	Hint   string `json:"hint,omitempty"`
+	Docs   string `json:"docs,omitempty"`
+}
+
+// printErrorJSON writes err to w as one JSON object.
+func printErrorJSON(w io.Writer, err error) {
+	e := errorJSON{Error: fault.Clean(err.Error())}
+	if f, ok := fault.Of(err); ok {
+		e.Reason, e.Hint, e.Docs = f.Code, f.Hint, fault.Docs(f.Code)
+	}
+	b, _ := json.Marshal(e)
+	_, _ = fmt.Fprintf(w, "%s\n", b)
+}
+
+// hintLine ends a hint with its docs link.
+func hintLine(hint, docs string) string {
+	switch {
+	case docs == "":
+		return hint
+	case hint == "":
+		return "See " + docs + "."
+	}
+	return strings.TrimRight(hint, " ") + " See " + docs + "."
+}
+
+// fillHint gives a failed or cancelled run written before runs carried
+// hints the hint for its reason.
+func fillHint(rec *store.Run) {
+	if rec.Hint != "" || rec.Docs != "" || rec.Reason == "" {
+		return
+	}
+	if rec.Status == store.StatusFailed || rec.Status == store.StatusCancelled {
+		rec.Hint, rec.Docs = engine.RunHint(rec, nil)
+	}
+}
+
+// runHintLine is the hint line of a failed or cancelled run.
+func runHintLine(rec *store.Run) string {
+	fillHint(rec)
+	return hintLine(rec.Hint, rec.Docs)
+}
+
+// dockerErr is the error of a Docker client that could not be made,
+// classified so that it carries a hint.
+func dockerErr(err error) error {
+	if !strings.HasPrefix(err.Error(), "connecting to Docker") {
+		err = fmt.Errorf("connecting to Docker: %w", err)
+	}
+	return docker.Classify(err)
 }

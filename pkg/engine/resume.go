@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/store"
@@ -62,7 +63,9 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 	}
 	if err != nil {
 		if errors.Is(err, store.ErrLocked) {
-			return nil, fmt.Errorf("%w: run %s is still running in another fctl process", ErrUsage, events.ShortID(runID))
+			return nil, fault.New(fault.StateLocked,
+				fmt.Sprintf("Wait for that process to finish, or stop the run with `fctl runs cancel %s`.", events.ShortID(runID)),
+				fmt.Errorf("%w: run %s is still running in another fctl process", ErrUsage, events.ShortID(runID)))
 		}
 		return nil, err
 	}
@@ -144,6 +147,7 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 	}
 	rec.FactoryCommit, rec.FactoryDirty = factoryVersion(ctx, rec.FactoryDir)
 	rec.Status, rec.Reason, rec.Error, rec.EndedAt = store.StatusRunning, "", "", time.Time{}
+	rec.Hint, rec.Docs = "", ""
 	r.save(ctx)
 	return r.execute(parent, ctx)
 }

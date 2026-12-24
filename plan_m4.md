@@ -191,6 +191,24 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** golden tests, using fakes, cover each classified error in text and JSON, and the coverage test passes.
 
+**Built (2026-12-23):**
+
+- `pkg/fault` holds the typed error (code, hint, cause) and the environment codes.
+- Errors are classified where they happen:
+  - Docker backend: daemon unreachable, socket permission, disk full, image not found, pull unauthorised, platform mismatch
+  - GitHub client: 401, 403 and 404, told apart; a missing token
+  - push: GH006 and GH013 branch protection
+  - run lock and state database: `state-locked`
+  - factory discovery: `factory-not-found`
+- Run records gain `hint` and `docs`. The engine fills them from a classified error in the chain, or else from a per-reason hint.
+- The egress denial advice moved from the error into the hint. The new `egress-denied` section is its link.
+- A setup failure under a policy with no denial gets the "tool may ignore HTTPS_PROXY" hint from the risk table.
+- Under `--output json`, top-level errors print to stderr as one JSON object: `error`, `reason`, `hint`, `docs`.
+- `fault.Clean` drops "context canceled" and Go package prefixes from final messages.
+- `TestTroubleshootingCoverage` parses every `Reason*` constant in the engine, walk and store packages. It fails when a reason has no hint or no section, or when an environment code has no section.
+- The goldens are in `cmd/fctl/testdata/errors`. Each one is built from a fake raw failure run through the real classifier.
+- Some hints already name `fctl doctor` and `fctl runs prune`, which T83 and T84 add.
+
 ### T83. `fctl doctor` (`cmd/fctl`) (1½ days)
 
 **Depends on:** T77, T82 · **Package:** `cmd/fctl`
