@@ -175,10 +175,38 @@ A failed run records a reason: `setup-failed`, `clone-failed`, `sandbox-failed`,
 `visit-limit` (a stage would start more often than `x-fctl.maxStageVisits`),
 `exit-code-unmatched` (a script's exit code matched none of its stage's edges),
 `parallel-job-failed` (a job of a parallel scope failed; the others were
-stopped), or
+stopped), `secret-in-diff` (the changes to push held a secret's value; see
+below), or
 `interrupted` for a run whose fctl process died (found and cleaned up by the
 next `fctl run`). A run thrown away with `fctl runs cancel` is `cancelled` with
 reason `cancelled-by-user`.
+
+## Secrets in a diff
+
+Before fctl pushes, it checks the changes for the secret values the run handed
+out: both tokens, every worker's and scorer's secrets, and registry
+credentials, in every form the masker knows (raw, base64, URL-escaped,
+JSON-escaped; see [security.md](security.md)). It checks every line the
+commits add and every commit message, across the whole series from the
+delivered base, so a secret committed and then removed in a later commit is
+still caught. Removed lines do not count. The check reads the patch series
+the commit step builds in the git helper container, inside fctl's own
+process, so the secrets never enter another container.
+
+A match blocks the push. Nothing reaches GitHub, the run fails with reason
+`secret-in-diff`, and a `delivery.blocked` event names each secret and file
+(never the value):
+
+```text
+deliver: blocked: the changes contain the value of NPM_TOKEN in acme/widget: .npmrc:1
+```
+
+`fctl runs resume <id>` restarts the stage from the code it started from and
+tells the agent which secret it wrote where, so the new attempt can leave it
+out. A `local` export is not blocked: it gets a warning in its note instead,
+since the bundle stays on your machine.
+
+Binary files are not checked: a patch series shows only that they changed.
 
 ## Looking at runs
 

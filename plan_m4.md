@@ -159,6 +159,8 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** engine tests cover a secret in an added file, in a base64 blob, in a deleted line (not blocked), a clean diff, `local` warning, and a resume after the file is fixed. A Docker test checks the scan in the helper container.
 
+**Built (2026-12-23):** one deviation. The scan reads the `git format-patch` series that the commit step already builds in the git helper container (`workspace.Change.Patch`), and it runs in fctl's own process with the masker's patterns (`Masker.Find`). It does not run in a second container, so the secret values never enter one. The Docker test commits in the real helper image and checks that the series it produced is blocked. The scan covers every added line and every commit message across base..head, so a secret committed and then removed is still caught. For a resume to be able to fix the problem, a blocked delivery fails its attempt with `stage.failed` (reason `secret-in-diff`), which the walk treats as a rewind. On resume the stage restarts from the code it started from, and its prompt names each secret and file. Restarting from the blocked attempt's code would keep the secret in the history being pushed.
+
 ### T81. Harness conformance suite (`pkg/harness/harnesstest`) (3 days)
 
 **Depends on:** T74 · **Packages:** `pkg/harness/harnesstest`, `pkg/harness/fake`, `pkg/harness/claudecode`, `.github/workflows`

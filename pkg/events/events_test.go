@@ -86,6 +86,8 @@ func sample(t Type) Data {
 			Denied: []string{"x.org"}, Source: "workers/w/worker.md:3:1 (worker)", Platform: []string{"api.anthropic.com"}}
 	case EgressDenied:
 		return EgressDeniedData{StageRef: ref, Gate: "tests", Container: EgressScript, Tag: "t", Host: "example.com", Port: 443, Rule: "not-listed", Count: 2}
+	case DeliveryBlocked:
+		return DeliveryBlockedData{StageRef: ref, Mode: "draft-pr", Findings: []SecretFinding{{Secret: "NPM_TOKEN", Repo: "acme/widget", File: ".npmrc", Line: 2}}}
 	case BenchTrialFinished:
 		return BenchTrialData{Configuration: "a", TaskSlug: "fix", Trial: 1, Run: "r1", Status: "passed", Label: "pass", Error: "e", Usage: Usage{CostUSD: 1}, Duration: 5}
 	}
@@ -154,7 +156,7 @@ func TestMapStringsReachesEveryFreeTextField(t *testing.T) {
 		"PRs": true, "Branches": true, "Heads": true,
 		"Trigger": true, "FactoryHash": true, "Scorer": true, "Judge": true, "Label": true, "Skip": true,
 		"Configuration": true, "TaskSlug": true, "Run": true,
-		"Container": true, "Tag": true, "Policy": true, "Host": true, "Rule": true,
+		"Container": true, "Tag": true, "Policy": true, "Rule": true,
 	}
 	for _, typ := range Types() {
 		orig := sample(typ)

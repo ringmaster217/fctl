@@ -61,6 +61,8 @@ func attemptOf(ev events.Event) int {
 		return d.Attempt
 	case events.EgressStartedData:
 		return d.Attempt
+	case events.DeliveryBlockedData:
+		return d.Attempt
 	case events.EgressDeniedData:
 		return d.Attempt
 	case events.SessionData:

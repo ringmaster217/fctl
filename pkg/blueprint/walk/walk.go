@@ -32,6 +32,11 @@ const (
 	ReasonUnknownStage       = "unknown-stage"
 	ReasonParallelJobFailed  = "parallel-job-failed"
 	ReasonInvalidRouteTarget = "invalid-route"
+	// ReasonSecretInDiff is the engine's: a delivery found a secret's value
+	// in the changes to push. A stage.failed with it on a finished attempt
+	// rewinds the walk, so the stage restarts from the code it started
+	// from.
+	ReasonSecretInDiff = "secret-in-diff"
 )
 
 // Options are a run's overrides and settings.
@@ -277,6 +282,10 @@ type attempt struct {
 	res       Result
 	sessionID string
 	th        *thread // the thread the stage runs in
+	// fromBundle and fromHeads are the thread's code when the attempt
+	// started, for a rewind.
+	fromBundle string
+	fromHeads  map[string]string
 }
 
 // Walk is the state of one run's walk through its blueprint.
@@ -796,6 +805,9 @@ func (w *Walk) Apply(ev events.Event) {
 		w.applyFinished(d)
 	case events.StageFailedData:
 		if at := w.byN[d.Attempt]; at != nil {
+			if d.Reason == ReasonSecretInDiff {
+				w.rewind(at)
+			}
 			at.failed = true
 			w.setStep(d.Attempt, StepFailed)
 			if at.job {
@@ -858,6 +870,7 @@ func (w *Walk) applyStarted(d events.StageStartedData) {
 	}
 	t := w.threadFor(d.Scope)
 	at.th = t
+	at.fromBundle, at.fromHeads = t.bundle, maps.Clone(t.heads)
 	f := t.top()
 	f.pos, f.stage, f.n = posRunning, s, d.Attempt
 	if d.Kind == events.KindScope {
@@ -914,6 +927,23 @@ func (w *Walk) applyFinished(d events.StageFinishedData) {
 	if f := t.top(); f.n == d.Attempt {
 		f.pos = posAfter
 	}
+}
+
+// rewind undoes a finished attempt whose delivery was blocked: its thread
+// goes back to the code the attempt started from and the stage runs
+// again, as a restart of the attempt.
+func (w *Walk) rewind(at *attempt) {
+	t := at.th
+	if !at.finished || at.job || t == nil {
+		return
+	}
+	f := t.top()
+	if f.n != at.n || f.pos != posAfter {
+		return
+	}
+	at.finished = false
+	f.pos = posRunning
+	t.bundle, t.heads = at.fromBundle, maps.Clone(at.fromHeads)
 }
 
 func (w *Walk) applySkipped(d events.StageSkippedData) {
@@ -1029,7 +1059,7 @@ var deliveredOutcomes = []string{"opened", "pushed", "exported"}
 
 func (w *Walk) applyDelivery(d events.DeliveryData) {
 	del := Delivery{Stage: d.Stage, Attempt: d.Attempt, Mode: d.Mode, Outcome: d.Outcome, PRs: d.PRs, Branches: d.Branches, PatchDir: d.PatchDir, Final: w.done}
-	if d.Outcome == "failed" {
+	if d.Outcome == "failed" || d.Outcome == "blocked" {
 		return
 	}
 	w.dels = append(w.dels, del)

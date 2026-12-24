@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -67,7 +68,7 @@ func (r *run) deliver(ctx context.Context, a walk.Action) error {
 		RunID: r.rec.ID, Mode: m.Mode, Repos: r.p.repos, Bases: r.bases(),
 		Task: r.req.Task, Factory: r.rec.Factory, FactoryCommit: r.rec.FactoryCommit, FactoryDirty: r.rec.FactoryDirty,
 		OutDir: r.req.OutDir, PR: m.PR, Token: r.e.GitHubToken, Image: r.e.HelperImage, Mask: r.masker.String,
-		Stage: a.Stage,
+		Stage: a.Stage, FindSecrets: r.masker.Find,
 	}
 	for _, d := range earlier {
 		req.Earlier = append(req.Earlier, deliver.EarlierPRs(d.PRs, d.Branches)...)
@@ -111,13 +112,60 @@ func (r *run) deliver(ctx context.Context, a walk.Action) error {
 	if err != nil {
 		data.Error = err.Error()
 	}
+	var blocked *deliver.SecretInDiffError
+	if errors.As(err, &blocked) {
+		r.emit(ctx, events.DeliveryBlocked, events.DeliveryBlockedData{StageRef: events.StageRef{Stage: a.Stage, Scope: a.Scope, Attempt: n},
+			Mode: string(m.Mode), Findings: findingEvents(blocked.Findings)})
+	}
 	r.emit(ctx, events.DeliveryDone, data)
+	if blocked != nil {
+		// The attempt failed: on resume the walk rewinds it and the stage
+		// starts again from the code it started from.
+		r.emit(ctx, events.StageFailed, events.StageFailedData{StageRef: events.StageRef{Stage: a.Stage, Scope: a.Scope, Attempt: n},
+			Reason: ReasonSecretInDiff, Error: err.Error()})
+		return &attemptError{n: n, err: fail(ReasonSecretInDiff, events.PhaseDeliver, err)}
+	}
 	if err != nil {
 		return &attemptError{n: n, err: fail(ReasonDelivery, events.PhaseDeliver, err)}
 	}
 	r.phaseDone(ctx, events.PhaseDeliver, n, del.Outcome)
 	r.save(ctx)
 	return nil
+}
+
+func findingEvents(fs []deliver.SecretFinding) []events.SecretFinding {
+	out := make([]events.SecretFinding, len(fs))
+	for i, f := range fs {
+		out[i] = events.SecretFinding{Secret: f.Secret, Repo: f.Repo, File: f.File, Line: f.Line}
+	}
+	return out
+}
+
+// secretNote is what a stage restarted after a blocked delivery is told:
+// which secret its last attempt wrote where. "" when attempt n's delivery
+// was not blocked.
+func (r *run) secretNote(n int) string {
+	if n == 0 || r.resume == nil {
+		return ""
+	}
+	var fs []string
+	for _, ev := range r.resume.events {
+		if d, ok := ev.Data.(events.DeliveryBlockedData); ok && d.Attempt == n {
+			for _, f := range d.Findings {
+				where := f.Repo + ": " + f.File
+				if f.Line > 0 {
+					where += fmt.Sprintf(" (line %d)", f.Line)
+				}
+				fs = append(fs, "the value of the secret "+f.Secret+" in "+where)
+			}
+		}
+	}
+	if len(fs) == 0 {
+		return ""
+	}
+	return "\n\n## Your previous attempt was not delivered\n\nfctl refused to push it because the changes contained " + strings.Join(fs, "; ") +
+		". This attempt starts again from the code before that attempt. Do the work again without writing any secret's value into a file or a commit message: " +
+		"read secrets from the environment when the code runs.\n"
 }
 
 func (r *run) latestResult(stage string) (walk.Result, bool) {

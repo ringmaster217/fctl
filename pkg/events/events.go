@@ -61,7 +61,7 @@ func Types() []Type {
 		SessionResumed, SessionHandoff, RouteDecided, GateEvaluated, GateOpened, GateAnswered,
 		ScriptOutput, ScriptFinished, RunPaused, RunResumed,
 		ScoreStarted, ScoreRecorded, ScoreSkipped, ScoreFailed, BenchTrialStarted, BenchTrialFinished,
-		EgressStarted, EgressDenied}
+		EgressStarted, EgressDenied, DeliveryBlocked}
 }
 
 // Phase is one step of a single-worker run.
@@ -310,6 +310,8 @@ func newData(t Type) Data {
 		return &EgressStartedData{}
 	case EgressDenied:
 		return &EgressDeniedData{}
+	case DeliveryBlocked:
+		return &DeliveryBlockedData{}
 	}
 	return nil
 }
@@ -424,6 +426,8 @@ func deref(d Data) Data {
 	case *EgressStartedData:
 		return *v
 	case *EgressDeniedData:
+		return *v
+	case *DeliveryBlockedData:
 		return *v
 	}
 	return d

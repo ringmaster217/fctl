@@ -193,7 +193,7 @@ func (r *run) leaf(ctx context.Context, a walk.Action, n int) (stageOutput, erro
 	if err != nil {
 		return stageOutput{}, err
 	}
-	in.prompt = prompt
+	in.prompt = prompt + r.secretNote(a.Restarts)
 	r.storePrompt(ctx, n, a.Stage, in.prompt)
 	if a.StageKind == events.KindInline {
 		in.home = homeVolume(r.rec.ID, a.Scope)

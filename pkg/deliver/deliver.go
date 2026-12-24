@@ -26,6 +26,9 @@ const (
 	OutcomeReported  = "reported"
 	OutcomeNoChanges = "skipped: no changes"
 	OutcomeFailed    = "failed"
+	// OutcomeBlocked: the changes held a secret's value, so nothing was
+	// pushed (docs/run.md#secrets-in-a-diff).
+	OutcomeBlocked = "blocked"
 )
 
 // maxBody keeps pull request bodies under GitHub's 65536-character limit.
@@ -60,6 +63,10 @@ type Request struct {
 
 	// Mask, when set, is applied to every title and body sent to GitHub.
 	Mask func(string) string
+	// FindSecrets, when set, returns the names of the secrets whose values
+	// appear in a line. Deliver checks the changes with it first: a match
+	// blocks a push and puts a warning on a local export.
+	FindSecrets func([]byte) []string
 
 	// Blueprint runs deliver after stages. Stage names the stage delivered
 	// after; Earlier lists the pull requests earlier stages opened, which
@@ -142,9 +149,19 @@ func (d *Deliverer) Deliver(ctx context.Context, req Request) (store.Delivery, e
 		del.Note = fmt.Sprintf("the mode was %s, but the agent made no changes, so there was nothing to deliver; the run ended with its summary as a report", req.Mode)
 		return del, nil
 	}
+	findings := ScanChanges(req.Changes, req.FindSecrets)
+	if len(findings) > 0 && req.Mode != spec.DeliveryLocal {
+		del.Outcome = OutcomeBlocked
+		return del, &SecretInDiffError{Findings: findings}
+	}
 	switch req.Mode {
 	case spec.DeliveryLocal:
-		return d.local(req, del)
+		out, err := d.local(req, del)
+		if len(findings) > 0 {
+			out.Note = strings.TrimSpace(warnSecrets(findings) + "; " + out.Note)
+			out.Note = strings.TrimSuffix(out.Note, ";")
+		}
+		return out, err
 	case spec.DeliveryUpdatePR:
 		return d.updatePR(ctx, req, del)
 	}

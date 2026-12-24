@@ -57,7 +57,11 @@ const (
 	ReasonAgent     = "agent-failed"
 	ReasonCommit    = "commit-failed"
 	ReasonDelivery  = "delivery-failed"
-	ReasonCancelled = "cancelled"
+	// ReasonSecretInDiff: the changes to push held a secret's value
+	// (docs/run.md#secrets-in-a-diff). The run can be resumed: the stage
+	// restarts from the code it started from, told what to leave out.
+	ReasonSecretInDiff = walk.ReasonSecretInDiff
+	ReasonCancelled    = "cancelled"
 )
 
 // Engine runs tasks.

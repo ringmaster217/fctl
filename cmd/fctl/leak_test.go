@@ -109,6 +109,7 @@ func leakFiles() map[string]string {
 		"workers/setup/worker.md":   "---\nrunner: broken\n---\nYou set up.\n",
 		"workers/crash/worker.md":   "---\n---\nYou crash.\n",
 		"workers/pull/worker.md":    "---\n---\nYou pull.\n",
+		"workers/commit/worker.md":  "---\n---\nYou commit secrets.\n",
 		"scorers/quality/scorer.md": "---\nname: Quality\nworkers: [foreman]\nlabels:\n  - value: good\n    score: 1\n  - value: bad\n    score: 0\npassingScore: 0.5\n---\nJudge it.\n",
 		"scorers/sandboxed/scorer.md": "---\nname: Sandboxed\nscopeMode: task\nrunner: linux\nsecrets: [SCORER_API_KEY]\nlabels:\n" +
 			"  - value: good\n    score: 1\n  - value: bad\n    score: 0\npassingScore: 0.5\n---\nCheck it in a sandbox.\n",
@@ -172,7 +173,7 @@ func leakScript(cs []leaktest.Canary, all string) hfake.Script {
 			{Kind: harness.EventMessage, Role: "assistant", Text: "I found " + all},
 			{Kind: harness.EventUsage, Usage: events.Usage{InputTokens: 10, OutputTokens: 5}, Turns: 1},
 		},
-		Commands:   []string{`echo "$WORKER_API_KEY" > leaked.txt`},
+		Commands:   []string{`echo "work done" > work.txt`},
 		Transcript: transcriptLines(cs),
 		ResultJSON: resultJSON("Done; key " + all),
 		Result:     harness.Result{FinalMessage: "Done " + all, SessionID: "sess-leak", Turns: 1},
@@ -247,6 +248,10 @@ func TestRedactionAudit(t *testing.T) {
 			s := leakScript(cs, all)
 			s.WaitErr = fmt.Errorf("claude exited 1: invalid token %s for %s", cs[0].Value, cs[1].Value)
 			return s
+		case strings.Contains(req.SystemPrompt, "You commit secrets."):
+			s := leakScript(cs, all)
+			s.Commands = []string{`printf '%s\n' "$WORKER_API_KEY" > leaked.txt`}
+			return s
 		case strings.Contains(req.Prompt, "result.json") && strings.Contains(req.SystemPrompt, "Check it in a sandbox."):
 			return hfake.Script{Transcript: transcriptLines(cs), ResultJSON: `{"label":"good","reason":"saw ` + jsonEsc(cs[3].Value) + `"}`,
 				Result: harness.Result{SessionID: "judge"}}
@@ -314,11 +319,16 @@ func TestRedactionAudit(t *testing.T) {
 		leaktest.ChanRouterReason, leaktest.ChanJudgeReason, leaktest.ChanTask, leaktest.ChanPrompt, leaktest.ChanProxyLog,
 		leaktest.ChanLiveOutput, leaktest.ChanJSONOutput, leaktest.ChanJudgeArtifact)
 
-	// Failing phases: setup, the agent, and the image pull.
-	for _, w := range []string{"setup", "crash", "pull"} {
+	// Failing phases: setup, the agent, the image pull, and a delivery
+	// blocked because the agent committed a secret.
+	for _, w := range []string{"setup", "crash", "pull", "commit"} {
 		backend.failPull = w == "pull"
+		mode := "report"
+		if w == "commit" {
+			mode = "draft-pr"
+		}
 		for _, format := range []string{"text", "json"} {
-			if code, _ := fctl("", "--output", format, "run", "--worker", w, "--deliver", "report", task); code == 0 {
+			if code, _ := fctl("", "--output", format, "run", "--worker", w, "--deliver", mode, task); code == 0 {
 				t.Errorf("run --worker %s (%s) succeeded", w, format)
 			}
 		}
@@ -333,7 +343,7 @@ func TestRedactionAudit(t *testing.T) {
 	}
 	runs, err := st.ListRuns(context.Background(), store.ListOptions{All: true})
 	_ = st.Close()
-	if err != nil || len(runs) < 8 {
+	if err != nil || len(runs) < 10 {
 		t.Fatalf("runs %d: %v", len(runs), err)
 	}
 	for _, r := range runs {

@@ -102,8 +102,13 @@ owned by another user.
   and network policies are the defence against a hostile agent. Masking is
   not.
 - **Pushed code is a separate check.** Masking covers what fctl writes, not the
-  commits the agent makes. fctl scans the diff before it pushes (see "Secrets
-  in a diff" in [run.md](run.md)).
+  commits the agent makes. fctl checks the changes before it pushes and blocks
+  a push that holds a secret's value (see
+  [run.md](run.md#secrets-in-a-diff)).
+- **Live containers and kept bundles.** Anyone who can run `docker inspect`
+  on a live container sees the secrets in its environment. A run's stored
+  git bundles keep whatever the agent committed, including a secret that the
+  delivery check then blocked.
 - **Your factory files are yours.** A literal token written in `factory.yaml`
   (for example in an MCP server's `headers`) is not a secret fctl knows. Use
   `${NAME}` and list the secret in the worker's `secrets` instead.

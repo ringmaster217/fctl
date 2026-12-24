@@ -51,6 +51,16 @@ func describe(ev events.Event) string {
 		}
 	case events.OutputData:
 		return fmt.Sprintf("setup %d | %s", d.Index+1, d.Line)
+	case events.DeliveryBlockedData:
+		var fs []string
+		for _, f := range d.Findings {
+			w := f.Secret + " in " + f.Repo + ": " + f.File
+			if f.Line > 0 {
+				w += fmt.Sprintf(":%d", f.Line)
+			}
+			fs = append(fs, w)
+		}
+		return "deliver: blocked: the changes contain the value of " + strings.Join(fs, ", ")
 	case events.EgressStartedData:
 		return fmt.Sprintf("egress (%s): only %s", egressContainer(d.Container, d.Gate), strings.Join(d.Allowed, ", "))
 	case events.EgressDeniedData:

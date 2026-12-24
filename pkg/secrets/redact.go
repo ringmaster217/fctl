@@ -245,3 +245,20 @@ func (r *Redactor) Flush() error {
 
 // Close flushes. It does not close the underlying writer.
 func (r *Redactor) Close() error { return r.Flush() }
+
+// Find returns the names of the secrets whose forms appear in b, each
+// once, in the order of the masker's patterns. The delivery check uses it
+// on the lines a push would add.
+func (m *Masker) Find(b []byte) []string {
+	if m.Empty() {
+		return nil
+	}
+	var out []string
+	for _, p := range m.pats {
+		name := strings.TrimSuffix(strings.TrimPrefix(string(p.repl), "[redacted:"), "]")
+		if !slices.Contains(out, name) && bytes.Contains(b, p.needle) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
