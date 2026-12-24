@@ -49,10 +49,13 @@ Code token (fctl auth login) and a GitHub token (fctl auth github), and check
 them with fctl auth check. Then fctl run "a task" runs it on the foreman, or
 walks the factory's blueprint stage by stage, and delivers the result as a
 pull request, a local bundle or a report. fctl runs lists past runs, shows
-the path a run took, its logs and scores, and resumes or cancels a stopped run.
-A factory's scorers judge each finished run, and fctl score judges a saved run
-again; fctl bench runs a benchmark suite against several configurations and
-compares them. The docs directory in the fctl repository covers each command.
+the path a run took, its logs and scores, resumes or cancels a stopped run, and
+prunes old ones. A factory's scorers judge each finished run, and fctl score
+judges a saved run again; fctl bench runs a benchmark suite against several
+configurations and compares them. fctl doctor checks the machine and the
+factory when something does not work, and fctl version prints what to put in
+a bug report. The docs directory in the fctl repository covers each command
+(docs/README.md), starting with docs/getting-started.md.
 
 Exit codes: 0 success; 1 a failed check: an invalid factory, a failed run or
 preflight, nothing graph can draw, files in init's way; 2 usage or internal
@@ -97,6 +100,7 @@ interrupted with Ctrl-C.`,
 	cmd.AddCommand(newScoreCmd(gf))
 	cmd.AddCommand(newDoctorCmd(gf))
 	cmd.AddCommand(newVersionCmd(gf))
+	cmd.AddCommand(newGenDocsCmd())
 	return cmd, gf
 }
 

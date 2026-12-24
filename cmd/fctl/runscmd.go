@@ -47,7 +47,7 @@ func findRun(ctx context.Context, st store.Store, id string) (*store.Run, error)
 func newRunsCmd(gf *globalFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "runs",
-		Short: "List, show, resume and cancel runs",
+		Short: "List, show, resume, cancel and prune runs",
 		Long: `runs reads the run store under the state directory (` + "`--state-dir`" + `,
 $FCTL_STATE_DIR or ~/.fctl). A run ID can be shortened to any unique prefix,
 such as the 7 characters fctl prints.`,

@@ -300,6 +300,25 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** the docs tests pass. A second engineer who did not write a page reviews it, and the review comments are resolved.
 
+**Built (2026-12-24):**
+- **New pages.**
+  - `README.md`: what fctl is, a demo taken from the run golden, install, a five-command quickstart and links.
+  - `docs/README.md`: the index, grouped as start here, guides and reference.
+  - `docs/getting-started.md`: from doctor to a draft PR, with runner images, the foreman's prompt, tokens, validate, the first run, reading `runs show`, and next steps (a blueprint, a network policy, scorers and suites).
+  - `docs/install.md`: requirements, download with checksum and attestation, `go install`, the macOS quarantine flag, upgrading and uninstalling, ahead of T86's supported-hosts table.
+- **security.md.** Gains a threat model, container hardening, tokens, the delivery check and known limits.
+- **CLI reference.** The hidden `fctl gen-docs` writes `docs/cli/` through `internal/docs.CLI` (one page per command, from the help). `TestCLIDocsCurrent` lives in `cmd/fctl`, because the root command is in package main.
+- **Tests in `internal/docs`.**
+  - `TestLinks`: every relative link and anchor in `docs/` and `README.md` resolves (GitHub slugs, repeats, `<a id>`).
+  - `TestCodeDocRefs`: every `docs/*.md#anchor` named in Go code resolves.
+  - `TestGettingStarted`: builds fctl and runs the blocks of getting-started.md marked `<!-- docs-test -->` with `sh`, exactly as written (init, validate, `validate --explain`, adding a blueprint, graph).
+- **Other updates.**
+  - The root help names prune, doctor, version and the docs index.
+  - The `runs` short help names prune.
+  - `docs/v1-support.md` says macOS hosts are supported even though macOS runners are not.
+  - plan.md's Scope table gains a Hosts row, the CLI table gains gen-docs, Security gains the threat model, and Hosts gains daemon discovery.
+- **Not done.** No second engineer has reviewed the pages, so that part of the done-when condition is open.
+
 ### T88. End-to-end acceptance (3 days)
 
 **Depends on:** T78, T79, T80, T81, T85, T86, T87 · **Location:** `testdata/e2e/`, `internal/e2e/`, `docs/acceptance/`

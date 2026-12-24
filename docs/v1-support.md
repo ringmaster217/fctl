@@ -36,6 +36,8 @@ The spec allows runners for macOS and Windows, and `capabilities.computerUse`. f
 
 Instead: use a Linux runner, with `platform.os` set to `linux` (or omitted) and `platform.linux.dockerImage`. macOS, Windows, `computerUse` and a Kubernetes backend are deferred.
 
+This is about the runner's platform, not your machine: fctl itself runs on macOS hosts with Docker Desktop, OrbStack or Colima, where the sandboxes are Linux containers ([install.md](install.md#supported-hosts)).
+
 ## Network policy
 
 Network policies are supported since M4, including deny-all `networkPolicy: {}` and host allowlists, enforced through fctl's egress proxy. The code `policy.network-policy-unsupported` no longer exists; `fctl validate` checks policies with `network.*` codes instead. See [network.md](network.md).

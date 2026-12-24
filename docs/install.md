@@ -1,5 +1,113 @@
 # Installing fctl
 
+fctl is a single binary. It runs agents in Docker on the same machine, so it
+needs a Docker daemon, plus a Claude Code token and a GitHub token for runs.
+
+## Requirements
+
+- **A supported host** with Docker: Docker Engine 25 or later on Linux, or
+  Docker Desktop, OrbStack or Colima on an Apple Silicon Mac (see
+  [Supported hosts](#supported-hosts)).
+- **Disk space** for runner images and run volumes: at least 10 GiB free for
+  Docker. `fctl doctor` warns below 10 GiB and fails below 2 GiB.
+- **A Claude seat that can run `claude setup-token`**, such as a Claude
+  Enterprise or Team seat. It needs Claude Code installed on your machine
+  once, to create the token ([auth.md](auth.md#the-claude-code-token)).
+- **A fine-grained GitHub token** limited to the factory's repositories, with
+  Contents and Pull requests set to read and write (read-only is enough for
+  report and local runs). See [auth.md](auth.md#the-github-token).
+- **git**, to keep your factory in a repository.
+
+## Download a release
+
+Each release has an archive per platform (`fctl_<version>_<os>_<arch>.tar.gz`
+for linux or darwin, amd64 or arm64), `checksums.txt`, and build provenance
+attestations. With the GitHub CLI, which works whether the repository is
+public or private to your organization:
+
+```sh
+os=$(uname -s | tr A-Z a-z)                                  # linux or darwin
+arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')   # amd64 or arm64
+gh release download --repo ringmaster217/fctl --pattern "fctl_*_${os}_${arch}.tar.gz" --pattern checksums.txt
+sha256sum --check --ignore-missing checksums.txt    # on macOS: shasum -a 256 --check --ignore-missing checksums.txt
+gh attestation verify fctl_*_${os}_${arch}.tar.gz --repo ringmaster217/fctl   # optional: who built it, from which commit
+tar -xzf fctl_*_${os}_${arch}.tar.gz fctl
+sudo install -m 0755 fctl /usr/local/bin/fctl
+fctl version
+```
+
+`gh release download` takes the latest release; add a tag, such as
+`gh release download v1.0.0`, for a specific one. Any directory on your
+`PATH` works in place of `/usr/local/bin`.
+
+### macOS: the quarantine flag
+
+fctl's macOS binaries are not notarized. A file downloaded with a browser
+carries macOS's quarantine flag, and Gatekeeper refuses to run it ("cannot be
+opened because the developer cannot be verified"). After checking the
+checksum, clear the flag:
+
+```sh
+xattr -d com.apple.quarantine /usr/local/bin/fctl
+```
+
+Files downloaded with `gh` or `curl` are not quarantined.
+
+## Build with Go
+
+With Go (the version in `go.mod`, currently 1.27):
+
+```sh
+go install github.com/ringmaster217/fctl/cmd/fctl@latest    # or @v1.0.0
+```
+
+The binary lands in `$(go env GOPATH)/bin`. `fctl version` shows the module
+version and the commit it was built from.
+
+## Check the installation
+
+```sh
+fctl version     # the version, and the Claude Code version and images it pins
+fctl doctor      # Docker, disk, images and git identity
+```
+
+Then follow [getting-started.md](getting-started.md).
+
+## Upgrading
+
+Download the new release the same way, or run `go install` with the new
+version, and replace the binary. The state directory (`~/.fctl`) carries
+over: fctl migrates its database on first start, and runs from older versions
+stay readable. A new version may pin a newer Claude Code. The first run
+installs it into a new tools volume, and `fctl runs prune` does not touch
+the old one (see below).
+
+A run that was paused or interrupted under the old version can be resumed
+with the new one as long as its factory has not changed
+([run.md](run.md#resuming-and-cancelling-a-run)).
+
+## Uninstalling
+
+1. Remove what runs left in Docker, then the shared volumes and images fctl
+   pulled:
+
+   ```sh
+   fctl runs prune --older-than 0 --yes      # stopped runs' volumes and records
+   docker volume rm $(docker volume ls -q --filter name=fctl-tools-)
+   docker image rm $(docker image ls -q alpine/git)   # the helper image
+   docker image rm $(docker image ls -q '*/fctl-egress') $(docker image ls -q fctl-egress)   # the egress proxy, if pulled or built
+   ```
+
+   Runner images are yours to remove with `docker image rm`.
+   `docker volume ls --filter label=fctl.run` shows anything left over (a
+   live run's volumes, or another state directory's).
+2. Remove the state directory, which holds runs, secrets and tokens:
+   `rm -rf ~/.fctl` (or your `FCTL_STATE_DIR`).
+3. Remove the binary: `rm /usr/local/bin/fctl`.
+4. Revoke the tokens you no longer need: the GitHub token in GitHub's
+   settings, and the Claude Code token by signing out of all devices in
+   Claude's account settings ([auth.md](auth.md)).
+
 ## Supported hosts
 
 fctl runs Linux containers on a Docker daemon on the same machine.

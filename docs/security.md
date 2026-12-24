@@ -5,6 +5,27 @@ prints, and where you still need to be careful. Where secrets come from is in
 [secrets.md](secrets.md), the sandbox's isolation is in
 [sandbox.md](sandbox.md), and network policies are in [network.md](network.md).
 
+## Threat model
+
+fctl runs an agent that reads untrusted text (issues, files and tool output
+in your repositories) and can be steered by it. So fctl treats the agent and
+the code it runs as **untrusted**. It treats these as **trusted**: your
+factory files (your team writes and reviews them), the machine and its Docker
+daemon, and the GitHub and Anthropic APIs.
+
+What fctl defends:
+
+| Asset | Defence |
+| --- | --- |
+| Your machine and your files | The agent runs in a hardened container with named volumes only: no bind mounts, no Docker socket, no capabilities ([Container hardening](#container-hardening)) |
+| The GitHub token | It never enters the agent's container. Only the short-lived clone and push containers get it ([Tokens](#tokens)) |
+| Your default branch | Changes reach GitHub only as a run branch and, by default, a draft pull request a person reviews. Pushes never force-push and never target the default branch, and `update-pr` refuses a pull request whose head is the default branch |
+| Secrets in what fctl writes | Every log, event, artifact, score, error and pull request is masked ([The secrets fctl knows](#the-secrets-fctl-knows), [Channels](#channels)) |
+| Secrets in pushed code | The delivery check blocks a push that holds a secret's value ([The delivery check](#the-delivery-check)) |
+| Where data can go | A `networkPolicy` limits each sandbox to the model API plus the hosts you list ([network.md](network.md)) |
+
+What fctl does not defend against is listed in [Known limits](#known-limits).
+
 ## The secrets fctl knows
 
 A run's **masker** hides every value it knows as `[redacted:<name>]`:
@@ -112,3 +133,53 @@ owned by another user.
 - **Your factory files are yours.** A literal token written in `factory.yaml`
   (for example in an MCP server's `headers`) is not a secret fctl knows. Use
   `${NAME}` and list the secret in the worker's `secrets` instead.
+
+## Container hardening
+
+Every container fctl starts runs as uid 1000 with all capabilities dropped,
+`no-new-privileges`, a process limit, CPU and memory limits from the runner,
+and named volumes only. Containers are removed when their step ends, and a
+run's volumes when the run ends. [sandbox.md](sandbox.md#container-hardening)
+has the full table, and [sandbox.md](sandbox.md#what-goes-into-each-container)
+lists what each container gets.
+
+## Tokens
+
+| Token | Where it goes | Lifetime and revocation |
+| --- | --- | --- |
+| Claude Code (`sk-ant-oat01-...`) | the agent container and the preflight's one-call container, as `CLAUDE_CODE_OAUTH_TOKEN` | one year; revoke by signing out of all devices in Claude's account settings |
+| GitHub (fine-grained) | the clone and push containers only, for their git commands; fctl's own process, for the API | as you set it; revoke in GitHub's settings |
+| Worker and scorer secrets | the setup and agent containers of the workers that list them, as environment variables | as the issuer sets them |
+| Registry credentials | fctl's process, to pull the image; never a container | as the registry sets them |
+
+Tokens are stored in `secrets.yaml` under the state directory, mode 0600
+([File permissions](#file-permissions)), or read from the environment
+([auth.md](auth.md), [secrets.md](secrets.md)). Give the GitHub token access
+to the factory's repositories only.
+
+## The delivery check
+
+Before every push, fctl checks the added lines and commit messages of the
+whole series for every secret value the run handed out, in every encoding the
+masker knows. A match blocks the push, and the run fails with reason
+`secret-in-diff`. [run.md](run.md#secrets-in-a-diff) has the details.
+
+## Known limits
+
+- **The agent holds the Claude Code token and its worker's secrets.** An
+  agent steered by hostile input can send them to any host its sandbox can
+  reach. Under `networkPolicy: {}` that is only the model API. Give
+  workers only the secrets they need, and use a network policy for workers
+  that read untrusted input.
+- **Containers share the host's kernel on Linux.** Docker isolation is not a
+  VM boundary. A kernel exploit in the sandbox reaches the host. On macOS the
+  containers run in the runtime's VM.
+- **Without a network policy, egress is open.** The default is full egress,
+  as in earlier versions.
+- **Allowed hosts are trusted completely.** The proxy decides by host name
+  and does not inspect traffic. An allowed host that accepts uploads
+  (a package registry, GitHub) is a way out.
+- **Masking has gaps.** See [What masking cannot do](#what-masking-cannot-do).
+- **Pull requests are the review point.** fctl does not judge whether a change
+  is safe. With `pr` delivery or automatic merges, nothing stands between the
+  agent and your branch but your own branch protection.

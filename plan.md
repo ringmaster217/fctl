@@ -33,6 +33,7 @@ Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux ru
 | Automations and webhooks | Parsed and validated, not executed | Event, cron and webhook triggers; `fctl serve` | — |
 | Hooks | — | Cursor hook format | Any `hooks` declaration (spec requires rejection when unenforceable) |
 | Network policy | Full egress when no policy applies; deny-all `{}` and host allowlists through fctl's egress proxy (M4) | Wildcard or suffix host rules; limits on fctl's own clone and push containers | — |
+| Hosts | Linux (x86_64, arm64) with Docker Engine 25 or later; macOS on Apple Silicon with Docker Desktop, OrbStack or Colima; the daemon found like the docker CLI finds it (M4, [docs/install.md](docs/install.md)) | Native Windows, Podman, rootless Docker, SSH docker contexts | — |
 | Scorers and benchmarks | Both, run from the CLI | Self-improvement loops | — |
 | Task delivery | report, local, draft-pr, pr and update-pr modes; fctl-owned push and PR creation | — | Unknown delivery modes |
 
@@ -362,6 +363,7 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | `fctl runs logs <id> --egress` | Print the egress proxy's decisions for a run ([docs/network.md](docs/network.md)) | M4 |
 | `fctl doctor` | Check the host and the factory in order: Docker, images, disk, git identity, tokens, GitHub access, `validate` ([docs/troubleshooting.md](docs/troubleshooting.md)) | M4 |
 | `fctl version` | Print the version, commit, build date, Go version, pinned Claude Code version and pinned image digests | M4 |
+| `fctl gen-docs` (hidden) | Write the CLI reference in [docs/cli](docs/cli/fctl.md) from the commands' help; a test fails when it is stale | M4 |
 | `fctl automation fire`, `fctl serve` | Trigger-based intake | After v1 |
 
 **Interactive output.** `fctl run` shows a live view of the current stage, the active tool call, elapsed time and cost so far. Ctrl-C stops the run cleanly and saves state, so it can be resumed.
@@ -387,6 +389,7 @@ The container is the security boundary, because agents run with permission promp
 - **GitHub access.** Use a fine-grained token or GitHub App limited to the factory's repositories, with contents and pull request write only. `fctl auth github` stores it with the secrets provider; otherwise fctl reads `GH_TOKEN` or `GITHUB_TOKEN`. fctl never falls back to `gh auth token`, whose token is far broader ([docs/auth.md](docs/auth.md)). Only fctl holds this token, and it enters only containers built from the git helper image fctl pins by digest. It pushes branches and opens PRs after a stage, never to the default branch, and agent containers receive no GitHub credentials.
 - **Network.** Without a `networkPolicy`, containers have full egress. Under one, they reach the outside only through fctl's egress proxy, which allows the harness's platform hosts plus `allowedHosts`: deny-all means no egress except the model API, and allowlists add to that (see Network policies above, [docs/network.md](docs/network.md)).
 - **Redaction audit (M4).** [docs/security.md](docs/security.md) lists every output channel (event log, artifacts, transcripts, judge dossiers, scores, terminal and JSON output, error strings, the proxy log, bench reports, gate answers, task files) with the masker that covers it, and `internal/leaktest` plants a canary for every kind of secret and drives each channel with the fake harness. The state directory is `0700`. Anyone who can run `docker inspect` on a live container sees its secrets, and stored git bundles keep whatever the agent committed; both are documented rather than hidden.
+- **Threat model (M4).** [docs/security.md](docs/security.md#threat-model) states what fctl trusts (factory files, the host and its Docker daemon, the GitHub and Anthropic APIs) and what it does not (the agent and everything it reads), what it defends, and its known limits: the agent holds the Claude Code token and its worker's secrets, containers share the host kernel on Linux, and allowed hosts are trusted completely.
 - **Secrets in a diff (M4).** Before a push, the engine scans the outgoing diff for every injected secret value and its encoded forms. A match blocks the push with reason `secret-in-diff` and names the secret and the file, never the value. A `local` export warns instead.
 - **Untrusted input.** Task text, repository files and, later, issue and webhook payloads reach agents as context. They should be clearly marked as data in prompts, and routing decisions should never be driven by instructions found inside them.
 - **Hooks and shared components.** Both are rejected in v1, as the spec requires when a runtime cannot enforce them.
@@ -397,7 +400,7 @@ The container is the security boundary, because agents run with permission promp
 
 Decided for M4 ([plan_m4.md](plan_m4.md)):
 
-- **Hosts.** Linux (x86_64, arm64) with Docker Engine 25 or later, and macOS on Apple Silicon with Docker Desktop, OrbStack or Colima. Intel Macs are best effort. Windows only through WSL2, documented but not tested. Podman and rootless Docker are not supported in v1, and `fctl doctor` says so when it detects them.
+- **Hosts.** Linux (x86_64, arm64) with Docker Engine 25 or later, and macOS on Apple Silicon with Docker Desktop, OrbStack or Colima. Intel Macs are best effort. Windows only through WSL2, documented but not tested. Podman and rootless Docker are not supported in v1, and `fctl doctor` says so when it detects them. fctl finds the daemon like the docker CLI: `DOCKER_HOST`, `DOCKER_CONTEXT`, the current docker context, then the default socket ([docs/install.md](docs/install.md#supported-hosts)).
 - **Releases.** GoReleaser (pinned) on `v*` tags builds archives for linux and darwin on amd64 and arm64, `checksums.txt` and GitHub build-provenance attestations, as a draft release a person publishes. Release candidates are `v1.0.0-rc.N`. The egress image has its own workflow and `egress/v*` tags, so its digest is pinned in a normal pull request before a release.
 - **Install.** `gh release download` plus the checksum check, or `go install github.com/ringmaster217/fctl/cmd/fctl@v1.x`. macOS binaries are not notarized; [docs/install.md](docs/install.md) shows how to clear the quarantine flag.
 
