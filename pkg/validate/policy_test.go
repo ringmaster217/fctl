@@ -53,8 +53,8 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("invariant %q has the policy domain", ck.code)
 		}
 	}
-	if len(policies) != 13 || len(policyAnchors) != 13 {
-		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 13", len(policies), len(policyAnchors))
+	if len(policies) != 14 || len(policyAnchors) != 14 {
+		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 14", len(policies), len(policyAnchors))
 	}
 }
 
@@ -235,6 +235,12 @@ func TestPolicyLevels(t *testing.T) {
 		{"forge pin shorthand", benchTree("  - gitlab.com:acme/app@" + sha40 + "\n"),
 			[]string{forge + " benchmarks/s/tasks/t.yaml:5"}, nil},
 		{"forge pin github", benchTree("  - GitHub.com:acme/app@" + sha40 + "\n"), []string{}, nil},
+		// benchmark pins
+		{"pin undeclared shorthand", benchTree("  - github.com:acme/billing@" + sha40 + "\n"),
+			[]string{"policy.bench-pin-repo-undeclared benchmarks/s/tasks/t.yaml:5"}, []string{"acme/billing"}},
+		{"pin undeclared object", benchTree("  - codeForge: github\n    owner: other\n    repo: app\n    ref: " + sha40 + "\n"),
+			[]string{"policy.bench-pin-repo-undeclared benchmarks/s/tasks/t.yaml:5"}, []string{"other/app"}},
+		{"pin declared any case", benchTree("  - github.com:ACME/App@" + sha40 + "\n"), []string{}, nil},
 		// automations and webhooks
 		{"automation default", tree(map[string]string{"automations/a/automation.md": "---\ntriggers:\n  - provider: github\n    event: issue_labeled\n---\nGo.\n"}),
 			[]string{auto + " automations/a/automation.md:2"}, nil},

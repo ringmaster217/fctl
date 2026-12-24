@@ -300,6 +300,36 @@ func checkCodeForgePolicy(env *checkEnv, c *diag.Collector) {
 	}
 }
 
+// checkBenchPinPolicy reports a starting repo ref whose repository the
+// factory does not declare: fctl clones declared repositories only, into
+// their declared layout.
+func checkBenchPinPolicy(env *checkEnv, c *diag.Collector) {
+	declared := func(owner, name string) bool {
+		if env.manifest == nil {
+			return false
+		}
+		for _, r := range env.manifest.Repositories.Value() {
+			if strings.EqualFold(r.Owner.Value(), owner) && strings.EqualFold(r.Name.Value(), name) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, s := range env.f.Suites() {
+		for _, t := range env.f.Tasks(s.Slug) {
+			for _, pin := range t.StartingRepoRefs.Value() {
+				owner, name := pin.Owner.Value(), pin.Repo.Value()
+				if owner == "" || name == "" || declared(owner, name) {
+					continue
+				}
+				addPolicy(c, diag.PolicyBenchPinRepoUndeclared, pin.Pos,
+					fmt.Sprintf("benchmark task %q pins %s/%s, which the factory does not declare; this is %s, which clones only declared repositories", t.Slug, owner, name, unsupportedV1),
+					fmt.Sprintf("add %s/%s to repositories in factory.yaml (deferred: true keeps it out of ordinary runs), or remove the pin", owner, name))
+			}
+		}
+	}
+}
+
 func checkAutomationsPolicy(env *checkEnv, c *diag.Collector) {
 	for _, a := range env.f.Automations() {
 		if !a.Enabled.Or(true) {

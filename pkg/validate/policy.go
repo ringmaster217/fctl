@@ -40,6 +40,7 @@ var policies = []policyRule{
 	{diag.PolicyHarnessUnsupported, checkHarnessPolicy},
 	{diag.PolicySecretNameNotEnv, checkSecretNamePolicy},
 	{diag.PolicyCodeForgeUnsupported, checkCodeForgePolicy},
+	{diag.PolicyBenchPinRepoUndeclared, checkBenchPinPolicy},
 	{diag.PolicyAutomationWillNotFire, checkAutomationsPolicy},
 	{diag.PolicyWebhookWillNotFire, checkWebhooksPolicy},
 }
@@ -64,6 +65,7 @@ var policyAnchors = map[diag.Code]string{
 	diag.PolicyHarnessUnsupported:          "harnesses",
 	diag.PolicySecretNameNotEnv:            "secret-names",
 	diag.PolicyCodeForgeUnsupported:        "code-forges",
+	diag.PolicyBenchPinRepoUndeclared:      "benchmark-pins",
 	diag.PolicyAutomationWillNotFire:       "automations-and-webhooks",
 	diag.PolicyWebhookWillNotFire:          "automations-and-webhooks",
 }

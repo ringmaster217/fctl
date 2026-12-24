@@ -1,0 +1,12 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+  - owner: acme
+    name: docs
+    deferred: true
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5

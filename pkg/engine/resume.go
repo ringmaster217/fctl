@@ -79,6 +79,11 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 		cancel()
 	case rec.Status == store.StatusSucceeded:
 		return nil, fmt.Errorf("%w: run %s succeeded; there is nothing to resume", ErrNotResumable, events.ShortID(rec.ID))
+	case rec.Bench != nil:
+		// Its pins, gate answers and report-only delivery belong to the
+		// bench run, which reruns unfinished trials whole.
+		return nil, fmt.Errorf("%w: run %s is a trial of bench run %s; fctl bench run --resume %s reruns its unfinished trials",
+			ErrNotResumable, events.ShortID(rec.ID), rec.Bench.BenchID, rec.Bench.BenchID)
 	case !rec.Status.Resumable():
 		return nil, fmt.Errorf("%w: run %s is %s", ErrNotResumable, events.ShortID(rec.ID), rec.Status)
 	}

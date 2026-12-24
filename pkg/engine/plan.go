@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -37,10 +38,12 @@ type plan struct {
 	workers map[string]*workerPlan
 	mode    deliver.Mode // the run's mode: the stage level is added per stage
 	repos   []workspace.Repo
-	ident   workspace.Identity
-	target  forge.PR
-	opts    walk.Options
-	runID   string
+	// pins are a benchmark trial's starting commits, by Repo.Dir.
+	pins   map[string]string
+	ident  workspace.Identity
+	target forge.PR
+	opts   walk.Options
+	runID  string
 }
 
 // workerPlan is one worker's effective configuration for this run.
@@ -191,9 +194,15 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		}
 	}
 	p.root = p.workers[rootName]
+	if repos, err = pinnedRepos(f, repos, req.Pins); err != nil {
+		return nil, err
+	}
 	mode, err := deliver.ResolveMode(deliver.ModeInput{Flag: req.Deliver, PR: req.PR, Worker: f.WorkerXFctl(p.root.sw), Factory: f.XFctl()})
 	if err != nil {
 		return nil, err
+	}
+	if r.benchReport {
+		mode.Source = deliver.SourceBench
 	}
 	p.mode = mode
 	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Stage: req.Stage, StartAt: req.StartAt, Skip: req.Skip, Delivers: func(stage string) bool {
@@ -223,6 +232,14 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		p.repos[i].WorkBranch = workspace.BranchName(short, req.Task)
 		if e.RepoURL != nil {
 			p.repos[i].URL = e.RepoURL(p.repos[i].Owner, p.repos[i].Name)
+		}
+		for name, sha := range req.Pins {
+			if strings.EqualFold(name, p.repos[i].FullName()) {
+				if p.pins == nil {
+					p.pins = map[string]string{}
+				}
+				p.pins[p.repos[i].Dir] = sha
+			}
 		}
 	}
 	if mode.Mode == spec.DeliveryUpdatePR {
@@ -296,6 +313,48 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 	}
 	r.phaseDone(ctx, events.PhasePreflight, 0, "")
 	return p, nil
+}
+
+// pinnedRepos adds each pinned repository the workers do not already
+// clone: a declared deferred repository, cloned for this trial. A pin on a
+// repository the factory does not declare is refused (validation reports it
+// as policy.bench-pin-repo-undeclared).
+func pinnedRepos(f *spec.Factory, repos []resolve.Repository, pins map[string]string) ([]resolve.Repository, error) {
+	names := slices.Sorted(maps.Keys(pins))
+	for _, name := range names {
+		owner, repo, ok := cutRepo(name)
+		if !ok {
+			return nil, fmt.Errorf("%w: pin %q does not name a repository as owner/name", ErrUsage, name)
+		}
+		if slices.ContainsFunc(repos, func(x resolve.Repository) bool {
+			return strings.EqualFold(x.Owner, owner) && strings.EqualFold(x.Name, repo)
+		}) {
+			continue
+		}
+		var found *spec.Repository
+		for _, d := range f.Manifest().Repositories.Value() {
+			if strings.EqualFold(d.Owner.Value(), owner) && strings.EqualFold(d.Name.Value(), repo) {
+				found = &d
+				break
+			}
+		}
+		if found == nil {
+			return nil, fmt.Errorf("%w: the benchmark pins %s, which the factory does not declare", ErrUsage, name)
+		}
+		// Not deferred for this run: the trial clones it.
+		repos = append(repos, resolve.Repository{Owner: found.Owner.Value(), Name: found.Name.Value(), CodeForge: found.CodeForge.Value(),
+			Declared: resolve.Source{Level: resolve.LevelFactory, Pos: found.Pos}})
+	}
+	return repos, nil
+}
+
+// cutRepo splits "owner/name" at its last slash (owners may contain one).
+func cutRepo(s string) (owner, name string, ok bool) {
+	i := strings.LastIndex(s, "/")
+	if i <= 0 || i == len(s)-1 {
+		return "", "", false
+	}
+	return s[:i], s[i+1:], true
 }
 
 // ResolveOverrides converts a run's stored configuration overrides for

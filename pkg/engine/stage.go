@@ -321,6 +321,15 @@ func (r *run) openBox(ctx context.Context, br boxRequest) (*box, error) {
 	if err != nil {
 		return nil, fail(ReasonClone, events.PhaseClone, err)
 	}
+	first := restore == nil
+	if first && len(r.p.pins) > 0 {
+		// A benchmark trial's first clone starts pinned repositories at
+		// their commits; the bases it records keep them there.
+		restore = map[string]workspace.Restore{}
+		for dir, sha := range r.p.pins {
+			restore[dir] = workspace.Restore{Base: sha, Pinned: true}
+		}
+	}
 	repos := r.p.repos
 	if restore != nil {
 		repos = r.restoreRepos()
@@ -330,7 +339,13 @@ func (r *run) openBox(ctx context.Context, br boxRequest) (*box, error) {
 	if err != nil {
 		return nil, fail(ReasonClone, events.PhaseClone, err)
 	}
-	if restore == nil {
+	if first {
+		if r.req.Bench != nil {
+			for i := range bases {
+				_, pinned := r.p.pins[bases[i].Dir]
+				bases[i].Unpinned = !pinned
+			}
+		}
 		// The first clone records the bases. Parallel jobs that clone
 		// together keep the first one's.
 		r.mu.Lock()

@@ -30,6 +30,9 @@ type Restore struct {
 	// fetched on top; when empty, the bundle must be complete. With no
 	// bundle, the repository is cloned and checked out at Base.
 	Base string
+	// Pinned marks a benchmark pin: Base is a full commit SHA, and the
+	// clone fails unless HEAD is exactly that commit afterwards.
+	Pinned bool
 }
 
 // CloneRequest describes the clone container.
@@ -177,7 +180,14 @@ fail() { echo "fctl: $1" >&2; exit ` + fmt.Sprint(exitCloneFailed) + `; }
 			} else {
 				name = shq(name)
 			}
-			fmt.Fprintf(&b, "git -C %s checkout -q -B %s %s || fail 'the base %s is not in %s'\n", d, name, shq(rs.Base), rs.Base, r.FullName())
+			what := "the base"
+			if rs.Pinned {
+				what = "the pinned commit"
+			}
+			fmt.Fprintf(&b, "git -C %s checkout -q -B %s %s || fail '%s %s is not in %s'\n", d, name, shq(rs.Base), what, rs.Base, r.FullName())
+			if rs.Pinned {
+				fmt.Fprintf(&b, "[ \"$(git -C %s rev-parse HEAD)\" = %s ] || fail \"%s is at $(git -C %s rev-parse HEAD), not the pinned commit %s\"\n", d, shq(rs.Base), r.FullName(), d, rs.Base)
+			}
 		case restore && rs.Base == "":
 			// A complete bundle: no GitHub at all.
 			fmt.Fprintf(&b, "git init -q %s || fail 'git init %s'\n", d, r.Dir)

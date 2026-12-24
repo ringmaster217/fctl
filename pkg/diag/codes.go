@@ -235,6 +235,8 @@ var (
 	PolicySecretNameNotEnv = define("policy.secret-name-not-env", Error, "secret name is not an environment variable name")
 	// PolicyCodeForgeUnsupported is reported for a code forge other than github.
 	PolicyCodeForgeUnsupported = define("policy.code-forge-unsupported", Error, "code forges other than github are not supported in fctl v1")
+	// PolicyBenchPinRepoUndeclared is reported for a benchmark startingRepoRefs entry naming a repository the factory does not declare.
+	PolicyBenchPinRepoUndeclared = define("policy.bench-pin-repo-undeclared", Error, "benchmark pins a repository the factory does not declare")
 	// PolicyAutomationWillNotFire is reported for each enabled automation.
 	PolicyAutomationWillNotFire = define("policy.automation-will-not-fire", Warning, "automations do not fire in fctl v1")
 	// PolicyWebhookWillNotFire is reported for each enabled webhook.

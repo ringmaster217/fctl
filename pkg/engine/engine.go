@@ -15,6 +15,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -32,6 +33,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/router"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/secrets"
+	"github.com/ringmaster217/fctl/pkg/spec"
 	"github.com/ringmaster217/fctl/pkg/store"
 	"github.com/ringmaster217/fctl/pkg/validate"
 	"github.com/ringmaster217/fctl/pkg/workspace"
@@ -119,6 +121,35 @@ type TaskRequest struct {
 	// Overrides are a benchmark configuration's worker overrides, applied
 	// as the resolution level "benchmark configuration <name>".
 	Overrides *store.Overrides
+	// Bench marks a benchmark trial: it delivers as report (or local),
+	// never asks a person, and answers gates from GateAnswers. A gate with
+	// no answer cancels the trial (ReasonBenchGate).
+	Bench       *store.BenchRef
+	GateAnswers map[string]string // by gate name
+	// Pins starts repositories at fixed commits, by owner/name. A pinned
+	// deferred repository is cloned too.
+	Pins map[string]string
+}
+
+// ReasonBenchGate is a benchmark trial cancelled at a gate its task does
+// not answer.
+const ReasonBenchGate = "bench-gate-unanswered"
+
+// benchRequest checks a benchmark trial's delivery flag and makes report
+// the default. It reports whether report was chosen for the trial rather
+// than by the flag.
+func benchRequest(req *TaskRequest) (bool, error) {
+	if req.Bench == nil {
+		return false, nil
+	}
+	switch spec.DeliveryMode(req.Deliver) {
+	case "":
+		req.Deliver = string(spec.DeliveryReport)
+		return true, nil
+	case spec.DeliveryReport, spec.DeliveryLocal:
+		return false, nil
+	}
+	return false, fmt.Errorf("%w: a benchmark trial delivers as report or local, never %s", ErrUsage, req.Deliver)
 }
 
 // InvalidFactoryError is returned when the factory fails validation.
@@ -159,6 +190,9 @@ type run struct {
 	answer *Answer
 	// resume is set when the run continues a stored one.
 	resume *resumeState
+	// benchReport is set when a benchmark trial delivers as report by
+	// default, not by flag.
+	benchReport bool
 
 	// usageDone is the usage of every finished stage and model call; the
 	// record's Usage adds the running stage's to it.
@@ -247,8 +281,13 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	r := &run{e: e, req: req, rec: &store.Run{ID: runID, Task: req.Task, TaskSource: req.TaskSource, Status: store.StatusRunning,
-		StartedAt: e.now().UTC(), KeepSandbox: req.KeepSandbox, FactoryDir: req.FactoryDir},
+	flag := req.Deliver
+	benchReport, err := benchRequest(&req)
+	if err != nil {
+		return nil, err
+	}
+	r := &run{e: e, req: req, benchReport: benchReport, rec: &store.Run{ID: runID, Task: req.Task, TaskSource: req.TaskSource, Status: store.StatusRunning,
+		StartedAt: e.now().UTC(), KeepSandbox: req.KeepSandbox, FactoryDir: req.FactoryDir, Bench: req.Bench},
 		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
 	defer r.closeModel(ctx)
 
@@ -268,7 +307,7 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	rec.Mode, rec.ModeSource = string(p.mode.Mode), p.mode.Source
 	rec.TargetPR = p.target.Number
 	rec.Blueprint = !p.single
-	rec.Request = store.Request{Worker: req.Worker, Deliver: req.Deliver, PR: req.PR, OutDir: req.OutDir,
+	rec.Request = store.Request{Worker: req.Worker, Deliver: flag, PR: req.PR, OutDir: req.OutDir,
 		Stage: req.Stage, StartAt: req.StartAt, Skip: req.Skip, Timeout: timeout.Milliseconds()}
 	rec.Overrides = req.Overrides
 
@@ -298,11 +337,15 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 // configuration. Its utility container is removed before it returns.
 func (e *Engine) Preflight(ctx context.Context, req TaskRequest) error {
 	runID := events.NewRunID(e.now())
-	r := &run{e: e, req: req, quiet: true, rec: &store.Run{ID: runID, Task: req.Task, Status: store.StatusRunning, StartedAt: e.now().UTC(), FactoryDir: req.FactoryDir},
+	benchReport, err := benchRequest(&req)
+	if err != nil {
+		return err
+	}
+	r := &run{e: e, req: req, quiet: true, benchReport: benchReport, rec: &store.Run{ID: runID, Task: req.Task, Status: store.StatusRunning, StartedAt: e.now().UTC(), FactoryDir: req.FactoryDir},
 		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
 	defer e.sweep(ctx, runID, false)
 	defer r.closeModel(ctx)
-	_, err := e.plan(ctx, r, req)
+	_, err = e.plan(ctx, r, req)
 	return err
 }
 
@@ -351,6 +394,8 @@ func (e *Engine) finish(parent, ctx context.Context, r *run, err error) {
 		rec.Stage, rec.Scope = r.currentStage()
 		r.save(ctx)
 		return
+	case errors.As(err, new(*benchGateError)):
+		rec.Status, rec.Reason, rec.Error, rec.Gate = store.StatusCancelled, ReasonBenchGate, err.Error(), ""
 	case parent.Err() != nil:
 		rec.Status, rec.Reason, rec.Error = store.StatusCancelled, ReasonCancelled, "cancelled during "+rec.Phase
 	default:
@@ -389,7 +434,8 @@ func (r *run) stop(ctx context.Context) {
 	}
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sweepTimeout)
 	defer cancel()
-	if r.rec.Status == store.StatusSucceeded {
+	if r.rec.Status == store.StatusSucceeded || r.rec.Reason == ReasonBenchGate {
+		// A trial stopped at a gate cannot go on, so nothing is kept.
 		_ = r.e.Backend.Sweep(sctx, r.rec.ID)
 		return
 	}

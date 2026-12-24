@@ -1,0 +1,11 @@
+title: Fix the retry loop
+prompt: The client retries forever on a 400. Stop retrying on client errors.
+successCriteria: A 400 is not retried, a 503 still is, and the tests pass.
+startingRepoRefs:
+  - github.com:acme/app@4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  - github.com:ACME/Docs@4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  - github.com:acme/billing@4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  - codeForge: github
+    owner: other
+    repo: app
+    ref: 4b825dc642cb6eb9a060e54bf8d69288fbee4904

@@ -130,6 +130,12 @@ func (r *run) askGate(ctx context.Context, a walk.Action) error {
 	switch {
 	case supplied != nil:
 		ans = *supplied
+	case r.req.Bench != nil:
+		text, ok := r.req.GateAnswers[a.Gate]
+		if !ok {
+			return &benchGateError{stage: a.Stage, gate: a.Gate}
+		}
+		ans = Answer{Text: text, Source: events.AnswerBench}
 	case r.e.Gates != nil:
 		var err error
 		r.askMu.Lock()
@@ -151,6 +157,14 @@ func (r *run) askGate(ctx context.Context, a walk.Action) error {
 	r.mu.Unlock()
 	r.save(ctx)
 	return nil
+}
+
+// benchGateError stops a benchmark trial at a gate its task does not
+// answer: trials never ask a person.
+type benchGateError struct{ stage, gate string }
+
+func (e *benchGateError) Error() string {
+	return fmt.Sprintf("gate %s of stage %s opened, and the benchmark task's x-fctl.gateAnswers has no answer for it", e.gate, e.stage)
 }
 
 // pause stops the run at an open gate.

@@ -64,6 +64,9 @@ type Base struct {
 	Branch string `json:"branch"` // the branch the run started from
 	SHA    string `json:"sha"`
 	Work   string `json:"work"` // the branch the agent worked on
+	// Unpinned marks a benchmark trial's repository that started from its
+	// default branch's HEAD because the task pins no commit for it.
+	Unpinned bool `json:"unpinned,omitempty"`
 }
 
 // Delivery is where a run's result went.

@@ -1,0 +1,4 @@
+benchmarks/smoke/tasks/fix-retry.yaml:7:5: error[policy.bench-pin-repo-undeclared]: benchmark task "fix-retry" pins acme/billing, which the factory does not declare; this is valid Open Factory Spec but not supported by fctl v1, which clones only declared repositories
+  hint: add acme/billing to repositories in factory.yaml (deferred: true keeps it out of ordinary runs), or remove the pin; see fctl docs/v1-support.md#benchmark-pins
+benchmarks/smoke/tasks/fix-retry.yaml:8:5: error[policy.bench-pin-repo-undeclared]: benchmark task "fix-retry" pins other/app, which the factory does not declare; this is valid Open Factory Spec but not supported by fctl v1, which clones only declared repositories
+  hint: add other/app to repositories in factory.yaml (deferred: true keeps it out of ordinary runs), or remove the pin; see fctl docs/v1-support.md#benchmark-pins

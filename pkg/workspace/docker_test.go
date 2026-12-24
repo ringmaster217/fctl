@@ -92,3 +92,57 @@ true`},
 		t.Errorf("change %+v", changes[0])
 	}
 }
+
+// TestDockerClonePinned checks out a benchmark pin behind the default
+// branch's HEAD, and fails on a commit the repository does not have.
+func TestDockerClonePinned(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	b, err := docker.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+	if err := b.EnsureImage(ctx, sandbox.Image{Ref: HelperImage}); err != nil {
+		t.Fatal(err)
+	}
+	const token = "ghp_CANARY_docker_pin_token_0123456789"
+	remote := gittest.NewRemote(t, map[string]string{"README.md": "pinned\n"})
+	pin := remote.SHA("main")
+	head := remote.Commit("later", map[string]string{"README.md": "later\n"})
+	runID := "dpin" + time.Now().Format("150405") + "abcdef"
+	vols := VolumesFor(runID)
+	if err := vols.Create(ctx, b, runID); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Sweep(context.Background(), runID) }()
+	srv := gitserver.Start(ctx, t, b, runID, remote, token)
+
+	repo := Repo{Owner: "acme", Name: "widget", Dir: "widget", URL: srv.URL, WorkBranch: "fctl/x-test"}
+	var log bytes.Buffer
+	bases, err := Clone(ctx, b, CloneRequest{RunID: runID, Volumes: vols, Repos: []Repo{repo}, Token: token, Log: &log,
+		Restore: map[string]Restore{"widget": {Base: pin, Pinned: true}}})
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log.String())
+	}
+	if bases[0].SHA != pin || bases[0].SHA == head || bases[0].Branch != "main" || bases[0].Work != "fctl/x-test" {
+		t.Errorf("base %+v (pin %s, head %s)", bases[0], pin, head)
+	}
+	var out bytes.Buffer
+	if code, err := b.RunOnce(ctx, sandbox.Spec{RunID: runID, Role: sandbox.RoleUtility, Image: HelperImage,
+		Mounts: []sandbox.Mount{{Volume: vols.Workspace, Target: WorkspaceRoot}},
+		Cmd:    []string{"cat", "/workspace/widget/README.md"}}, sandbox.Streams{Stdout: &out}); err != nil || code != 0 || out.String() != "pinned\n" {
+		t.Errorf("README at the pin: %d %v %q", code, err, out.String())
+	}
+
+	fresh := VolumesFor(runID + "2")
+	if err := fresh.Create(ctx, b, runID); err != nil {
+		t.Fatal(err)
+	}
+	missing := strings.Repeat("0", 39) + "1"
+	_, err = Clone(ctx, b, CloneRequest{RunID: runID, Volumes: fresh, Repos: []Repo{repo}, Token: token,
+		Restore: map[string]Restore{"widget": {Base: missing, Pinned: true}}})
+	if err == nil || !strings.Contains(err.Error(), "the pinned commit "+missing+" is not in acme/widget") {
+		t.Errorf("missing pin: %v", err)
+	}
+}

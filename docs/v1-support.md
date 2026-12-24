@@ -72,6 +72,14 @@ A `requiredRepos` entry or hook `repository` that names a non-GitHub forge is no
 
 Instead: use `github` everywhere. The plan names no milestone for other forges.
 
+## Benchmark pins
+
+- Codes: `policy.bench-pin-repo-undeclared` (error)
+
+The spec lets a benchmark task's `startingRepoRefs` pin any repository. fctl clones only the repositories a factory declares, into their declared directory layout, so a pin must name a repository in `factory.yaml`'s `repositories`, matched on owner and name without regard to case. A pinned repository declared with `deferred: true` is cloned for that task's trials even though ordinary runs leave it out.
+
+Instead: declare the repository, with `deferred: true` if ordinary runs should not clone it. Cloning undeclared repositories is not planned.
+
 ## Automations and webhooks
 
 - Codes: `policy.automation-will-not-fire` (warning), `policy.webhook-will-not-fire` (warning)

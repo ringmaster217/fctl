@@ -32,6 +32,7 @@ const (
 	SourceWorker  = "worker x-fctl.delivery"
 	SourceFactory = "factory x-fctl.delivery.default"
 	SourceDefault = "default"
+	SourceBench   = "benchmark trial" // report, whatever the factory says
 )
 
 // ModeInput is what a task's delivery mode resolves from.
