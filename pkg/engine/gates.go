@@ -140,7 +140,7 @@ func (r *run) askGate(ctx context.Context, a walk.Action) error {
 		var err error
 		r.askMu.Lock()
 		ans, err = r.e.Gates.Ask(ctx, GateQuestion{RunID: r.rec.ID, Gate: a.Gate, Stage: a.Stage, Attempt: a.Attempt,
-			Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: latest.Result.Summary})
+			Prompt: r.masker.String(g.Prompt.Value()), Outputs: r.masker.String(g.Outputs.Value()), Summary: r.masker.String(latest.Result.Summary)})
 		r.askMu.Unlock()
 		if err != nil && !errors.Is(err, ErrNoAnswer) && !errors.Is(err, context.Canceled) {
 			return err

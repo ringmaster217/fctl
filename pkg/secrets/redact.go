@@ -4,10 +4,15 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/base64"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // MinMaskLen is the shortest value the masker hides. Masking shorter values
@@ -35,7 +40,8 @@ type Masker struct {
 // "[redacted:<name>]" in these forms: the value itself; its standard and URL
 // base64 encodings, padded and raw; the base64 fragments that appear when the
 // value is encoded as part of a longer string (such as an HTTP Basic header);
-// and its URL query and path escapings. Values shorter than MinMaskLen are
+// its URL query and path escapings; and its escaped forms inside a JSON
+// string (as a transcript or a tool's JSON output holds it). Values shorter than MinMaskLen are
 // not masked.
 func NewMasker(ss []Secret) *Masker {
 	m := &Masker{}
@@ -61,6 +67,9 @@ func NewMasker(ss []Secret) *Masker {
 		}
 		add(url.QueryEscape(v), s.Name)
 		add(url.PathEscape(v), s.Name)
+		for _, j := range jsonForms(v) {
+			add(j, s.Name)
+		}
 	}
 	slices.SortStableFunc(m.pats, func(a, b pattern) int { return cmp.Compare(len(b.needle), len(a.needle)) })
 	for _, p := range m.pats {
@@ -68,6 +77,32 @@ func NewMasker(ss []Secret) *Masker {
 		m.max = max(m.max, len(p.needle))
 	}
 	return m
+}
+
+// jsonForms returns v as it appears inside a JSON string when the encoder
+// escapes it: Go's (with and without HTML escaping) and an ASCII-only
+// encoder's, such as Python's json.dumps.
+func jsonForms(v string) []string {
+	var out []string
+	for _, html := range []bool{true, false} {
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(html)
+		_ = enc.Encode(v)
+		js := strings.TrimSpace(b.String())
+		out = append(out, js[1:len(js)-1])
+	}
+	var a strings.Builder
+	for _, r := range out[1] {
+		if r < utf8.RuneSelf {
+			a.WriteRune(r)
+			continue
+		}
+		for _, u := range utf16.Encode([]rune{r}) {
+			fmt.Fprintf(&a, `\u%04x`, u)
+		}
+	}
+	return append(out, a.String())
 }
 
 // base64Cores returns, for each of the three byte alignments, the part of the

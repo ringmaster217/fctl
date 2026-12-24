@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/ringmaster217/fctl/internal/fsperm"
 )
 
 func envOf(m map[string]string) EnvProvider {
@@ -99,15 +101,21 @@ func TestFileProviderModeRefusal(t *testing.T) {
 	if !s.StoredAt.Equal(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)) {
 		t.Errorf("StoredAt %v", s.StoredAt)
 	}
+	// A looser mode is repaired, with a warning, before the file is read.
+	var warned []string
+	oldWarn := fsperm.Warn
+	fsperm.Warn = func(m string) { warned = append(warned, m) }
+	defer func() { fsperm.Warn = oldWarn }()
 	for _, mode := range []os.FileMode{0o640, 0o604, 0o660} {
+		warned = nil
 		if err := os.Chmod(p, mode); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := fp.Get("A"); !errors.Is(err, ErrInsecureFile) {
-			t.Errorf("mode %o: err = %v", mode, err)
+		if s, _, err := fp.Get("A"); err != nil || s.Value != "value-a" {
+			t.Errorf("mode %o: %+v %v", mode, s, err)
 		}
-		if err := fp.Set("B", "x"); !errors.Is(err, ErrInsecureFile) {
-			t.Errorf("mode %o: Set err = %v", mode, err)
+		if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o600 || len(warned) != 1 || !strings.Contains(warned[0], "changed it to 0600") {
+			t.Errorf("mode %o: now %o, warnings %q", mode, fi.Mode().Perm(), warned)
 		}
 	}
 	_ = os.Chmod(p, 0o600)

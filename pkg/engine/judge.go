@@ -78,6 +78,11 @@ func (j *JudgeAgents) RunAgent(ctx context.Context, req score.AgentRequest) (out
 		env[s.Name] = s.Value
 		masked = append(masked, s)
 	}
+	if rn.RegistrySecret != "" {
+		if s, ok, err := e.Secrets.Get(rn.RegistrySecret); err == nil && ok {
+			masked = append(masked, secrets.WithParts(s)...)
+		}
+	}
 	masker := secrets.NewMasker(masked)
 
 	// The judge's own ID labels its containers and volumes.

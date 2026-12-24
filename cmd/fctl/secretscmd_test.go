@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ringmaster217/fctl/internal/fsperm"
 )
 
 func runIn(t *testing.T, stdin string, args ...string) (code int, stdout, stderr string) {
@@ -63,8 +65,15 @@ func TestSecretsSetRefusals(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "secrets.yaml"), []byte("secrets: {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs := runIn(t, "", "--state-dir", dir, "secrets", "list"); code != 2 || !strings.Contains(errs, "chmod 600") {
-		t.Errorf("insecure file: %d %q", code, errs)
+	// A looser mode is repaired with a warning (docs/security.md).
+	var warned []string
+	fsperm.Warn = func(m string) { warned = append(warned, m) }
+	t.Cleanup(func() { fsperm.Warn = quietWarn })
+	if code, _, errs := runIn(t, "", "--state-dir", dir, "secrets", "list"); code != 0 || len(warned) != 1 || !strings.Contains(warned[0], "changed it to 0600") {
+		t.Errorf("insecure file: %d %q, warnings %q", code, errs, warned)
+	}
+	if fi, _ := os.Stat(filepath.Join(dir, "secrets.yaml")); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %o", fi.Mode().Perm())
 	}
 }
 

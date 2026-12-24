@@ -46,4 +46,9 @@ type EgressDeniedData struct {
 	Count     int    `json:"count"`
 }
 
-func (d EgressDeniedData) mapStrings(func(string) string) Data { return d }
+// mapStrings masks Host: a mistyped URL can put a secret where a host
+// belongs, and the proxy logs whatever the client asked for.
+func (d EgressDeniedData) mapStrings(f func(string) string) Data {
+	d.Host = f(d.Host)
+	return d
+}

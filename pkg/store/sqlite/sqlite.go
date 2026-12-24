@@ -22,6 +22,7 @@ import (
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
+	"github.com/ringmaster217/fctl/internal/fsperm"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/store"
@@ -48,9 +49,18 @@ type Store struct {
 var _ store.Store = (*Store)(nil)
 
 // Open opens (creating if needed) the store in dir and applies migrations.
+// Everything in dir is kept owner-only: Open repairs looser modes with a
+// warning (fsperm), and creates the database file 0600 before SQLite opens
+// it, which gives its WAL and shared-memory files the same mode.
 func Open(ctx context.Context, dir string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "runs"), 0o700); err != nil {
 		return nil, err
+	}
+	if f, err := os.OpenFile(filepath.Join(dir, DBFile), os.O_CREATE|os.O_RDONLY, 0o600); err == nil {
+		_ = f.Close()
+	}
+	if err := fsperm.FixTree(dir); err != nil {
+		return nil, fmt.Errorf("checking the permissions of %s: %w", dir, err)
 	}
 	// Transactions read then write (the next pass number, appended event
 	// sequence numbers), so they start IMMEDIATE: a deferred one that

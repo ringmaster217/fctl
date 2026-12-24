@@ -113,7 +113,7 @@ func RunPass(ctx context.Context, d PassDeps, run *store.Run, opts PassOptions) 
 	finish := func(status string, err error) (*PassResult, error) {
 		p.Status, p.EndedAt = status, d.now()
 		if err != nil {
-			p.Error = err.Error()
+			p.Error = d.Masker.String(err.Error())
 		}
 		if uerr := st.UpdateScoringPass(context.WithoutCancel(ctx), p); uerr != nil && err == nil {
 			err = uerr
@@ -148,11 +148,13 @@ func RunPass(ctx context.Context, d PassDeps, run *store.Run, opts PassOptions) 
 		if v.Judge != "" {
 			s.Judge = v.Judge
 		}
+		// Masked here, not only by the store: the score is also printed
+		// (OnScore, the emitted event, the returned result).
 		if jerr != nil {
-			s.Error = jerr.Error()
+			s.Error = d.Masker.String(jerr.Error())
 			res.Errored++
 		} else {
-			s.Label, s.Score, s.Passed, s.Reason = v.Label, v.Score, v.Passed, v.Reason
+			s.Label, s.Score, s.Passed, s.Reason = v.Label, v.Score, v.Passed, d.Masker.String(v.Reason)
 		}
 		p.Usage = p.Usage.Add(v.Usage)
 		if err := st.AddScore(ctx, s); err != nil {

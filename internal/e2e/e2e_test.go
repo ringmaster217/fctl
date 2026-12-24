@@ -7,7 +7,9 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ringmaster217/fctl/internal/leaktest"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
 
@@ -42,6 +45,10 @@ type env struct {
 	github   string // GitHub token
 	childEnv []string
 	runs     []string // run IDs, for the leftover check
+	// canary is a worker secret every e2e factory's workers get and every
+	// setup prints, so the scans check worker-secret masking too.
+	canary  string
+	outputs []string // everything fctl printed, for the canary scans
 }
 
 func firstEnv(names ...string) string {
@@ -94,6 +101,10 @@ func setupWith(t *testing.T, src string) *env {
 		}
 		e.childEnv = append(e.childEnv, kv)
 	}
+	rnd := make([]byte, 12)
+	_, _ = rand.Read(rnd)
+	e.canary = "e2e-LEAKc4n4ry-" + hex.EncodeToString(rnd)
+	e.childEnv = append(e.childEnv, "FCTL_SECRET_"+canarySecret+"="+e.canary)
 
 	if e.repo == "" {
 		e.repo = defaultRepo
@@ -125,7 +136,47 @@ func (e *env) copyFactory(t *testing.T, src string) string {
 	if m := firstEnv("FCTL_E2E_MODEL"); m != "" {
 		setModel(t, dir, m)
 	}
+	addCanary(t, dir)
 	return dir
+}
+
+// canarySecret is the worker secret addCanary gives every worker.
+const canarySecret = "E2E_CANARY"
+
+// addCanary gives the copied factory's workers the canary secret and
+// makes every runner's setup print it, so the canary scans cover a worker
+// secret in setup output, events and logs. Only the copy changes.
+func addCanary(t *testing.T, dir string) {
+	t.Helper()
+	p := filepath.Join(dir, "factory.yaml")
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Count(b, []byte("\nworkerDefaults:\n")) != 1 || bytes.Contains(b, []byte("\n  secrets:")) {
+		t.Fatalf("%s: cannot add the canary secret to workerDefaults", p)
+	}
+	b = bytes.Replace(b, []byte("\nworkerDefaults:\n"), []byte("\nworkerDefaults:\n  secrets: ["+canarySecret+"]\n"), 1)
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runners, _ := filepath.Glob(filepath.Join(dir, "runners", "*.yaml"))
+	for _, r := range runners {
+		b, err := os.ReadFile(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := []byte("  - echo \"setup sees $" + canarySecret + "\"\n")
+		if i := bytes.Index(b, []byte("\nsetupCommands:\n")); i >= 0 {
+			at := i + len("\nsetupCommands:\n")
+			b = append(b[:at:at], append(line, b[at:]...)...)
+		} else {
+			b = append(append(b, "setupCommands:\n"...), line...)
+		}
+		if err := os.WriteFile(r, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // setRepo points a copied factory written for defaultRepo at repo.
@@ -185,6 +236,7 @@ func (e *env) fctlSplit(t *testing.T, stdin string, args ...string) (stdout, std
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
+	e.outputs = append(e.outputs, "fctl "+strings.Join(args, " ")+"\n"+out.String()+errb.String())
 	var ee *exec.ExitError
 	switch {
 	case err == nil:
@@ -392,7 +444,7 @@ func (e *env) login(t *testing.T) {
 }
 
 func (e *env) needles() map[string][]byte {
-	return canaries(map[string]string{"Claude Code token": e.claude, "GitHub token": e.github})
+	return canaries(map[string]string{"Claude Code token": e.claude, "GitHub token": e.github, "worker secret": e.canary})
 }
 
 // scanState checks every file in the state directory, except the secrets
@@ -419,6 +471,16 @@ func (e *env) scanState(t *testing.T, needles map[string][]byte) int {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// And everything fctl printed.
+	for _, o := range e.outputs {
+		scanned++
+		head, _, _ := strings.Cut(o, "\n")
+		for label, n := range needles {
+			if bytes.Contains([]byte(o), n) {
+				t.Errorf("%s found in the output of %s", label, head)
+			}
+		}
 	}
 	return scanned
 }
@@ -453,9 +515,12 @@ func ciTimeout() time.Duration {
 func canaries(values map[string]string) map[string][]byte {
 	out := map[string][]byte{}
 	for label, v := range values {
-		out[label] = []byte(v)
-		out[label+" (base64)"] = []byte(base64.RawStdEncoding.EncodeToString([]byte(v)))
-		out[label+" (base64url)"] = []byte(base64.RawURLEncoding.EncodeToString([]byte(v)))
+		if v == "" {
+			continue
+		}
+		for enc, form := range leaktest.Encodings(v) {
+			out[label+" ("+enc+")"] = []byte(form)
+		}
 		out[label+" (basic auth)"] = []byte(base64.StdEncoding.EncodeToString([]byte("x-access-token:" + v)))
 	}
 	return out

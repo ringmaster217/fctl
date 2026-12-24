@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/ringmaster217/fctl/internal/fsperm"
 )
 
 // EnvPrefix starts the environment variable that holds a secret.
@@ -98,7 +100,7 @@ type fileDoc struct {
 }
 
 // ErrInsecureFile is returned (wrapped) when the secrets file is readable or
-// writable by group or others.
+// writable by group or others and fctl cannot make it owner-only.
 var ErrInsecureFile = errors.New("secrets file is accessible by other users")
 
 func (p FileProvider) load() (fileDoc, error) {
@@ -111,7 +113,11 @@ func (p FileProvider) load() (fileDoc, error) {
 		return doc, err
 	}
 	if fi.Mode().Perm()&0o077 != 0 {
-		return doc, fmt.Errorf("%w: %s has mode %04o; run `chmod 600 %s`", ErrInsecureFile, p.Path, fi.Mode().Perm(), p.Path)
+		// Repair it with a warning (docs/security.md); refuse only when
+		// that fails, such as for a file another user owns.
+		if err := fsperm.Fix(p.Path); err != nil {
+			return doc, fmt.Errorf("%w: %s has mode %04o; run `chmod 600 %s`", ErrInsecureFile, p.Path, fi.Mode().Perm(), p.Path)
+		}
 	}
 	b, err := os.ReadFile(p.Path)
 	if err != nil {

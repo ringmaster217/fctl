@@ -179,10 +179,20 @@ func (r *Run) Duration(now time.Time) time.Duration {
 }
 
 // Mask applies f to every free-text field.
+// It replaces r.Deliveries with a masked copy, so a shallow copy of a run
+// can be masked without changing the original's deliveries.
 func (r *Run) Mask(f func(string) string) {
 	r.Task, r.Error, r.Reason = f(r.Task), f(r.Error), f(r.Reason)
 	r.ResultNote = f(r.ResultNote)
 	r.Delivery.Report, r.Delivery.Note = f(r.Delivery.Report), f(r.Delivery.Note)
+	if r.Deliveries != nil {
+		ds := make([]StageDelivery, len(r.Deliveries))
+		for i, d := range r.Deliveries {
+			d.Delivery.Report, d.Delivery.Note = f(d.Delivery.Report), f(d.Delivery.Note)
+			ds[i] = d
+		}
+		r.Deliveries = ds
+	}
 }
 
 // ListOptions filters ListRuns. Benchmark trials are left out unless

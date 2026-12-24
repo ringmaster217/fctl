@@ -220,6 +220,8 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 			return nil, err
 		}
 	} else {
+		// Mask from the first event: run.started carries the task.
+		r.masker = secrets.NewMasker(FactorySecrets(e.Secrets, f, rsl, e.getenv, e.GitHubToken))
 		r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task, Blueprint: !p.single})
 	}
 	r.phase(ctx, events.PhasePreflight, 0)
@@ -268,10 +270,13 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		}
 		if sn := wp.runner.RegistrySecret; sn != "" {
 			if s, ok, err := e.Secrets.Get(sn); err == nil && ok {
-				masked = append(masked, s)
+				masked = append(masked, secrets.WithParts(s)...)
 			}
 		}
 	}
+	// Everything else the factory can reach: the scoring pass stores
+	// judges' reasons through this masker too.
+	masked = append(masked, FactorySecrets(e.Secrets, f, rsl, e.getenv, e.GitHubToken)...)
 	r.masker = secrets.NewMasker(masked)
 
 	pre := &auth.Preflight{Forge: e.Forge, Secrets: e.Secrets, Now: e.Now, Model: func(ctx context.Context, token string) (llm.Completer, error) {

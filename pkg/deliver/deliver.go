@@ -279,13 +279,14 @@ func (req Request) mask(s string) string {
 }
 
 // Title returns the pull request title: result.json's, else the summary's
-// first line, else the task's first line.
+// first line, else the task's first line. It masks before it clips, so a
+// clipped title never ends in part of a secret the masker would miss.
 func Title(req Request) string {
 	if req.Result.PR != nil && req.Result.PR.Title != "" {
-		return clip(firstLine(req.Result.PR.Title), 120)
+		return clip(firstLine(req.mask(req.Result.PR.Title)), 120)
 	}
 	for _, s := range []string{req.Result.Summary, req.Task} {
-		if l := firstLine(s); l != "" {
+		if l := firstLine(req.mask(s)); l != "" {
 			return clip(l, 72)
 		}
 	}

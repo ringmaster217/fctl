@@ -134,6 +134,7 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 	defer r.closeModel(ctx)
 	p, err := e.plan(ctx, r, req)
 	if err != nil {
+		_, err = r.redact(nil, err)
 		return nil, err
 	}
 	r.p = p

@@ -160,7 +160,7 @@ func scoreRun(cmd *cobra.Command, gf *globalFlags, sf scoreFlags, id string) err
 		return writeScorePlan(out, gf.output, rec, planned, sel.Skipped)
 	}
 
-	masker, err := scoreMasker(gf, f)
+	masker, err := scoreMasker(gf, lf)
 	if err != nil {
 		return err
 	}
@@ -220,27 +220,15 @@ func pickScorers(f *spec.Factory, names []string) (func(*spec.Scorer) bool, erro
 	}, nil
 }
 
-// scoreMasker masks the tokens and every scorer secret in what a pass
-// stores.
-func scoreMasker(gf *globalFlags, f *spec.Factory) (*secrets.Masker, error) {
+// scoreMasker masks every secret a run of the factory can hold, as the
+// run's own masker does, in what a pass stores and prints.
+func scoreMasker(gf *globalFlags, lf *loadedFactory) (*secrets.Masker, error) {
 	chain, err := secretsChain(gf)
 	if err != nil {
 		return nil, err
 	}
-	var ss []secrets.Secret
 	gh, _, _ := githubToken(gf)
-	ss = append(ss, secrets.Secret{Name: secrets.GitHubToken, Value: gh})
-	if s, ok, err := chain.Get(secrets.ClaudeCodeToken); err == nil && ok {
-		ss = append(ss, s)
-	}
-	for _, sc := range f.Scorers() {
-		for _, n := range sc.Secrets.Value() {
-			if s, ok, err := chain.Get(n.Value()); err == nil && ok {
-				ss = append(ss, s)
-			}
-		}
-	}
-	return secrets.NewMasker(ss), nil
+	return secrets.NewMasker(engine.FactorySecrets(chain, lf.res.Factory, lf.rsl, os.Getenv, gh)), nil
 }
 
 func scoreEventType(s *store.Score) events.Type {

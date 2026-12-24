@@ -40,8 +40,9 @@ fctl looks a name up in two places, in order:
    from `FCTL_SECRET_NPM_TOKEN`. An empty variable counts as unset. The prefix
    keeps the rest of your environment out of sandboxes. This suits CI.
 2. **The file `secrets.yaml` in the state directory** (`~/.fctl` by default,
-   `--state-dir` or `$FCTL_STATE_DIR`). fctl creates it with mode 0600 and
-   refuses to read it if group or others can read or write it.
+   `--state-dir` or `$FCTL_STATE_DIR`). fctl creates it with mode 0600. If
+   group or others can read or write it, fctl changes it back to 0600 and
+   warns, and refuses to read it when it cannot.
 
 ```sh
 fctl secrets set NPM_TOKEN          # typed without echo, or piped

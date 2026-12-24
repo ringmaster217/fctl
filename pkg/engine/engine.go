@@ -258,7 +258,13 @@ func (r *run) emit(ctx context.Context, t events.Type, d events.Data) {
 		}
 		return
 	}
-	ev := r.e.Bus.Publish(events.Event{Type: t, RunID: r.rec.ID, Data: d})
+	// Mask before the bus: subscribers print events as they come (fctl
+	// run's live view and --output json), before any store sees them.
+	ev := events.Event{Type: t, RunID: r.rec.ID, Data: d}
+	if !r.masker.Empty() {
+		ev = ev.MapStrings(r.masker.String)
+	}
+	ev = r.e.Bus.Publish(ev)
 	if !r.stored {
 		r.pending = append(r.pending, ev)
 	} else {
@@ -319,6 +325,7 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	p, err := e.plan(ctx, r, req)
 	if err != nil {
 		e.sweep(ctx, runID, false)
+		_, err = r.redact(nil, err)
 		return nil, err
 	}
 	r.p = p
@@ -385,6 +392,7 @@ func (r *run) execute(parent, ctx context.Context) (*store.Run, error) {
 	// run's own timeout does not apply to it.
 	r.autoScore(parent)
 	r.stop(ctx)
+	rec, err = r.redact(rec, err)
 	if rec.Status == store.StatusAwaitingGate {
 		return rec, ErrPaused
 	}
@@ -396,6 +404,33 @@ func (r *run) execute(parent, ctx context.Context) (*store.Run, error) {
 	}
 	return rec, nil
 }
+
+// redact returns a masked copy of a run's record and its error, which the
+// caller prints.
+func (r *run) redact(rec *store.Run, err error) (*store.Run, error) {
+	if r.masker.Empty() {
+		return rec, err
+	}
+	if rec != nil {
+		c := *rec
+		c.Mask(r.masker.String)
+		rec = &c
+	}
+	if err != nil {
+		err = &maskedError{msg: r.masker.String(err.Error()), err: err}
+	}
+	return rec, err
+}
+
+// maskedError is an error whose text has secrets masked; errors.Is and
+// errors.As still see the original.
+type maskedError struct {
+	msg string
+	err error
+}
+
+func (m *maskedError) Error() string { return m.msg }
+func (m *maskedError) Unwrap() error { return m.err }
 
 // stepError is a failed step: its reason and phase.
 type stepError struct {

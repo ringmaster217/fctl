@@ -122,3 +122,14 @@ func Require(p Provider, names []string) ([]Secret, error) {
 	}
 	return out, nil
 }
+
+// WithParts returns s and, for a "username:token" value such as a registry
+// credential, the token alone: an error can quote the token without the
+// user name, and the masker hides only whole values.
+func WithParts(s Secret) []Secret {
+	out := []Secret{s}
+	if _, tok, ok := strings.Cut(s.Value, ":"); ok && len(tok) >= MinMaskLen {
+		out = append(out, Secret{Name: s.Name, Value: tok, Source: s.Source})
+	}
+	return out
+}
