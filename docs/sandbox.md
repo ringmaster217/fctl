@@ -41,7 +41,7 @@ push, tools install):
 | Processes | at most 1024 (`--pids-limit`) |
 | CPU and memory | from the runner's `instanceShape`; 2 vCPUs and 4 GB when it is absent |
 | Mounts | named volumes only: no bind mounts, never the Docker socket or your home directory |
-| Network | Docker's default bridge, full egress (v1 rejects every `networkPolicy`) |
+| Network | Docker's default bridge with full egress when no `networkPolicy` applies; under a policy, a per-run internal network whose only way out is the egress proxy ([network.md](network.md)) |
 | Labels | `fctl.run=<run id>` and `fctl.role=<role>`, which the sweep uses |
 
 Containers are always removed when their step ends. A run's volumes are removed
@@ -114,6 +114,52 @@ docker volume rm $(docker volume ls -q --filter label=fctl.run)
 ```
 
 The tools volume has no run label and is kept on purpose: later runs reuse it.
+
+## Egress under a network policy
+
+A container under a `networkPolicy` joins only a per-run internal network,
+`fctl-<run>-egress-<policy hash>`, which has no route out. fctl's egress proxy
+(role `egress`) joins that network and the default bridge, and is the only way
+out. The container gets these variables, all pointing at the proxy, with
+`NO_PROXY` empty:
+
+| Variable | Why |
+| --- | --- |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` | read by curl, git, npm, pip, Go, Python's `urllib` and Claude Code |
+| `https_proxy`, `http_proxy`, `all_proxy` | GNU wget reads only the lowercase names |
+| `NODE_USE_ENV_PROXY=1` | Node.js 24's built-in `fetch` ignores the proxy variables without it |
+
+Checked on 2026-12-23 in `node:24-trixie` (curl 8, git 2.47, npm 11, Node.js
+24, Python 3.13, GNU Wget 1.25) and `python:3.12-slim` (pip 25), and with Go
+1.27 on the host: curl, git over HTTPS, npm, pip, Go module downloads,
+Python's `urllib` and GNU wget (lowercase only) all use the proxy. Node's
+`fetch` uses it only with `NODE_USE_ENV_PROXY=1`, which fctl sets. BusyBox
+`wget` ignores `https_proxy` for HTTPS URLs; under a policy it simply cannot
+connect. Any tool that ignores the variables fails closed, because the
+internal network has no route out.
+
+### Platform hosts
+
+A network policy always allows the effective harness's platform hosts, the
+hosts its sessions need to reach the model.
+
+| Harness | Platform hosts |
+| --- | --- |
+| `claude-code` 2.1.353 | `api.anthropic.com` |
+
+How the Claude Code list was found: the adapter turns off non-essential
+traffic, telemetry, error reporting and the auto-updater
+(`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `DISABLE_TELEMETRY`,
+`DISABLE_ERROR_REPORTING`, `DISABLE_AUTOUPDATER`). Of the hosts named in the
+2.1.353 binary, `api.anthropic.com` is the model API and the setup-token's
+API host; the others are documentation, downloads, claude.ai connectors and
+the telemetry endpoints the variables switch off. The live check through a
+logging proxy (one session with a tool call and a resume, and one
+classification call in the utility container) is
+`TestLiveConformance` in `pkg/harness/claudecode`, which runs the
+`harnesstest` suite's platform-only scenario nightly. It has not yet run on
+a machine with a setup token, so the list above is provisional until it does;
+a host it finds is added to the adapter's descriptor and this table.
 
 ## Session resume
 

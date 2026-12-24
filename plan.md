@@ -32,7 +32,7 @@ Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux ru
 | Human gates | Answered at a terminal prompt | Slack, GitHub comments, web UI | — |
 | Automations and webhooks | Parsed and validated, not executed | Event, cron and webhook triggers; `fctl serve` | — |
 | Hooks | — | Cursor hook format | Any `hooks` declaration (spec requires rejection when unenforceable) |
-| Network policy | Full egress only; any networkPolicy is rejected with a clear error | Deny-all and domain allowlists through an egress proxy in M4 | — |
+| Network policy | Full egress when no policy applies; deny-all `{}` and host allowlists through fctl's egress proxy (M4) | Wildcard or suffix host rules; limits on fctl's own clone and push containers | — |
 | Scorers and benchmarks | Both, run from the CLI | Self-improvement loops | — |
 | Task delivery | report, local, draft-pr, pr and update-pr modes; fctl-owned push and PR creation | — | Unknown delivery modes |
 
@@ -148,7 +148,7 @@ The CLI is the controller on the host; agents only ever run inside sandboxes. Ea
 2. Create a workspace volume, then run a short-lived clone container that receives the GitHub token, clones the worker's effective repositories into the volume (from GitHub for a task's first run, or from the previous run's git bundle after that), and exits before the agent container starts. Those are the factory's eager repos plus `requiredRepos` from the worker and automation; deferred repos are cloned only when listed or requested.
 3. Run `setupCommands` in order, once per workspace volume rather than on every container start; any non-zero exit fails the run before the agent starts.
 4. Inject secrets the worker is allowed as environment variables, never written to disk.
-5. Leave the container on Docker's default bridge network with full egress, which Claude Code needs to reach Anthropic's API. v1 rejects any `networkPolicy`, including deny-all `{}` and domain allowlists, with a clear validation error until the egress proxy lands in M4.
+5. Without a `networkPolicy`, leave the container on Docker's default bridge network with full egress. Under a policy (M4), attach it only to a per-run internal network, `fctl-<run>-egress-<policy hash>`, with no route out, and point it at fctl's egress proxy, which sits on that network and the bridge and allows only the platform hosts plus `allowedHosts`, minus `deniedHosts` (see Network policies below).
 6. Start the harness, stream its events, collect its result, and stop the container. Containers are disposable; everything a later stage needs lives in volumes, as described under State between stages.
 
 **Claude Code in the sandbox.** Runner images do not need Claude Code installed. fctl downloads a pinned Claude Code native binary, checks its SHA-256, and keeps it in a shared **tools volume**, one per version and architecture, which every agent container mounts read-only at `/opt/fctl/bin`. A runner image therefore needs only glibc, `sh` and `git`. The version is pinned in `pkg/harness/claudecode` and bumped on purpose together with the recorded stream-json contract tests ([docs/sandbox.md](docs/sandbox.md)). On Kubernetes, an init container copies the binary instead.
@@ -205,6 +205,14 @@ type Session interface {
 
 All factory usage counts against that seat, and headless usage on subscription plans may draw from a separate monthly allowance. Run records track turns and tokens per run, so heavy factories show up early.
 
+**Network policies (M4).** A worker's effective `networkPolicy` (factory top level → worker; `null` inherits, `{}` is a value) is an allowlist. fctl reads it as: allowed = the harness's **platform hosts** ∪ `allowedHosts`, minus `deniedHosts`. `{}` allows the platform hosts only. A policy with `deniedHosts` and no `allowedHosts` also allows only the platform hosts, and gets a warning, because reading a bare deny list as "allow everything else" would make one added key flip deny-all into allow-all. Denying a platform host is an error. The platform hosts are what the effective harness needs to reach its model, declared by each adapter in its `harness.Descriptor` (Claude Code: `api.anthropic.com`). Entries are literal hostnames or IP addresses matched exactly, case-insensitively, without a trailing dot, on any port; wildcards, schemes, paths and ports are errors.
+
+- The proxy is a small Go program in this repository (`internal/egress`, `cmd/fctl-egress`), shipped as a multi-arch `FROM scratch` image, `ghcr.io/ringmaster217/fctl-egress`, pinned by digest in `pkg/sandbox/egress` (`FCTL_EGRESS_IMAGE` overrides it with another digest-pinned reference). It serves HTTP `CONNECT` and plain HTTP forwarding, never terminates TLS, resolves names itself, dials only the address it checked, and always refuses loopback and link-local addresses (including cloud metadata at `169.254.169.254`). Listed hosts may resolve to other private ranges, so internal registries work. It writes one JSON line per decision.
+- The backend sets `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` (and their lowercase forms, which curl and wget read) plus `NODE_USE_ENV_PROXY=1` on every container under a policy, with `NO_PROXY` empty. A tool that ignores them cannot reach anything, because the internal network has no route out: policies fail closed.
+- One proxy serves each distinct policy in a run. It starts the first time a container needs it, and `Sweep` removes it with the run's networks. If it cannot start or dies, the stage fails with `sandbox-failed`; fctl never falls back to full egress.
+- A worker's effective policy covers its agent containers, its `setupCommands`, its script stages and script gates, and `fctl runner shell --worker <name>`. A sandboxed judge gets the factory's top-level policy, since scorers declare none. The utility container behind the router and classification judges always runs at platform-only. fctl's own clone, commit, push and tools containers keep full egress. Factories without a policy run exactly as before: no proxy, no internal network.
+- Denied requests become `egress.denied` events, `fctl runs show` gains an Egress section, and a failed setup, script or agent stage that had denials names the denied host in its error.
+
 **Model calls outside agents.** The router and scorers need short, single-turn model calls. They go through a `Completer` interface in `pkg/llm`, so the same code runs on either backend:
 
 | Backend | When | How |
@@ -220,7 +228,8 @@ The Claude Code backend starts a process per call, so it is slower. The utility 
 
 - Adapters register under their `harness.type` name, and the engine looks them up in the registry rather than importing one directly.
 - Each adapter declares its capabilities: session resume, MCP servers, skills, reasoning levels. Validation rejects a worker that needs a capability its harness lacks, and the engine falls back where it safely can, for example starting a fresh session with a summary when resume is unsupported.
-- A shared conformance suite in `pkg/harness/harnesstest` runs every adapter through the same scripted tasks. A new adapter is done when it passes the suite.
+- A shared conformance suite in `pkg/harness/harnesstest` runs every adapter through the same scripted tasks. A new adapter is done when it passes the suite. `harnesstest.Run(t, factory)` runs one scenario per contract point, skips scenarios for capabilities the descriptor does not claim while checking that a request needing one fails before anything starts, and runs against the fake adapter in `make test` and against Claude Code nightly (M4, [docs/harnesses.md](docs/harnesses.md)).
+- Each adapter also declares its platform hosts, the hosts its sessions must reach under any network policy.
 
 **Stage outputs.** Each stage declares `outputs` in plain language, which agents do not reliably produce in a fixed shape. The engine appends an instruction to every stage prompt to finish by writing a JSON object to `/factory/out/result.json` with a `summary`, any named artifacts, and a PR title and body when the stage changed code. If the file is missing, the engine falls back to the final assistant message. This is the contract child runs use to hand results back.
 
@@ -349,6 +358,10 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | `fctl run ... --no-score` | Skip the automatic scoring pass after a run ([docs/scoring.md](docs/scoring.md)) | M3 |
 | `fctl score <run-id>` | Score or re-score a saved run as a new pass; `--scorer`, `--sample`, `--dry-run` ([docs/scoring.md](docs/scoring.md)) | M3 |
 | `fctl bench run` / `report` / `list` / `add --from-run` | Run a suite's tasks per configuration from pinned commits (`--trials`, `--jobs`, `--resume`, `--dry-run`), compare configurations (`--by-task`, `--format markdown`), list bench runs, and grow suites from real runs ([docs/benchmarks.md](docs/benchmarks.md)) | M3 |
+| `fctl runs prune` | Remove stopped runs' volumes and, unless `--volumes-only`, their records and artifacts, plus orphaned containers, volumes and networks; `--older-than`, `--status`, `--dry-run`, `--yes` ([docs/run.md](docs/run.md)) | M4 |
+| `fctl runs logs <id> --egress` | Print the egress proxy's decisions for a run ([docs/network.md](docs/network.md)) | M4 |
+| `fctl doctor` | Check the host and the factory in order: Docker, images, disk, git identity, tokens, GitHub access, `validate` ([docs/troubleshooting.md](docs/troubleshooting.md)) | M4 |
+| `fctl version` | Print the version, commit, build date, Go version, pinned Claude Code version and pinned image digests | M4 |
 | `fctl automation fire`, `fctl serve` | Trigger-based intake | After v1 |
 
 **Interactive output.** `fctl run` shows a live view of the current stage, the active tool call, elapsed time and cost so far. Ctrl-C stops the run cleanly and saves state, so it can be resumed.
@@ -372,11 +385,21 @@ The container is the security boundary, because agents run with permission promp
 - **Containers.** Run as uid:gid 1000:1000 whatever the image says, drop all Linux capabilities, set `no-new-privileges`, never mount the Docker socket or the host home directory, and set CPU, memory and process limits from `instanceShape`.
 - **Secrets.** Values come from a provider (environment variables or a local file in v1) and are injected only into the containers of workers that list them. The event log and transcripts pass through a redactor that masks every injected value ([docs/secrets.md](docs/secrets.md)).
 - **GitHub access.** Use a fine-grained token or GitHub App limited to the factory's repositories, with contents and pull request write only. `fctl auth github` stores it with the secrets provider; otherwise fctl reads `GH_TOKEN` or `GITHUB_TOKEN`. fctl never falls back to `gh auth token`, whose token is far broader ([docs/auth.md](docs/auth.md)). Only fctl holds this token, and it enters only containers built from the git helper image fctl pins by digest. It pushes branches and opens PRs after a stage, never to the default branch, and agent containers receive no GitHub credentials.
-- **Network.** v1 runs every container with full egress and rejects any `networkPolicy` until the egress proxy lands in M4, rather than enforce a policy that would cut Claude Code off from Anthropic's API. Once the proxy exists, deny-all will mean no egress except the model API, and allowlists add to that.
+- **Network.** Without a `networkPolicy`, containers have full egress. Under one, they reach the outside only through fctl's egress proxy, which allows the harness's platform hosts plus `allowedHosts`: deny-all means no egress except the model API, and allowlists add to that (see Network policies above, [docs/network.md](docs/network.md)).
+- **Redaction audit (M4).** [docs/security.md](docs/security.md) lists every output channel (event log, artifacts, transcripts, judge dossiers, scores, terminal and JSON output, error strings, the proxy log, bench reports, gate answers, task files) with the masker that covers it, and `internal/leaktest` plants a canary for every kind of secret and drives each channel with the fake harness. The state directory is `0700`. Anyone who can run `docker inspect` on a live container sees its secrets, and stored git bundles keep whatever the agent committed; both are documented rather than hidden.
+- **Secrets in a diff (M4).** Before a push, the engine scans the outgoing diff for every injected secret value and its encoded forms. A match blocks the push with reason `secret-in-diff` and names the secret and the file, never the value. A `local` export warns instead.
 - **Untrusted input.** Task text, repository files and, later, issue and webhook payloads reach agents as context. They should be clearly marked as data in prompts, and routing decisions should never be driven by instructions found inside them.
 - **Hooks and shared components.** Both are rejected in v1, as the spec requires when a runtime cannot enforce them.
 - **Claude Code token.** The token acts as the user's seat for a year. Keep it only in the secrets provider and mask it in every log and transcript. If it leaks, sign out of all devices in Claude's account settings to revoke it, then create a new one.
 - **Factory repository.** Worker prompts and `setupCommands` decide what agents do and what runs in sandboxes, so the factory repo gets branch protection, required review, and a CI check that runs `fctl validate --strict` on every pull request.
+
+## Releases and supported hosts
+
+Decided for M4 ([plan_m4.md](plan_m4.md)):
+
+- **Hosts.** Linux (x86_64, arm64) with Docker Engine 25 or later, and macOS on Apple Silicon with Docker Desktop, OrbStack or Colima. Intel Macs are best effort. Windows only through WSL2, documented but not tested. Podman and rootless Docker are not supported in v1, and `fctl doctor` says so when it detects them.
+- **Releases.** GoReleaser (pinned) on `v*` tags builds archives for linux and darwin on amd64 and arm64, `checksums.txt` and GitHub build-provenance attestations, as a draft release a person publishes. Release candidates are `v1.0.0-rc.N`. The egress image has its own workflow and `egress/v*` tags, so its digest is pinned in a normal pull request before a release.
+- **Install.** `gh release download` plus the checksum check, or `go install github.com/ringmaster217/fctl/cmd/fctl@v1.x`. macOS binaries are not notarized; [docs/install.md](docs/install.md) shows how to clear the quarantine flag.
 
 ## Testing strategy
 
@@ -388,7 +411,9 @@ Most tests run without Docker, the network or a model, by putting fakes behind t
 | Invariants and resolution | Table-driven tests covering every SPEC §4 override rule and §5 invariant | Every push |
 | Blueprint engine | Scripted fake harness and fake router; assert the stage path, saved state and events for branches, loops, gates and resume after a simulated crash | Every push |
 | Docker sandbox | Integration tests with a tiny image: setup commands, limits, secrets injection, clone container leaves no credentials in the volume | Every push, behind a build tag |
-| Claude Code adapter | Contract tests against recorded stream output; live smoke tests for a headless run and for resuming a session after a container restart | Nightly |
+| Claude Code adapter | Contract tests against recorded stream output; live smoke tests for a headless run and for resuming a session after a container restart; the `pkg/harness/harnesstest` conformance suite (M4) | Nightly |
+| Egress proxy | Unit tests with `httptest` upstreams and a fuzz test of request parsing; Docker tests of the internal network, bypass attempts and cleanup | Every push (Docker tests behind a build tag) |
+| Redaction | `internal/leaktest`: canaries for every kind of secret pushed through every output channel, then a scan of the state directory and all output | Every push |
 | End to end | A sample repo with a known bug; `fctl run` must open a PR whose tests pass | Nightly |
 
 The README and docs examples from the spec repo should also be loaded as fixtures, so the parser stays in step with the published format. All tests run with `go test -race`.
@@ -420,7 +445,7 @@ The hosted version runs on Kubernetes: a control-plane deployment built from the
 | Sandbox | Docker container per worker run | Pod per worker run, created as a Job for cleanup; a gVisor or Kata runtime class for stronger isolation |
 | Workspace | Docker volume | A PersistentVolumeClaim per worker run, plus a harness-state claim per worker scope; git bundles in object storage hand code between runs |
 | `instanceShape` | Container CPU and memory limits | Pod resource requests and limits |
-| Network policy | Full egress; policies rejected until M4 | Kubernetes NetworkPolicy, plus an egress proxy for allowlists |
+| Network policy | Per-run internal Docker network with fctl's egress proxy as the only way out (M4) | A NetworkPolicy that allows egress only to the egress proxy pod |
 | Secrets | Environment variables, local file | Kubernetes Secrets synced from a cloud secret manager or Vault |
 | Store | SQLite and local files | Postgres and object storage |
 | Run queue | In-process channel | Durable queue, so runs survive control-plane restarts |
