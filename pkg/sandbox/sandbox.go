@@ -4,7 +4,10 @@
 // "Keeping the sandbox interface Kubernetes-ready"): pull an image, create and
 // remove volumes, run a one-shot container to completion, start a long-lived
 // container, exec in it with streamed output, copy tar streams in and out,
-// and delete. There are no host bind mounts and no Docker-only networking.
+// and delete. There are no host bind mounts and no Docker-only networking:
+// a container under a network policy (Spec.Egress) is held to it by the
+// backend, which on Docker means an internal network and an egress proxy and
+// on Kubernetes a NetworkPolicy that allows egress only to a proxy pod.
 //
 // Implementations: docker/ (local Docker, M1) and fake/ (host processes and
 // temporary directories, for tests).
@@ -12,11 +15,15 @@ package sandbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/ringmaster217/fctl/pkg/netpol"
 )
 
 // The sandbox user. Every container in a run runs as this uid:gid whatever
@@ -29,7 +36,7 @@ const (
 	Home = "/fctl/home"
 )
 
-// Labels carried by every container and volume fctl creates.
+// Labels carried by every container, volume and network fctl creates.
 const (
 	LabelRun  = "fctl.run"
 	LabelRole = "fctl.role"
@@ -47,6 +54,7 @@ const (
 	RoleTools   = "tools"
 	RoleShell   = "shell"
 	RoleUtility = "utility"
+	RoleEgress  = "egress" // the egress proxy of a network policy
 )
 
 // Limits caps a container's resources.
@@ -97,7 +105,36 @@ type Spec struct {
 	// up until Remove.
 	Cmd    []string
 	Limits Limits // zero means DefaultLimits
+	// Egress holds the container to a network policy. Nil means full
+	// egress, as before M4.
+	Egress *Egress
 }
+
+// Egress is the network policy a container runs under (docs/network.md).
+type Egress struct {
+	Policy netpol.Policy
+	// Tag names what the container is for, such as a stage attempt; every
+	// Decision the container causes carries it.
+	Tag string
+}
+
+// Decision is one request a container under a policy made through the
+// egress proxy.
+type Decision struct {
+	Time       time.Time `json:"time"`
+	Tag        string    `json:"tag"`  // the Egress.Tag of the container that made the request
+	Role       string    `json:"role"` // that container's role
+	PolicyHash string    `json:"policy"`
+	Method     string    `json:"method"`
+	Host       string    `json:"host"`
+	Port       int       `json:"port"`
+	Allowed    bool      `json:"allowed"`
+	Rule       string    `json:"rule"`
+}
+
+// ErrEgress marks a failure of the egress proxy: it could not start or it
+// stopped while a container needed it. fctl never falls back to full egress.
+var ErrEgress = errors.New("the egress proxy failed")
 
 // EnvList returns env as sorted KEY=VALUE pairs.
 func EnvList(env map[string]string) []string {
@@ -190,9 +227,13 @@ type Backend interface {
 	RunOnce(ctx context.Context, spec Spec, s Streams) (int, error)
 	// Start starts a long-lived container. The caller must Remove it.
 	Start(ctx context.Context, spec Spec) (Sandbox, error)
-	// Sweep removes every container and volume labelled with runID. At most
-	// one SweepOptions may be given.
+	// Sweep removes every container, volume and network labelled with
+	// runID. At most one SweepOptions may be given.
 	Sweep(ctx context.Context, runID string, opts ...SweepOptions) error
+	// Decisions returns the egress decisions made by runID's containers
+	// since the last call, in order. A backend collects a container's
+	// decisions by the time RunOnce returns or its Sandbox is removed.
+	Decisions(ctx context.Context, runID string) ([]Decision, error)
 }
 
 // Size is a terminal size.
@@ -220,4 +261,28 @@ type Sandbox interface {
 	CopyOut(ctx context.Context, path string) (io.ReadCloser, error)
 	// Remove stops and deletes the container. It is idempotent.
 	Remove(ctx context.Context) error
+}
+
+// Egress proxy addressing: every proxy answers on its policy's network under
+// this alias and port.
+const (
+	EgressAlias = "fctl-egress"
+	EgressPort  = 3128
+)
+
+// ProxyEnv is the environment that points a container at its egress proxy.
+// id goes in the proxy URL's user name, so the proxy's decisions name the
+// container; it is not a credential. Both upper- and lower-case names are
+// set (GNU wget reads only the lower-case ones), NODE_USE_ENV_PROXY makes
+// Node's built-in fetch honour them, and NO_PROXY is empty so nothing
+// bypasses the proxy (docs/sandbox.md, "Egress under a network policy").
+func ProxyEnv(id string) map[string]string {
+	u := fmt.Sprintf("http://%s@%s:%d", id, EgressAlias, EgressPort)
+	env := map[string]string{"NODE_USE_ENV_PROXY": "1"}
+	for _, k := range []string{"HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"} {
+		env[k] = u
+		env[strings.ToLower(k)] = u
+	}
+	env["NO_PROXY"], env["no_proxy"] = "", ""
+	return env
 }

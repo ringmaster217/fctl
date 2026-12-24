@@ -88,6 +88,7 @@ out of memory is killed and the step fails.
 | commit and bundle | the git helper image | your git name and email |
 | push | the git helper image | the GitHub token, for the push only |
 | preflight model check | the runner's image | the Claude Code token, for one call with no tools, in a temporary `$HOME` |
+| egress proxy (under a network policy only) | fctl's pinned egress image | the policy's hosts; runs as uid 65532 with all capabilities dropped, 0.5 vCPU, 128 MB and 256 processes |
 
 A runner's `registryCredentialSecretName` (a secret holding `username:token`)
 is used only by fctl to pull the image and never enters a container. See
@@ -96,7 +97,7 @@ from.
 
 ## Cleanup
 
-Every container and volume fctl creates carries the label `fctl.run=<run id>`.
+Every container, volume and network fctl creates carries the label `fctl.run=<run id>`.
 When a run ends, whether it succeeded, failed or was cancelled, fctl removes
 everything with its label (volumes are kept with `--keep-sandbox`).
 `fctl runner shell` does the same when the shell exits, when it is interrupted
@@ -111,6 +112,7 @@ sessions; they are removed when the run succeeds or by `fctl runs cancel`. To cl
 ```sh
 docker rm -f $(docker ps -aq --filter label=fctl.run)
 docker volume rm $(docker volume ls -q --filter label=fctl.run)
+docker network rm $(docker network ls -q --filter label=fctl.run)
 ```
 
 The tools volume has no run label and is kept on purpose: later runs reuse it.
@@ -128,6 +130,14 @@ out. The container gets these variables, all pointing at the proxy, with
 | `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` | read by curl, git, npm, pip, Go, Python's `urllib` and Claude Code |
 | `https_proxy`, `http_proxy`, `all_proxy` | GNU wget reads only the lowercase names |
 | `NODE_USE_ENV_PROXY=1` | Node.js 24's built-in `fetch` ignores the proxy variables without it |
+
+The proxy URL's user name is a per-container ID (`http://c-<id>@fctl-egress:3128`),
+not a credential: the proxy logs it, so each decision is traced to the
+container that made it even after the container exits. A tool that sends no
+proxy credentials is traced by its address on the internal network instead.
+fctl checks the proxy is healthy (by running `fctl-egress health` inside it)
+before it starts the first container under the policy, and fails a container
+whose proxy stopped while it ran.
 
 Checked on 2026-12-23 in `node:24-trixie` (curl 8, git 2.47, npm 11, Node.js
 24, Python 3.13, GNU Wget 1.25) and `python:3.12-slim` (pip 25), and with Go
@@ -257,7 +267,8 @@ The Docker tests sit behind a build tag:
 go test -tags docker ./pkg/sandbox/... ./pkg/workspace/... ./pkg/harness/... ./pkg/deliver/...
 ```
 
-They pull a tiny busybox image pinned by digest
+They build the egress proxy image from `images/egress` once per run (or use
+`FCTL_EGRESS_IMAGE`), and pull a tiny busybox image pinned by digest
 (`docker.io/library/busybox@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028`)
 and the git helper image.
 The workspace and Claude Code tests also pull `node:24-trixie` pinned by digest,

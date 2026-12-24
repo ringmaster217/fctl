@@ -200,6 +200,29 @@ func TestConnectAllowedAndDenied(t *testing.T) {
 	}
 }
 
+func TestClientID(t *testing.T) {
+	plain, _ := upstreams(t)
+	h := newHarness(t, nil, []string{"registry.npmjs.org"}, nil, plain.Listener.Addr().String())
+	u := *h.proxyURL
+	u.User = url.User("c-0123abcd")
+	c := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(&u)}}
+	resp, err := c.Get("http://registry.npmjs.org/x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	u.User = url.User("Not An ID!")
+	resp, err = c.Get("http://registry.npmjs.org/y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	ds := h.log.decisions(t)
+	if len(ds) != 2 || ds[0].ID != "c-0123abcd" || ds[1].ID != "" {
+		t.Errorf("decisions = %+v", ds)
+	}
+}
+
 func TestPlainHTTP(t *testing.T) {
 	plain, _ := upstreams(t)
 	h := newHarness(t, nil, []string{"registry.npmjs.org"}, nil, plain.Listener.Addr().String())

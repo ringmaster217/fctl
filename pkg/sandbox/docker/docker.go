@@ -5,7 +5,9 @@
 // Every container it creates runs as sandbox.User, drops all capabilities,
 // sets no-new-privileges, has CPU, memory and process limits, mounts named
 // volumes only (never a bind mount or the Docker socket), sits on the default
-// bridge network, and carries the fctl.run and fctl.role labels.
+// bridge network (or, under a network policy, only on the policy's internal
+// network, whose sole way out is the egress proxy; see egress.go), and
+// carries the fctl.run and fctl.role labels.
 package docker
 
 import (
@@ -31,6 +33,7 @@ import (
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
 	"github.com/ringmaster217/fctl/pkg/sandbox"
+	egressimg "github.com/ringmaster217/fctl/pkg/sandbox/egress"
 )
 
 // keepalive keeps a started container up until it is removed. Docker's init
@@ -40,6 +43,9 @@ var keepalive = []string{"sh", "-c", "trap 'exit 0' TERM INT; while :; do sleep 
 // Backend implements sandbox.Backend on a Docker Engine.
 type Backend struct {
 	cli *client.Client
+	eg  egressState
+	// egressImage returns the egress proxy image (pkg/sandbox/egress).
+	egressImage func() (string, error)
 }
 
 var _ sandbox.Backend = (*Backend)(nil)
@@ -51,7 +57,7 @@ func New() (*Backend, error) {
 	if err != nil {
 		return nil, fmt.Errorf("connecting to Docker: %w", err)
 	}
-	return &Backend{cli: cli}, nil
+	return &Backend{cli: cli, egressImage: egressimg.Image}, nil
 }
 
 // Close releases the client.
@@ -162,13 +168,29 @@ func (b *Backend) VolumeExists(ctx context.Context, name string) (bool, error) {
 	return false, fmt.Errorf("inspecting volume %s: %w", name, err)
 }
 
-func (b *Backend) create(ctx context.Context, spec sandbox.Spec, cmd []string, stdin bool) (string, error) {
+// created is a created container and, under a policy, its proxy.
+type created struct {
+	id       string
+	proxy    *proxy // nil without Spec.Egress
+	clientID string
+}
+
+func (b *Backend) create(ctx context.Context, spec sandbox.Spec, cmd []string, stdin bool) (created, error) {
 	if spec.Image == "" {
-		return "", errors.New("docker: spec has no image")
+		return created{}, errors.New("docker: spec has no image")
 	}
 	plat, err := platform(spec.Platform)
 	if err != nil {
-		return "", err
+		return created{}, err
+	}
+	var c created
+	netMode := container.NetworkMode("bridge")
+	if spec.Egress != nil {
+		if c.proxy, err = b.ensureProxy(ctx, spec.RunID, spec.Egress.Policy); err != nil {
+			return created{}, err
+		}
+		netMode = container.NetworkMode(c.proxy.network)
+		c.clientID = newClientID()
 	}
 	lim := spec.Limits
 	if lim == (sandbox.Limits{}) {
@@ -178,6 +200,9 @@ func (b *Backend) create(ctx context.Context, spec sandbox.Spec, cmd []string, s
 	yes := true
 	env := map[string]string{"HOME": sandbox.Home}
 	maps.Copy(env, spec.Env)
+	if c.proxy != nil {
+		maps.Copy(env, sandbox.ProxyEnv(c.clientID)) // after spec.Env: nothing overrides the proxy
+	}
 	var mounts []mount.Mount
 	for _, m := range spec.Mounts {
 		mounts = append(mounts, mount.Mount{Type: mount.TypeVolume, Source: m.Volume, Target: m.Target, ReadOnly: m.ReadOnly})
@@ -200,7 +225,7 @@ func (b *Backend) create(ctx context.Context, spec sandbox.Spec, cmd []string, s
 		HostConfig: &container.HostConfig{
 			CapDrop:     []string{"ALL"},
 			SecurityOpt: []string{"no-new-privileges"},
-			NetworkMode: "bridge",
+			NetworkMode: netMode,
 			Init:        &yes,
 			Mounts:      mounts,
 			Resources: container.Resources{
@@ -212,13 +237,31 @@ func (b *Backend) create(ctx context.Context, spec sandbox.Spec, cmd []string, s
 		Platform: plat,
 	})
 	if err != nil {
-		return "", fmt.Errorf("creating %s container from %s: %w", spec.Role, spec.Image, err)
+		return created{}, fmt.Errorf("creating %s container from %s: %w", spec.Role, spec.Image, err)
 	}
 	if err := b.chownMounts(ctx, res.ID, spec.Mounts); err != nil {
 		b.forceRemove(res.ID)
-		return "", err
+		return created{}, err
 	}
-	return res.ID, nil
+	c.id = res.ID
+	return c, nil
+}
+
+// started registers a started container with its proxy.
+func (b *Backend) started(ctx context.Context, c created, spec sandbox.Spec) {
+	if c.proxy != nil {
+		b.register(ctx, c.proxy, c.id, c.clientID, spec.Egress, spec.Role)
+	}
+}
+
+// finished drains a container's decisions and checks that its proxy is
+// still up: a proxy that died while the container ran fails it.
+func (b *Backend) finished(ctx context.Context, c created) error {
+	if c.proxy == nil {
+		return nil
+	}
+	b.release(c.proxy, c.clientID)
+	return b.proxyAlive(ctx, c.proxy)
 }
 
 // chownMounts makes the root of every writable volume owned by the sandbox
@@ -269,10 +312,11 @@ func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Stre
 	if len(spec.Cmd) == 0 {
 		return -1, errors.New("docker: RunOnce needs a command")
 	}
-	id, err := b.create(ctx, spec, spec.Cmd, s.Stdin != nil)
+	c, err := b.create(ctx, spec, spec.Cmd, s.Stdin != nil)
 	if err != nil {
 		return -1, err
 	}
+	id := c.id
 	defer b.forceRemove(id)
 	att, err := b.cli.ContainerAttach(ctx, id, client.ContainerAttachOptions{Stream: true, Stdin: s.Stdin != nil, Stdout: true, Stderr: true})
 	if err != nil {
@@ -283,6 +327,7 @@ func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Stre
 	if _, err := b.cli.ContainerStart(ctx, id, client.ContainerStartOptions{}); err != nil {
 		return -1, fmt.Errorf("starting %s container: %w", spec.Role, err)
 	}
+	b.started(ctx, c, spec)
 	if s.Stdin != nil {
 		go func() {
 			_, _ = io.Copy(att.Conn, s.Stdin)
@@ -302,6 +347,9 @@ func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Stre
 		if res.Error != nil && res.Error.Message != "" {
 			return -1, fmt.Errorf("%s container: %s", spec.Role, res.Error.Message)
 		}
+		if err := b.finished(ctx, c); err != nil {
+			return -1, err
+		}
 		return int(res.StatusCode), nil
 	case err := <-wait.Error:
 		if ctx.Err() != nil {
@@ -315,15 +363,16 @@ func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Stre
 
 // Start implements sandbox.Backend.
 func (b *Backend) Start(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
-	id, err := b.create(ctx, spec, keepalive, false)
+	c, err := b.create(ctx, spec, keepalive, false)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := b.cli.ContainerStart(ctx, id, client.ContainerStartOptions{}); err != nil {
-		b.forceRemove(id)
+	if _, err := b.cli.ContainerStart(ctx, c.id, client.ContainerStartOptions{}); err != nil {
+		b.forceRemove(c.id)
 		return nil, fmt.Errorf("starting %s container: %w", spec.Role, err)
 	}
-	return &box{b: b, id: id, spec: spec}, nil
+	b.started(ctx, c, spec)
+	return &box{b: b, id: c.id, spec: spec, c: c}, nil
 }
 
 // Sweep implements sandbox.Backend.
@@ -332,6 +381,7 @@ func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.Sweep
 	if runID == "" {
 		return errors.New("docker: Sweep needs a run ID")
 	}
+	b.forgetRun(ctx, runID)
 	f := make(client.Filters).Add("label", sandbox.LabelRun+"="+runID)
 	cs, err := b.cli.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: f})
 	if err != nil {
@@ -355,6 +405,9 @@ func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.Sweep
 			errs = append(errs, err)
 		}
 	}
+	if err := b.removeNetworks(ctx, runID); err != nil {
+		errs = append(errs, err)
+	}
 	return errors.Join(errs...)
 }
 
@@ -362,6 +415,7 @@ type box struct {
 	b    *Backend
 	id   string
 	spec sandbox.Spec
+	c    created
 	once sync.Once
 }
 
@@ -429,6 +483,11 @@ func (x *box) Exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
 			return -1, fmt.Errorf("inspecting exec: %w", err)
 		}
 		if !res.Running {
+			if x.c.proxy != nil {
+				if err := x.b.proxyAlive(ctx, x.c.proxy); err != nil {
+					return -1, err
+				}
+			}
 			return res.ExitCode, nil
 		}
 		select {
@@ -456,6 +515,11 @@ func (x *box) CopyOut(ctx context.Context, p string) (io.ReadCloser, error) {
 }
 
 func (x *box) Remove(context.Context) error {
-	x.once.Do(func() { x.b.forceRemove(x.id) })
+	x.once.Do(func() {
+		if x.c.proxy != nil {
+			x.b.release(x.c.proxy, x.c.clientID)
+		}
+		x.b.forceRemove(x.id)
+	})
 	return nil
 }

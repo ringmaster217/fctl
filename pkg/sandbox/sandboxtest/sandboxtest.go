@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ringmaster217/fctl/pkg/netpol"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 )
 
@@ -23,6 +24,17 @@ type Config struct {
 	Image string // must contain sh, cat, echo, ls and test
 	// VolumeExists reports whether a volume exists, for the sweep test.
 	VolumeExists func(t *testing.T, b sandbox.Backend, name string) bool
+	// Egress, when set, runs the network-policy tests. DeniedCmd is a
+	// command that, in a container under a policy allowing nothing but
+	// api.anthropic.com, makes a request the proxy must deny (to host
+	// DeniedHost) and exits non-zero.
+	Egress *EgressConfig
+}
+
+// EgressConfig describes how to exercise a backend's egress proxy.
+type EgressConfig struct {
+	DeniedCmd  []string
+	DeniedHost string
 }
 
 // Run runs every interface test.
@@ -33,6 +45,10 @@ func Run(t *testing.T, cfg Config) {
 	t.Run("ExecStreamingAndEnv", func(t *testing.T) { execStreaming(t, cfg) })
 	t.Run("CopyRoundTrip", func(t *testing.T) { copyRoundTrip(t, cfg) })
 	t.Run("Sweep", func(t *testing.T) { sweep(t, cfg) })
+	if cfg.Egress != nil {
+		t.Run("EgressEnvironment", func(t *testing.T) { egressEnv(t, cfg) })
+		t.Run("EgressDecisions", func(t *testing.T) { egressDecisions(t, cfg) })
+	}
 }
 
 func ctx(t *testing.T) context.Context {
@@ -266,5 +282,96 @@ func sweep(t *testing.T, cfg Config) {
 	}
 	if err := b.RemoveVolume(ctx(t), "fctl-never-existed"); err != nil {
 		t.Errorf("RemoveVolume of a missing volume: %v", err)
+	}
+}
+
+func platformOnly(t *testing.T, tag string) *sandbox.Egress {
+	t.Helper()
+	pol, err := netpol.New([]string{"api.anthropic.com"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &sandbox.Egress{Policy: pol, Tag: tag}
+}
+
+// egressEnv checks that a container under a policy is pointed at the proxy
+// and that its own environment cannot override that, in RunOnce and Exec.
+func egressEnv(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	script := `echo "$HTTPS_PROXY|$https_proxy|$HTTP_PROXY|$ALL_PROXY|$NODE_USE_ENV_PROXY|${NO_PROXY-unset}|"`
+	check := func(what, out string) {
+		t.Helper()
+		parts := strings.Split(strings.TrimSpace(out), "|")
+		if len(parts) < 6 {
+			t.Fatalf("%s: output %q", what, out)
+		}
+		for _, p := range parts[:4] {
+			if !strings.Contains(p, "@"+sandbox.EgressAlias+":3128") {
+				t.Errorf("%s: proxy variable %q does not point at the proxy", what, p)
+			}
+		}
+		if parts[4] != "1" || parts[5] != "" {
+			t.Errorf("%s: NODE_USE_ENV_PROXY=%q NO_PROXY=%q", what, parts[4], parts[5])
+		}
+	}
+	var out bytes.Buffer
+	code, err := b.RunOnce(ctx(t), sandbox.Spec{
+		RunID: id, Role: sandbox.RoleUtility, Image: cfg.Image,
+		Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}},
+		Env:    map[string]string{"HTTPS_PROXY": "http://elsewhere:1", "NO_PROXY": "*"},
+		Cmd:    []string{"sh", "-c", script},
+		Egress: platformOnly(t, "once"),
+	}, sandbox.Streams{Stdout: &out})
+	if err != nil || code != 0 {
+		t.Fatalf("RunOnce: %d, %v", code, err)
+	}
+	check("RunOnce", out.String())
+	sb, err := b.Start(ctx(t), sandbox.Spec{RunID: id, Role: sandbox.RoleAgent, Image: cfg.Image,
+		Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}}, Egress: platformOnly(t, "started")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sb.Remove(context.Background()) }()
+	out.Reset()
+	if code, err := sb.Exec(ctx(t), sandbox.ExecRequest{Cmd: []string{"sh", "-c", script}, Streams: sandbox.Streams{Stdout: &out}}); err != nil || code != 0 {
+		t.Fatalf("Exec: %d, %v", code, err)
+	}
+	check("Exec", out.String())
+}
+
+// egressDecisions checks that a denied request is reported once, tagged
+// with the container that made it.
+func egressDecisions(t *testing.T, cfg Config) {
+	b, id, vol := setup(t, cfg)
+	code, err := b.RunOnce(ctx(t), sandbox.Spec{
+		RunID: id, Role: sandbox.RoleUtility, Image: cfg.Image,
+		Mounts: []sandbox.Mount{{Volume: vol, Target: "/workspace"}},
+		Cmd:    cfg.Egress.DeniedCmd,
+		Egress: platformOnly(t, "stage-1"),
+	}, sandbox.Streams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code == 0 {
+		t.Error("the denied request succeeded")
+	}
+	ds, err := b.Decisions(ctx(t), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, d := range ds {
+		if d.Host == cfg.Egress.DeniedHost && !d.Allowed {
+			found = true
+			if d.Tag != "stage-1" || d.Role != sandbox.RoleUtility || d.PolicyHash == "" || d.Rule != netpol.RuleNotListed {
+				t.Errorf("decision %+v; want tag stage-1, role utility, rule not-listed", d)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("no denial of %s in %+v", cfg.Egress.DeniedHost, ds)
+	}
+	if again, _ := b.Decisions(ctx(t), id); len(again) != 0 {
+		t.Errorf("Decisions returned %d decisions twice", len(again))
 	}
 }

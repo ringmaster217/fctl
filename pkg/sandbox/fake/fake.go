@@ -2,7 +2,11 @@
 // processes and stands in temporary directories for volumes, so engine and
 // workspace tests can exercise git, setup and delivery without Docker.
 //
-// It provides no isolation. Container paths under a mount target are
+// It provides no isolation, and no egress proxy: a container with
+// Spec.Egress gets the proxy variables (pointing nowhere) and the decisions
+// a test scripts with EgressDecisions.
+//
+// Otherwise it provides no isolation. Container paths under a mount target are
 // rewritten to the volume's host directory wherever they appear in a
 // command's arguments, environment values and working directory (so
 // "sh -c 'cd /workspace/repo && git status'" works); images, platforms,
@@ -41,6 +45,16 @@ type Call struct {
 type Backend struct {
 	root string
 
+	// EgressDecisions, when set, is called after every RunOnce, Exec and
+	// Start of a container with Spec.Egress, with the command run (nil for
+	// Start); the decisions it returns are tagged with the container's
+	// Egress.Tag and role and reported by Decisions. Tests use it to script
+	// what the proxy saw.
+	EgressDecisions func(spec sandbox.Spec, cmd []string) []sandbox.Decision
+	// EgressError, when set, is returned for every container with
+	// Spec.Egress before it runs: a proxy that cannot start.
+	EgressError error
+
 	// BeforeRun, when set, is called before every RunOnce and Exec with the
 	// container command (before path rewriting). Returning handled=true
 	// skips the process and uses code and err as its result; tests use it
@@ -54,11 +68,12 @@ type Backend struct {
 	calls   []Call
 	live    map[string]*box
 	nextID  int
+	pending map[string][]sandbox.Decision
 }
 
 // New returns a backend that keeps its volumes under root.
 func New(root string) *Backend {
-	return &Backend{root: root, volumes: map[string]string{}, keep: map[string]bool{}, images: map[string]bool{}, live: map[string]*box{}}
+	return &Backend{root: root, volumes: map[string]string{}, keep: map[string]bool{}, images: map[string]bool{}, live: map[string]*box{}, pending: map[string][]sandbox.Decision{}}
 }
 
 var _ sandbox.Backend = (*Backend)(nil)
@@ -198,7 +213,7 @@ func isPathChar(c byte) bool {
 
 func (m mapping) path(p string) string { return m.str(filepath.Clean(p)) }
 
-func (b *Backend) env(m mapping, specEnv, extra map[string]string) []string {
+func (b *Backend) env(m mapping, specEnv, extra map[string]string, egress bool) []string {
 	env := map[string]string{
 		"PATH":                os.Getenv("PATH"),
 		"HOME":                sandbox.Home,
@@ -207,6 +222,9 @@ func (b *Backend) env(m mapping, specEnv, extra map[string]string) []string {
 	}
 	maps.Copy(env, specEnv)
 	maps.Copy(env, extra)
+	if egress {
+		maps.Copy(env, sandbox.ProxyEnv("fake"))
+	}
 	for k, v := range env {
 		env[k] = m.str(v)
 	}
@@ -231,7 +249,7 @@ func (b *Backend) run(ctx context.Context, spec sandbox.Spec, m mapping, cmd []s
 		args[i] = m.str(a)
 	}
 	c := exec.CommandContext(ctx, args[0], args[1:]...) //nolint:gosec // test backend: runs what the test asked for
-	c.Env = b.env(m, spec.Env, extraEnv)
+	c.Env = b.env(m, spec.Env, extraEnv, spec.Egress != nil)
 	if workDir == "" {
 		workDir = spec.WorkDir
 	}
@@ -271,19 +289,53 @@ func orDiscard(w io.Writer) io.Writer {
 	return w
 }
 
+// egressRan records the scripted decisions of a container under a policy.
+func (b *Backend) egressRan(spec sandbox.Spec, cmd []string) {
+	if spec.Egress == nil || b.EgressDecisions == nil {
+		return
+	}
+	ds := b.EgressDecisions(spec, cmd)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, d := range ds {
+		d.Tag, d.Role = spec.Egress.Tag, spec.Role
+		if d.PolicyHash == "" {
+			d.PolicyHash = spec.Egress.Policy.Hash()
+		}
+		b.pending[spec.RunID] = append(b.pending[spec.RunID], d)
+	}
+}
+
+// Decisions implements sandbox.Backend.
+func (b *Backend) Decisions(_ context.Context, runID string) ([]sandbox.Decision, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := b.pending[runID]
+	delete(b.pending, runID)
+	return out, nil
+}
+
 // RunOnce implements sandbox.Backend.
 func (b *Backend) RunOnce(ctx context.Context, spec sandbox.Spec, s sandbox.Streams) (int, error) {
 	b.record(Call{Op: "RunOnce", Spec: spec, Cmd: spec.Cmd})
+	if spec.Egress != nil && b.EgressError != nil {
+		return -1, b.EgressError
+	}
 	m, err := b.mapping(spec)
 	if err != nil {
 		return -1, err
 	}
-	return b.run(ctx, spec, m, spec.Cmd, nil, "", s)
+	code, err := b.run(ctx, spec, m, spec.Cmd, nil, "", s)
+	b.egressRan(spec, spec.Cmd)
+	return code, err
 }
 
 // Start implements sandbox.Backend.
 func (b *Backend) Start(_ context.Context, spec sandbox.Spec) (sandbox.Sandbox, error) {
 	b.record(Call{Op: "Start", Spec: spec})
+	if spec.Egress != nil && b.EgressError != nil {
+		return nil, b.EgressError
+	}
 	m, err := b.mapping(spec)
 	if err != nil {
 		return nil, err
@@ -349,7 +401,9 @@ func (x *box) Exec(ctx context.Context, req sandbox.ExecRequest) (int, error) {
 	if x.removed() {
 		return -1, fmt.Errorf("fake: sandbox %s was removed", x.id)
 	}
-	return x.b.run(ctx, x.spec, x.m, req.Cmd, req.Env, req.WorkDir, req.Streams)
+	code, err := x.b.run(ctx, x.spec, x.m, req.Cmd, req.Env, req.WorkDir, req.Streams)
+	x.b.egressRan(x.spec, req.Cmd)
+	return code, err
 }
 
 func (x *box) CopyIn(_ context.Context, dir string, r io.Reader) error {

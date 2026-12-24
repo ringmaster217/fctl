@@ -10,6 +10,7 @@ package egress
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -77,9 +78,10 @@ func ParseConfig(b []byte) (Config, error) {
 // Decision is one line of the decision log.
 type Decision struct {
 	Time    time.Time `json:"time"`
-	Client  string    `json:"client"` // the client's IP address
-	Method  string    `json:"method"` // CONNECT, or the HTTP method of a forwarded request
-	Host    string    `json:"host"`   // normalized when it normalizes, else as requested
+	Client  string    `json:"client"`       // the client's IP address
+	ID      string    `json:"id,omitempty"` // the user name in the client's proxy URL, which fctl sets per container
+	Method  string    `json:"method"`       // CONNECT, or the HTTP method of a forwarded request
+	Host    string    `json:"host"`         // normalized when it normalizes, else as requested
 	Port    int       `json:"port"`
 	Allowed bool      `json:"allowed"`
 	Rule    string    `json:"rule"`           // a netpol.Rule* value
@@ -190,6 +192,31 @@ func Target(r *http.Request) (string, int, error) {
 	return host, port, nil
 }
 
+// clientID is the user name the client sent in Proxy-Authorization. fctl
+// puts a per-container ID in each container's proxy URL so decisions can be
+// traced to the container even after it exits. It is not a credential.
+func clientID(r *http.Request) string {
+	h := r.Header.Get("Proxy-Authorization")
+	scheme, enc, ok := strings.Cut(h, " ")
+	if !ok || !strings.EqualFold(scheme, "Basic") {
+		return ""
+	}
+	b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(enc))
+	if err != nil {
+		return ""
+	}
+	user, _, _ := strings.Cut(string(b), ":")
+	if len(user) > 64 {
+		return ""
+	}
+	for _, c := range user {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return ""
+		}
+	}
+	return user
+}
+
 func clientIP(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -201,7 +228,7 @@ func clientIP(r *http.Request) string {
 // check decides a request and, when allowed, picks the address to dial. It
 // logs denials itself; the caller logs the outcome of an allowed request.
 func (p *Proxy) check(ctx context.Context, r *http.Request) (Decision, netip.AddrPort, bool) {
-	d := Decision{Client: clientIP(r), Method: r.Method}
+	d := Decision{Client: clientIP(r), ID: clientID(r), Method: r.Method}
 	host, port, err := Target(r)
 	if err != nil {
 		d.Rule, d.Error = netpol.RuleInvalid, err.Error()

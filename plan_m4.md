@@ -121,6 +121,8 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 
 **Done when:** the Docker tests pass locally and in CI's `docker` job, and the sandboxtest conformance helpers cover `Egress` on both backends.
 
+**Built (2026-12-23):** two deviations from the bullets above. The backend method is pull-based, `Decisions(ctx, runID) ([]Decision, error)`, returning what the run's containers did since the last call: the engine reads it after each container, which makes "the error names the denied host" deterministic and lets it save every decision. Decisions are traced to containers by a per-container ID in the proxy URL's user name (with the client's internal-network address as a fallback), because a short-lived container's address can be gone before the proxy log is read. The proxy's health endpoint listens on loopback inside its container and the backend checks it by exec, which also works on Docker Desktop, where the host cannot reach container addresses. `pkg/sandbox/egress.DefaultImage` stays empty until a person pushes the first `egress/v*` tag and pins its digest; until then a policy needs `FCTL_EGRESS_IMAGE` (a digest reference or the local image ID `make egress-image` prints).
+
 ### T78. Egress in the engine and run views (`pkg/engine`, `pkg/events`, `cmd/fctl`) (2½ days)
 
 **Depends on:** T75, T77 · **Packages:** `pkg/engine`, `pkg/score`, `pkg/llm/claudecode`, `pkg/events`, `cmd/fctl`

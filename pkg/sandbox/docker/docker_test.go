@@ -39,7 +39,11 @@ func backend(t *testing.T) *Backend {
 
 func TestInterface(t *testing.T) {
 	sandboxtest.Run(t, sandboxtest.Config{
-		New:   func(t *testing.T) sandbox.Backend { return backend(t) },
+		New: func(t *testing.T) sandbox.Backend {
+			b := backend(t)
+			b.egressImage = func() (string, error) { return egressTestImage(t), nil }
+			return b
+		},
 		Image: testImage,
 		VolumeExists: func(t *testing.T, b sandbox.Backend, name string) bool {
 			ok, err := b.(*Backend).VolumeExists(context.Background(), name)
@@ -48,6 +52,8 @@ func TestInterface(t *testing.T) {
 			}
 			return ok
 		},
+		// BusyBox wget uses http_proxy for http:// URLs.
+		Egress: &sandboxtest.EgressConfig{DeniedCmd: []string{"wget", "-q", "-T", "10", "-O", "-", "http://denied.example/"}, DeniedHost: "denied.example"},
 	})
 }
 
