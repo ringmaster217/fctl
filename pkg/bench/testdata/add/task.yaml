@@ -1,0 +1,15 @@
+title: 'Fix the retry loop: the client retries forever on a 400.'
+prompt: |-
+  Fix the retry loop: the client retries forever on a 400.
+
+  Stop retrying on 4xx responses but keep retrying 503s.
+successCriteria: |-
+  - A 400 is not retried.
+  - A 503 is retried up to three times.
+  - go test ./... passes.
+tags:
+  - retry
+  - regression
+startingRepoRefs:
+  - github.com:acme/widget@4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  - github.com:acme/docs@1111111111111111111111111111111111111111

@@ -91,6 +91,7 @@ interrupted with Ctrl-C.`,
 	cmd.AddCommand(newAuthCmd(gf))
 	cmd.AddCommand(newRunCmd(gf))
 	cmd.AddCommand(newRunsCmd(gf))
+	cmd.AddCommand(newBenchCmd(gf))
 	return cmd, gf
 }
 
