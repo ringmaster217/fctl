@@ -154,6 +154,20 @@
     ],
     "automations": [],
     "scorers": [],
+    "egress": {
+      "foreman": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "task-worker": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      }
+    },
     "blueprint": {
       "maxStageVisits": 5,
       "maxStageVisitsSource": "(default)",

@@ -17,7 +17,8 @@ Stages run in this order, and every stage reports to one list, so a single run s
 3. Schema validation against the Open Factory Spec schema for each file's kind (`schema.*`).
 4. Cross-file invariants: references, blueprint graph, repositories, runners, scorers, benchmarks (`worker.*`, `runner.*`, `blueprint.*`, `repo.*`, `automation.*`, `webhook.*`, `scorer.*`, `benchmark.*`).
 5. fctl v1 limits (`policy.*`; see [v1-support.md](v1-support.md)).
-6. fctl's own `x-fctl` settings (`xfctl.*`; see [x-fctl.md](x-fctl.md)).
+6. Network policies: host syntax, platform hosts, bare deny lists and MCP server hosts (`network.*`; see [network.md](network.md)).
+7. fctl's own `x-fctl` settings (`xfctl.*`; see [x-fctl.md](x-fctl.md)).
 
 A file that fails parsing or schema validation is left out of the later stages, and references to it are not reported as missing, so one mistake gives one diagnostic. If `factory.yaml` is missing, fails to parse or has an unsupported `schemaVersion`, no other file is checked. One exception: a directory such as `workers/x/` without its `worker.md` (`tree.definition-missing`) contributes nothing, so references to `x` are also reported as not found; the worker really does not exist.
 
@@ -106,6 +107,7 @@ worker foreman (workers/foreman/worker.md)
   secrets                 (unset)
   mcpServers              (unset)
   networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
   hooks                   (unset)
   factoryHooks            (unset)
   repositories            acme/app           factory.yaml:4:5 (factory)
@@ -126,6 +128,7 @@ worker builder (workers/builder/worker.md)
   secrets                 (cleared)             workers/builder/worker.md:5:1 (worker)
   mcpServers              (unset)
   networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
   hooks                   (unset)
   factoryHooks            (unset)
   repositories            acme/app              factory.yaml:4:5 (factory)
@@ -136,7 +139,7 @@ worker builder (workers/builder/worker.md)
                             shadows             skills/review/SKILL.md (factory)
 ```
 
-Value formats: an empty string is `""` (the harness default); lists are joined with `, `; `harness.auth` is `secret: NAME` or the source; MCP servers are `name (url)` or `name (command args)`; a network policy is `deny all` or `allow ...; deny ...`; hooks are `format path`, with ` in owner/name` for a repository. `(unset)` means no level set it and `(cleared)` means a level cleared it explicitly. Repositories list a `required by` row per matching `requiredRepos` entry; skills list a `shadows` row for each skill they hide.
+Value formats: an empty string is `""` (the harness default); lists are joined with `, `; `harness.auth` is `secret: NAME` or the source; MCP servers are `name (url)` or `name (command args)`; a network policy is `{} (platform hosts only)` or `allow ...; deny ...`, and the `egress` rows below it show what the worker's containers may reach: `full (no networkPolicy applies)`, or `only these hosts` followed by each allowed host (platform hosts first) and each `denied` host with its source (sandboxed judges get a `judge egress` row for the factory's policy; [network.md](network.md)); hooks are `format path`, with ` in owner/name` for a repository. `(unset)` means no level set it and `(cleared)` means a level cleared it explicitly. Repositories list a `required by` row per matching `requiredRepos` entry; skills list a `shadows` row for each skill they hide.
 
 For a factory with a blueprint, the text ends with a `blueprint` block giving the visit limit (`x-fctl.maxStageVisits`), then one `stage` block per stage, named by its scope path, in walk order. `runs` says how the stage runs: `inline` (in its scope worker's session), `child`, `script`, `scope` or `parallel scope`, with `, parallel job` for a job of a parallel scope. Then come its worker, its delivery mode, `readOnly` when set on it or a scope around it, and its script or each script gate with its timeout. Sources name the stage or worker that set the value; an inherited delivery says `scope stage <name>`. From `testdata/factories/valid/scripts`:
 

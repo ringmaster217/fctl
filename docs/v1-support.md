@@ -38,11 +38,7 @@ Instead: use a Linux runner, with `platform.os` set to `linux` (or omitted) and 
 
 ## Network policy
 
-- Codes: `policy.network-policy-unsupported` (error)
-
-The spec allows `networkPolicy` on the factory and on workers. fctl v1 sandboxes always have full egress, so any `networkPolicy` that is set is an error, including `networkPolicy: {}`, which the spec reads as deny-all. `networkPolicy: null` is accepted.
-
-Instead: omit `networkPolicy`, which gives full egress. Deny-all and domain allowlists through an egress proxy are planned for M4.
+Network policies are supported since M4, including deny-all `networkPolicy: {}` and host allowlists, enforced through fctl's egress proxy. The code `policy.network-policy-unsupported` no longer exists; `fctl validate` checks policies with `network.*` codes instead. See [network.md](network.md).
 
 ## Harnesses
 

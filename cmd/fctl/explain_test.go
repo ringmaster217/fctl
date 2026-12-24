@@ -27,7 +27,7 @@ func TestFormatValue(t *testing.T) {
 			{Name: "fs", Command: "npx", Args: []string{"-y", "fs"}},
 			{Name: "bare", Command: "tool"},
 		}, "web (https://x.test/mcp), fs (npx -y fs), bare (tool)"},
-		{"deny all", resolve.NetworkPolicy{}, "deny all"},
+		{"deny all", resolve.NetworkPolicy{}, "{} (platform hosts only)"},
 		{"allow", resolve.NetworkPolicy{AllowedHosts: []string{"a.test", "b.test"}}, "allow a.test, b.test"},
 		{"allow deny", resolve.NetworkPolicy{AllowedHosts: []string{"a.test"}, DeniedHosts: []string{"c.test"}}, "allow a.test; deny c.test"},
 		{"deny only", resolve.NetworkPolicy{DeniedHosts: []string{"c.test"}}, "deny c.test"},

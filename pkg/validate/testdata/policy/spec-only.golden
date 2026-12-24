@@ -8,8 +8,6 @@ factory.yaml:11:16: error[policy.code-forge-unsupported]: repository acme/app is
   hint: use codeForge: github, or remove the repository; see fctl docs/v1-support.md#code-forges
 factory.yaml:18:1: error[policy.hooks-unsupported]: hooks are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot enforce hook sources, so it rejects every hooks list that is not empty
   hint: remove the hooks list (an empty list is accepted); see fctl docs/v1-support.md#hooks
-factory.yaml:32:1: error[policy.network-policy-unsupported]: networkPolicy {} denies all non-platform egress; network policies are valid Open Factory Spec but not supported by fctl v1: fctl v1 sandboxes always have full egress
-  hint: remove networkPolicy (omitting it gives full egress); see fctl docs/v1-support.md#network-policy
 factory.yaml:61:16: error[policy.imported-scope-unsupported]: stage "engineering" imports shared blueprint "warp/core@^1"; imported scopes are valid Open Factory Spec but not supported by fctl v1
   hint: replace it with an inline nested scope that sets worker, start and stages; see fctl docs/v1-support.md#shared-blueprints
 runners/mac.yaml:8:16: error[policy.computer-use-unsupported]: runner "mac" enables computerUse; computer use is valid Open Factory Spec but not supported by fctl v1
@@ -20,8 +18,6 @@ runners/windows.yaml:2:7: error[policy.runner-os-unsupported]: runner "windows" 
   hint: use a Linux runner: platform.os linux (or omitted) with platform.linux.dockerImage; see fctl docs/v1-support.md#runners
 workers/builder/worker.md:3:9: error[policy.harness-unsupported]: harness type "codex" is valid Open Factory Spec but not supported by fctl v1, which supports only "claude-code"
   hint: use harness type "claude-code", or set model instead of harness to run Claude Code; see fctl docs/v1-support.md#harnesses
-workers/foreman/worker.md:7:1: error[policy.network-policy-unsupported]: networkPolicy is set; network policies are valid Open Factory Spec but not supported by fctl v1: fctl v1 sandboxes always have full egress
-  hint: remove networkPolicy (omitting it gives full egress); see fctl docs/v1-support.md#network-policy
 workers/foreman/worker.md:11:1: error[policy.hooks-unsupported]: hooks are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot enforce hook sources, so it rejects every hooks list that is not empty
   hint: remove the hooks list (an empty list is accepted); see fctl docs/v1-support.md#hooks
 workers/reviewer/worker.md:2:10: error[policy.worker-extends-unsupported]: worker "reviewer" extends shared worker "warp/core/task-worker@^1"; shared workers are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot resolve them

@@ -133,8 +133,8 @@ func writeValidateJSON(out io.Writer, r *validate.Result, vf validateFlags, pass
 	return writeReportJSON(out, rep)
 }
 
-// explainJSON is the explain object: the resolution's fields, plus
-// "blueprint" when the factory has one, "judges" (how each scorer judges)
+// explainJSON is the explain object: the resolution's fields, "egress" (each
+// worker's effective egress by name), plus "blueprint" when the factory has one, "judges" (how each scorer judges)
 // when it has scorers, and "benchmarks" when it has suites.
 func explainJSON(res *resolve.Resolution, bp *blueprintExplain, ex explainExtras) (json.RawMessage, error) {
 	var judges []scorerExplain
@@ -143,10 +143,15 @@ func explainJSON(res *resolve.Resolution, bp *blueprintExplain, ex explainExtras
 			judges = append(judges, j)
 		}
 	}
+	egress := map[string]resolve.Egress{}
+	for _, w := range res.Workers {
+		egress[w.Name] = configEgress(&w.Config)
+	}
 	return json.Marshal(struct {
 		*resolve.Resolution
-		Blueprint  *blueprintExplain `json:"blueprint,omitempty"`
-		Judges     []scorerExplain   `json:"judges,omitempty"`
-		Benchmarks []suiteExplain    `json:"benchmarks,omitempty"`
-	}{res, bp, judges, ex.suites})
+		Egress     map[string]resolve.Egress `json:"egress"`
+		Blueprint  *blueprintExplain         `json:"blueprint,omitempty"`
+		Judges     []scorerExplain           `json:"judges,omitempty"`
+		Benchmarks []suiteExplain            `json:"benchmarks,omitempty"`
+	}{res, egress, bp, judges, ex.suites})
 }

@@ -1,0 +1,2 @@
+workers/foreman/worker.md:4:3: warning[network.denied-without-allowed]: networkPolicy has deniedHosts but no allowedHosts, so it allows only platform hosts and the deniedHosts list does nothing
+  hint: list the hosts to allow in allowedHosts, or remove deniedHosts (a policy is an allowlist); see fctl docs/network.md#what-a-policy-allows

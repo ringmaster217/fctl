@@ -37,13 +37,22 @@ func (c Capabilities) Missing(need Capabilities) []string {
 type Descriptor struct {
 	Type         string
 	Capabilities Capabilities
+	// PlatformHosts are the hosts the harness's sessions must reach to talk
+	// to their model. Every network policy allows them (docs/network.md).
+	PlatformHosts []string
 }
 
 // declared lists the harness types fctl supports. An adapter can only
 // register a declared type, so the names validation accepts and the adapters
 // the engine can run never drift apart.
 var declared = []Descriptor{
-	{Type: ClaudeCode, Capabilities: Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true}},
+	{
+		Type:         ClaudeCode,
+		Capabilities: Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true},
+		// docs/sandbox.md, "Platform hosts": the model API, with the
+		// adapter's environment turning off every other kind of traffic.
+		PlatformHosts: []string{"api.anthropic.com"},
+	},
 }
 
 // Registry maps harness types to their descriptors and adapters.
@@ -124,6 +133,15 @@ func (r *Registry) Check(t string, need Capabilities) ([]string, error) {
 		return nil, fmt.Errorf("unknown harness type %q", t)
 	}
 	return d.Capabilities.Missing(need), nil
+}
+
+// PlatformHosts returns t's platform hosts, or nil for an unknown type.
+func (r *Registry) PlatformHosts(t string) []string {
+	d, ok := r.Describe(t)
+	if !ok {
+		return nil
+	}
+	return slices.Clone(d.PlatformHosts)
 }
 
 // Known reports whether t is a harness type fctl supports.

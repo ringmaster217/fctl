@@ -3,9 +3,11 @@ package main
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 )
 
@@ -111,9 +113,16 @@ func scorerBlock(s *resolve.Scorer) explainBlock {
 	return explainBlock{header: fmt.Sprintf("scorer %s (%s)", s.Slug, s.Path), rows: rows}
 }
 
-// configRows is the settings, repositories and skills of a worker-style config.
+// configRows is the settings, effective egress, repositories and skills of
+// a worker-style config.
 func configRows(c *resolve.Config) []explainRow {
 	rows := settingRows(c.Settings())
+	for i, r := range rows {
+		if r.label == "networkPolicy" {
+			rows = slices.Insert(rows, i+1, egressRows("egress", configEgress(c), harnessType(c))...)
+			break
+		}
+	}
 
 	if len(c.Repositories) == 0 {
 		rows = append(rows, explainRow{label: "repositories", value: "(none)"})
@@ -144,6 +153,40 @@ func configRows(c *resolve.Config) []explainRow {
 		for _, sh := range s.Shadows {
 			rows = append(rows, explainRow{value: "  shadows", source: sh.String()})
 		}
+	}
+	return rows
+}
+
+// harnessType is c's effective harness type, the default when unset.
+func harnessType(c *resolve.Config) string {
+	if c.Harness.Type.State == resolve.Set && c.Harness.Type.Value != "" {
+		return c.Harness.Type.Value
+	}
+	return harness.Default
+}
+
+// configEgress is c's effective egress under its harness's platform hosts.
+func configEgress(c *resolve.Config) resolve.Egress {
+	return c.Egress(harness.Builtin.PlatformHosts(harnessType(c)))
+}
+
+// egressRows renders an effective egress: "full", or the hosts a container
+// may reach (platform hosts first) and the hosts denied, each with its
+// source.
+func egressRows(label string, e resolve.Egress, harnessType string) []explainRow {
+	if e.Full {
+		return []explainRow{{label: label, value: "full (no networkPolicy applies)"}}
+	}
+	rows := []explainRow{{label: label, value: "only these hosts", source: e.Policy.String()}}
+	for _, h := range e.Allowed {
+		src := h.Source.String()
+		if h.Platform {
+			src = "(platform host of " + harnessType + ")"
+		}
+		rows = append(rows, explainRow{value: "  " + h.Host, source: src})
+	}
+	for _, h := range e.Denied {
+		rows = append(rows, explainRow{value: "  denied " + h.Host, source: h.Source.String()})
 	}
 	return rows
 }
@@ -207,7 +250,7 @@ func formatValue(v any) string {
 			parts = append(parts, "deny "+strings.Join(v.DeniedHosts, ", "))
 		}
 		if len(parts) == 0 {
-			return "deny all"
+			return "{} (platform hosts only)"
 		}
 		return strings.Join(parts, "; ")
 	case []resolve.Hook:

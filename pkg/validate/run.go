@@ -46,7 +46,7 @@ func plural(n int, word string) string {
 }
 
 // Run validates the factory tree at root: discover, parse, schema-validate,
-// decode, cross-file invariants, fctl v1 policy, x-fctl. Every stage reports to
+// decode, cross-file invariants, fctl v1 policy, network policies, x-fctl. Every stage reports to
 // one collector, so one call returns every problem. A file that fails parsing
 // or schema validation is left out of the later stages (and references to it
 // are not reported as missing), so one mistake gives one diagnostic. The error
@@ -73,6 +73,7 @@ func Run(root string) (*Result, error) {
 	}
 	Invariants(f, &c)
 	Policy(f, &c)
+	Network(f, &c)
 	if err := XFctl(f, &c); err != nil {
 		return nil, err
 	}

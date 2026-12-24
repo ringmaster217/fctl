@@ -588,6 +588,20 @@
         }
       }
     ],
+    "egress": {
+      "builder": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "foreman": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      }
+    },
     "blueprint": {
       "maxStageVisits": 5,
       "maxStageVisitsSource": "(default)",
@@ -649,7 +663,13 @@
         "runner": "linux",
         "runnerSource": "scorerDefaults",
         "samplingRate": 50,
-        "samplingSource": "scorers/quality/scorer.md:16:15 (scorer)"
+        "samplingSource": "scorers/quality/scorer.md:16:15 (scorer)",
+        "egress": {
+          "full": true,
+          "policy": {
+            "level": ""
+          }
+        }
       }
     ],
     "benchmarks": [

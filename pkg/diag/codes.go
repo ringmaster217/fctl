@@ -227,8 +227,6 @@ var (
 	PolicyRunnerOSUnsupported = define("policy.runner-os-unsupported", Error, "non-Linux runners are not supported in fctl v1")
 	// PolicyComputerUseUnsupported is reported for a runner with capabilities.computerUse: true.
 	PolicyComputerUseUnsupported = define("policy.computer-use-unsupported", Error, "computerUse is not supported in fctl v1")
-	// PolicyNetworkPolicyUnsupported is reported for every networkPolicy that is set, including {}.
-	PolicyNetworkPolicyUnsupported = define("policy.network-policy-unsupported", Error, "networkPolicy is not supported in fctl v1")
 	// PolicyHarnessUnsupported is reported for a harness type fctl v1 does not know.
 	PolicyHarnessUnsupported = define("policy.harness-unsupported", Error, "harness type is not supported in fctl v1")
 	// PolicySecretNameNotEnv is reported for a secret name used by a worker, workerDefaults, an automation, a scorer, scorerDefaults or harness.auth that is not an environment variable name.
@@ -299,4 +297,16 @@ var (
 	XFctlExitCodeUnreachable = define("xfctl.exit-code-unreachable", Warning, "edge can never be taken")
 	// XFctlExitCodesIncomplete is reported when some exit codes match no edge of a stage that routes on them.
 	XFctlExitCodesIncomplete = define("xfctl.exit-codes-incomplete", Warning, "some exit codes match no edge")
+)
+
+// Network policy codes (docs/network.md): fctl's reading of networkPolicy.
+var (
+	// NetworkHostInvalid is reported for an allowedHosts or deniedHosts entry that is not a literal hostname or IP address (a wildcard, scheme, path or port).
+	NetworkHostInvalid = define("network.host-invalid", Error, "networkPolicy entry is not a literal hostname or IP address")
+	// NetworkPlatformHostDenied is reported for a deniedHosts entry naming a platform host of a harness the policy applies to.
+	NetworkPlatformHostDenied = define("network.platform-host-denied", Error, "networkPolicy denies a platform host")
+	// NetworkDeniedWithoutAllowed is reported for a policy with deniedHosts and no allowedHosts: it allows only platform hosts, so the list does nothing.
+	NetworkDeniedWithoutAllowed = define("network.denied-without-allowed", Warning, "networkPolicy has deniedHosts but no allowedHosts")
+	// NetworkMCPHostNotAllowed is reported for a worker's url MCP server whose host the worker's effective policy does not allow.
+	NetworkMCPHostNotAllowed = define("network.mcp-host-not-allowed", Warning, "MCP server host is not allowed by the worker's networkPolicy")
 )

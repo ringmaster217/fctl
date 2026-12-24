@@ -1,0 +1,2 @@
+workers/foreman/worker.md:5:17: error[network.platform-host-denied]: networkPolicy.deniedHosts denies api.anthropic.com, a platform host the harness needs to reach its model
+  hint: remove it from deniedHosts: agents cannot run without their platform hosts; see fctl docs/network.md#platform-hosts

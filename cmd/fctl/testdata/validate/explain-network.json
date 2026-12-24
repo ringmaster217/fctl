@@ -1,0 +1,437 @@
+{
+  "summary": {
+    "valid": true,
+    "strict": false,
+    "errors": 0,
+    "warnings": 0,
+    "files": 6
+  },
+  "diagnostics": [],
+  "explain": {
+    "workers": [
+      {
+        "name": "builder",
+        "path": "workers/builder/worker.md",
+        "role": "implement",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "set",
+            "value": [
+              {
+                "name": "docs",
+                "url": "https://registry.npmjs.org/mcp"
+              }
+            ],
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 6,
+              "column": 1,
+              "pointer": "/mcpServers"
+            }
+          },
+          "networkPolicy": {
+            "state": "set",
+            "value": {
+              "allowedHosts": [
+                "registry.npmjs.org",
+                "Pypi.org.",
+                "10.0.0.5",
+                "[2001:db8::1]"
+              ],
+              "deniedHosts": [
+                "pypi.org"
+              ]
+            },
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 3,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      },
+      {
+        "name": "foreman",
+        "path": "workers/foreman/worker.md",
+        "role": "foreman",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "set",
+            "value": {},
+            "source": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 12,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      },
+      {
+        "name": "reader",
+        "path": "workers/reader/worker.md",
+        "role": "custom",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "set",
+            "value": {},
+            "source": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 12,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      }
+    ],
+    "automations": [],
+    "scorers": [
+      {
+        "slug": "review",
+        "name": "Review",
+        "path": "scorers/review/scorer.md",
+        "config": {
+          "model": {
+            "state": "unset"
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "scorer",
+              "file": "scorers/review/scorer.md",
+              "line": 4,
+              "column": 1,
+              "pointer": "/runner"
+            }
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          }
+        }
+      }
+    ],
+    "egress": {
+      "builder": {
+        "full": false,
+        "policy": {
+          "level": "worker",
+          "file": "workers/builder/worker.md",
+          "line": 3,
+          "column": 1,
+          "pointer": "/networkPolicy"
+        },
+        "allowed": [
+          {
+            "host": "api.anthropic.com",
+            "source": {
+              "level": "harness"
+            },
+            "platform": true
+          },
+          {
+            "host": "registry.npmjs.org",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 3,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          },
+          {
+            "host": "10.0.0.5",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 3,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          },
+          {
+            "host": "2001:db8::1",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 3,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          }
+        ],
+        "denied": [
+          {
+            "host": "pypi.org",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 3,
+              "column": 1,
+              "pointer": "/networkPolicy"
+            }
+          }
+        ]
+      },
+      "foreman": {
+        "full": false,
+        "policy": {
+          "level": "factory",
+          "file": "factory.yaml",
+          "line": 12,
+          "column": 1,
+          "pointer": "/networkPolicy"
+        },
+        "allowed": [
+          {
+            "host": "api.anthropic.com",
+            "source": {
+              "level": "harness"
+            },
+            "platform": true
+          }
+        ]
+      },
+      "reader": {
+        "full": false,
+        "policy": {
+          "level": "factory",
+          "file": "factory.yaml",
+          "line": 12,
+          "column": 1,
+          "pointer": "/networkPolicy"
+        },
+        "allowed": [
+          {
+            "host": "api.anthropic.com",
+            "source": {
+              "level": "harness"
+            },
+            "platform": true
+          }
+        ]
+      }
+    },
+    "judges": [
+      {
+        "scorer": "review",
+        "targets": "workers builder",
+        "judge": "sandboxed",
+        "model": "claude-sonnet-4-5",
+        "modelSource": "foreman",
+        "runner": "linux",
+        "runnerSource": "scorer",
+        "samplingRate": 100,
+        "samplingSource": "(default)",
+        "egress": {
+          "full": false,
+          "policy": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 12,
+            "column": 1,
+            "pointer": "/networkPolicy"
+          },
+          "allowed": [
+            {
+              "host": "api.anthropic.com",
+              "source": {
+                "level": "harness"
+              },
+              "platform": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

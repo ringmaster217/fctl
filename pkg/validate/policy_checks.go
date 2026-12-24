@@ -114,30 +114,6 @@ func checkComputerUsePolicy(env *checkEnv, c *diag.Collector) {
 	}
 }
 
-func reportNetworkPolicy(c *diag.Collector, f spec.Field[spec.NetworkPolicy]) {
-	np, ok := f.Get()
-	if !ok {
-		return
-	}
-	var msg string
-	if !np.AllowedHosts.IsSet() && !np.DeniedHosts.IsSet() {
-		msg = "networkPolicy {} denies all non-platform egress; network policies are " + unsupportedV1 + ": fctl v1 sandboxes always have full egress"
-	} else {
-		msg = "networkPolicy is set; network policies are " + unsupportedV1 + ": fctl v1 sandboxes always have full egress"
-	}
-	addPolicy(c, diag.PolicyNetworkPolicyUnsupported, f.KeyPos(), msg,
-		"remove networkPolicy (omitting it gives full egress)")
-}
-
-func checkNetworkPolicyPolicy(env *checkEnv, c *diag.Collector) {
-	if env.manifest != nil {
-		reportNetworkPolicy(c, env.manifest.NetworkPolicy)
-	}
-	for _, w := range env.f.Workers() {
-		reportNetworkPolicy(c, w.NetworkPolicy)
-	}
-}
-
 func reportHarness(c *diag.Collector, f spec.Field[spec.Harness]) {
 	h, ok := f.Get()
 	if !ok {

@@ -1,0 +1,3 @@
+platform:
+  linux:
+    dockerImage: node:24-trixie

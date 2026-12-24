@@ -537,6 +537,20 @@
         }
       }
     ],
+    "egress": {
+      "builder": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "foreman": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      }
+    },
     "judges": [
       {
         "scorer": "review",
@@ -547,7 +561,13 @@
         "runner": "linux",
         "runnerSource": "scorerDefaults",
         "samplingRate": 50,
-        "samplingSource": "scorers/review/scorer.md:16:15 (scorer)"
+        "samplingSource": "scorers/review/scorer.md:16:15 (scorer)",
+        "egress": {
+          "full": true,
+          "policy": {
+            "level": ""
+          }
+        }
       }
     ]
   }

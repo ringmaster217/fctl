@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/bench"
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/score"
 	"github.com/ringmaster217/fctl/pkg/spec"
@@ -39,6 +40,9 @@ type scorerExplain struct {
 	RunnerSource string  `json:"runnerSource,omitempty"`
 	SamplingRate float64 `json:"samplingRate"`
 	SamplingFrom string  `json:"samplingSource"`
+	// Egress is what a sandboxed judge may reach: the factory's top-level
+	// networkPolicy (scorers declare none). Nil for classification calls.
+	Egress *resolve.Egress `json:"egress,omitempty"`
 }
 
 func explainScorers(f *spec.Factory, res *resolve.Resolution) map[string]scorerExplain {
@@ -66,6 +70,8 @@ func explainScorers(f *spec.Factory, res *resolve.Resolution) map[string]scorerE
 		e.Model, e.ModelSource = score.JudgeModel(res, s.Slug)
 		if e.Runner, e.RunnerSource = score.JudgeRunner(res, s.Slug); e.Runner != "" {
 			e.Judge = "sandboxed"
+			eg := resolve.EgressOf(resolve.FactoryNetworkPolicy(f), harness.Builtin.PlatformHosts(harness.Default))
+			e.Egress = &eg
 		}
 		out[s.Slug] = e
 	}
@@ -85,12 +91,17 @@ func judgeRows(e scorerExplain) []explainRow {
 	if e.Runner != "" {
 		src = e.RunnerSource
 	}
-	return []explainRow{
+	rows := []explainRow{
 		{label: "targets", value: e.Targets},
 		{label: "judge", value: judge, source: src},
-		{label: "judge model", value: model, source: e.ModelSource},
-		{label: "sampling", value: fmt.Sprintf("%g%%", e.SamplingRate), source: e.SamplingFrom},
 	}
+	if e.Egress != nil {
+		rows = append(rows, egressRows("judge egress", *e.Egress, harness.Default)...)
+	}
+	return append(rows,
+		explainRow{label: "judge model", value: model, source: e.ModelSource},
+		explainRow{label: "sampling", value: fmt.Sprintf("%g%%", e.SamplingRate), source: e.SamplingFrom},
+	)
 }
 
 type correctnessExplain struct {

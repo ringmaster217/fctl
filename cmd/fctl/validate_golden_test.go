@@ -45,6 +45,8 @@ func TestValidateGolden(t *testing.T) {
 		{"explain-scripts.json", c("valid/scripts"), []string{"--explain"}, true, 0},
 		{"explain-x-fctl.txt", c("valid/x-fctl"), []string{"--explain"}, false, 0},
 		{"explain-explain.txt", c("valid/explain"), []string{"--explain"}, false, 0},
+		{"explain-network.txt", c("valid/network"), []string{"--explain"}, false, 0},
+		{"explain-network.json", c("valid/network"), []string{"--explain"}, true, 0},
 		{"explain-explain.json", c("valid/explain"), []string{"--explain"}, true, 0},
 		{"explain-invalid.txt", c("invalid/schema.unknown-key"), []string{"--explain"}, false, 1},
 		{"explain-invalid.json", c("invalid/schema.unknown-key"), []string{"--explain"}, true, 1},
@@ -118,8 +120,8 @@ func readJSON(t *testing.T, path string) any {
 }
 
 // TestExplainJSONMatchesResolveGolden checks that the explain object is the
-// resolve package's JSON, unchanged, plus the blueprint and benchmarks
-// sections.
+// resolve package's JSON, unchanged, plus the egress, blueprint, judges and
+// benchmarks sections.
 func TestExplainJSONMatchesResolveGolden(t *testing.T) {
 	for _, name := range []string{"readme-blueprint", "kitchen-sink"} {
 		cli := readJSON(t, filepath.Join("testdata", "validate", "explain-"+name+".json")).(map[string]any)
@@ -128,6 +130,10 @@ func TestExplainJSONMatchesResolveGolden(t *testing.T) {
 		if _, ok := explain["blueprint"]; !ok {
 			t.Errorf("%s: explain has no blueprint section", name)
 		}
+		if _, ok := explain["egress"]; !ok {
+			t.Errorf("%s: explain has no egress section", name)
+		}
+		delete(explain, "egress")
 		delete(explain, "blueprint")
 		delete(explain, "benchmarks")
 		delete(explain, "judges")

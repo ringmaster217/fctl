@@ -53,8 +53,8 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("invariant %q has the policy domain", ck.code)
 		}
 	}
-	if len(policies) != 16 || len(policyAnchors) != 16 {
-		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 16", len(policies), len(policyAnchors))
+	if len(policies) != 15 || len(policyAnchors) != 15 {
+		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 15", len(policies), len(policyAnchors))
 	}
 }
 
@@ -128,7 +128,6 @@ func TestPolicyLevels(t *testing.T) {
 		hooks    = "policy.hooks-unsupported"
 		shared   = "policy.shared-worker-ref-unsupported"
 		forge    = "policy.code-forge-unsupported"
-		netpol   = "policy.network-policy-unsupported"
 		harnessC = "policy.harness-unsupported"
 		auto     = "policy.automation-will-not-fire"
 		secretC  = "policy.secret-name-not-env"
@@ -192,14 +191,6 @@ func TestPolicyLevels(t *testing.T) {
 		{"computerUse false", tree(map[string]string{"runners/l.yaml": "capabilities:\n  computerUse: false\n" + runnerNix}), []string{}, nil},
 		{"macos computerUse", tree(map[string]string{"runners/m.yaml": "capabilities:\n  computerUse: true\nplatform:\n  os: macos\n"}),
 			[]string{"policy.computer-use-unsupported runners/m.yaml:2", "policy.runner-os-unsupported runners/m.yaml:4"}, nil},
-		// network policy
-		{"networkPolicy empty factory", tree(map[string]string{"factory.yaml": baseFactory + "networkPolicy: {}\n"}),
-			[]string{netpol + " factory.yaml:10"}, []string{"denies all"}},
-		{"networkPolicy empty worker", tree(map[string]string{"workers/builder/worker.md": workerMD("networkPolicy: {}\n")}),
-			[]string{netpol + " workers/builder/worker.md:3"}, []string{"denies all"}},
-		{"networkPolicy allowed", tree(map[string]string{"factory.yaml": baseFactory + "networkPolicy:\n  allowedHosts: [api.github.com]\n"}),
-			[]string{netpol + " factory.yaml:10"}, []string{"networkPolicy is set"}},
-		{"networkPolicy null", tree(map[string]string{"workers/builder/worker.md": workerMD("networkPolicy: null\n")}), []string{}, nil},
 		// harness
 		{"harness workerDefaults", tree(map[string]string{"factory.yaml": strings.Replace(baseFactory, "type: claude-code", "type: codex", 1)}),
 			[]string{harnessC + " factory.yaml:8"}, []string{"which supports only \"claude-code\""}},
