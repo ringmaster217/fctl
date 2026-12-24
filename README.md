@@ -76,3 +76,7 @@ prompt.
 - [CHANGELOG.md](CHANGELOG.md): what changed in each release
 
 Report a bug with the output of `fctl version` and `fctl doctor`.
+
+## License
+
+fctl is released under the [MIT License](LICENSE).

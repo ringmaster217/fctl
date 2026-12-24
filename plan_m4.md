@@ -269,7 +269,7 @@ Sizes are in engineer-days. The total is about 36 engineer-days: roughly 4 weeks
 - **Tests.** `internal/release` tests that the pins agree, that the ldflags variables exist and that every CHANGELOG section extracts. `versioncmd_test.go` has goldens for text and JSON, plus the toolchain fallback.
 - **Checked here.** `goreleaser check` passes. `make release-snapshot` built the four archives and checksums. Because the repository has no `LICENSE` yet, and no `README.md` until T87, the snapshot ran with temporary placeholder files, deleted afterwards. The unpacked linux/amd64 binary printed its snapshot version. The darwin/arm64 binary is Mach-O arm64.
 - **Not done here.** No tag was pushed, so the draft release, the attestations and `gh attestation verify` are unchecked. The macOS CI job has not run.
-- **Blocker for the owner.** The repository needs a `LICENSE` file before the first tag. GoReleaser fails when an archive file is missing, and the license choice is the owner's.
+- **Blocker for the owner (resolved 2026-12-24, T91).** The repository needed a `LICENSE` file before the first tag, because GoReleaser fails when an archive file is missing. The owner chose the MIT License, held by "The fctl Authors"; `LICENSE` is in the repository and `README.md` links it.
 
 ### T86. macOS hosts (2 days)
 
