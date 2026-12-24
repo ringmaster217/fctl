@@ -20,12 +20,13 @@ import (
 
 // Rules name why a host was allowed or denied, as the proxy logs them.
 const (
-	RulePlatform  = "platform"     // a platform host of the effective harness
-	RuleAllowed   = "allowedHosts" // listed in allowedHosts
-	RuleDenied    = "deniedHosts"  // listed in deniedHosts
-	RuleNotListed = "not-listed"   // in neither list
-	RulePrivate   = "private"      // resolved to a loopback, link-local or unspecified address
-	RuleInvalid   = "invalid"      // the request named no usable host
+	RulePlatform   = "platform"     // a platform host of the effective harness
+	RuleAllowed    = "allowedHosts" // listed in allowedHosts
+	RuleDenied     = "deniedHosts"  // listed in deniedHosts
+	RuleNotListed  = "not-listed"   // in neither list
+	RulePrivate    = "private"      // resolved to a loopback, link-local or unspecified address
+	RuleInvalid    = "invalid"      // the request named no usable host
+	RuleUnresolved = "unresolved"   // an allowed host whose name did not resolve
 )
 
 // Normalize returns the canonical form of a policy entry or a requested host:

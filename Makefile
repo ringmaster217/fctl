@@ -3,7 +3,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 # Keep GOLANGCI_LINT_VERSION in sync with .github/workflows/ci.yml.
 GOLANGCI_LINT_VERSION := v2.15.0
 
-.PHONY: build test test-docker e2e lint update-golden tidy-check
+.PHONY: build test test-docker e2e lint update-golden tidy-check egress-image
 
 build:
 	go build -trimpath -ldflags "-X main.version=$(VERSION)" -o bin/fctl ./cmd/fctl
@@ -32,3 +32,8 @@ update-golden:
 
 tidy-check:
 	go mod tidy -diff
+
+# The egress proxy image for the local platform (images/egress/README.md).
+# Prints the image ID; FCTL_EGRESS_IMAGE=<id> makes fctl use it.
+egress-image:
+	docker build -q -f images/egress/Dockerfile -t fctl-egress:dev .
