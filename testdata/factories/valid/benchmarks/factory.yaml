@@ -21,4 +21,8 @@ blueprint:
     implement:
       worker: builder
       prompt: Implement the change and open a pull request.
+      gates:
+        signoff:
+          prompt: Approve the change before it is delivered?
+          outputs: approved, or what to change
       to: end

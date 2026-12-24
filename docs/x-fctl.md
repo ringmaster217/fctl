@@ -17,6 +17,7 @@ them is in [blueprints.md](blueprints.md).
 | Any blueprint stage, at any depth (leaf or nested scope) | `delivery`, `parallel`, `readOnly`, `script`, `timeout` |
 | A gate on any stage (`gates.<name>`) | `script`, `timeout` |
 | A conditional edge of a stage (an item of a stage's `to` list) | `exitCode` |
+| Top of a benchmark task file (`benchmarks/<suite>/tasks/<slug>.yaml`) | `gateAnswers` |
 
 `x-fctl` anywhere else is an error (`xfctl.misplaced`): on `workerDefaults`, the
 `blueprint` object, `start` and its edges, `harness`, automations, runners and so
@@ -225,6 +226,28 @@ a code.
   (`xfctl.exit-codes-incomplete`, a warning). End the list with `any` to
   avoid it.
 
+## `gateAnswers`
+
+Benchmark trials never ask a person. A task answers the blueprint's gates in
+advance, by gate name, at the top of its task file:
+
+```yaml
+title: Ship the change after sign-off
+prompt: Rename the retry flag to --retries and update the docs.
+successCriteria: The flag is renamed everywhere and the tests pass.
+x-fctl:
+  gateAnswers:
+    signoff: approved
+```
+
+When a trial's run opens a gate, fctl answers it with the text written here,
+recorded with source `bench`. A trial that reaches a gate with no answer ends as
+incomplete: its run is cancelled and the trial counts as not passing. Each
+answer must be non-empty text, and each name must be a gate of the blueprint
+(`xfctl.gate-answer-unknown`); a factory without a blueprint takes no gate
+answers. The factory itself is not changed, so the same task runs the same way
+in every configuration. See [benchmarks.md](benchmarks.md).
+
 ## Diagnostics
 
 | Code | Meaning |
@@ -235,6 +258,7 @@ a code.
 | `xfctl.delivery-unknown` | A delivery mode fctl does not know |
 | `xfctl.delivery-update-pr` | `update-pr` set in the factory; it is only a run flag |
 | `xfctl.misplaced` | `x-fctl` on an object fctl does not read it from |
+| `xfctl.gate-answer-unknown` | A benchmark task's `gateAnswers` names no gate of the blueprint, or the factory has no blueprint |
 | `xfctl.parallel-not-scope` | `parallel: true` on a leaf or imported stage |
 | `xfctl.parallel-not-chain` | A parallel scope's children are not one chain of single targets through every child |
 | `xfctl.parallel-gate` | A gate on a direct child of a parallel scope |

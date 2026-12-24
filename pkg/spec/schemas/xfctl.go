@@ -31,9 +31,10 @@ const (
 	XFctlStage   XFctlLevel = "stage"   // any blueprint stage
 	XFctlGate    XFctlLevel = "gate"    // any gate of a blueprint stage
 	XFctlEdge    XFctlLevel = "edge"    // a conditional edge item of a stage's to
+	XFctlTask    XFctlLevel = "task"    // top of a benchmark task file
 )
 
-var xfctlLevels = []XFctlLevel{XFctlFactory, XFctlWorker, XFctlStage, XFctlGate, XFctlEdge}
+var xfctlLevels = []XFctlLevel{XFctlFactory, XFctlWorker, XFctlStage, XFctlGate, XFctlEdge, XFctlTask}
 
 // XFctlLevels returns every level.
 func XFctlLevels() []XFctlLevel { return slices.Clone(xfctlLevels) }

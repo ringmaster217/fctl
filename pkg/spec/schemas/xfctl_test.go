@@ -68,6 +68,12 @@ func TestXFctlMinimal(t *testing.T) {
 		{XFctlEdge, `{"exitCode":[-1]}`, false},
 		{XFctlEdge, `{"exitCode":true}`, false},
 		{XFctlEdge, `{"script":"x"}`, false},
+		{XFctlTask, `{}`, true},
+		{XFctlTask, `{"gateAnswers":{"signoff":"approved"}}`, true},
+		{XFctlTask, `{"gateAnswers":{"signoff":" "}}`, false},
+		{XFctlTask, `{"gateAnswers":{"signoff":true}}`, false},
+		{XFctlTask, `{"gateAnswers":["approved"]}`, false},
+		{XFctlTask, `{"delivery":"report"}`, false},
 	}
 	for _, tc := range cases {
 		err := set.Schema(tc.level).Validate(decode(t, tc.doc))

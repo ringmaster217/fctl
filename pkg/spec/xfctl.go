@@ -247,6 +247,67 @@ func (f *Factory) EdgeXFctl(e Edge) EdgeXFctl {
 	return b.edge()
 }
 
+// TaskXFctl is x-fctl at the top of a benchmark task file.
+type TaskXFctl struct {
+	Pos diag.Pos
+	// GateAnswers answers the blueprint's gates by name for the task's
+	// trials, in document order.
+	GateAnswers []GateAnswer
+}
+
+// GateAnswer is one gateAnswers entry.
+type GateAnswer struct {
+	Gate   string
+	Answer string
+	KeyPos diag.Pos // the gate name's position
+}
+
+// Answers returns the gate answers as a map.
+func (x TaskXFctl) Answers() map[string]string {
+	if len(x.GateAnswers) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(x.GateAnswers))
+	for _, a := range x.GateAnswers {
+		out[a.Gate] = a.Answer
+	}
+	return out
+}
+
+// TaskXFctl returns a benchmark task's x-fctl. t must come from f. Only
+// string answers are returned; validation reports the rest.
+func (f *Factory) TaskXFctl(t *BenchmarkTask) TaskXFctl {
+	b, ok := f.xfctlBlock(t.Path, t.Ext)
+	if !ok {
+		return TaskXFctl{}
+	}
+	out := TaskXFctl{Pos: b.pos}
+	m, _ := b.val["gateAnswers"].(map[string]any)
+	var keys []string
+	for k := range m {
+		keys = append(keys, k)
+	}
+	// Document order: by key position.
+	slices.SortFunc(keys, func(a, c string) int {
+		pa, pc := b.doc.KeyPos(b.ptr+"/gateAnswers/"+escapePointer(a)), b.doc.KeyPos(b.ptr+"/gateAnswers/"+escapePointer(c))
+		if pa.Line != pc.Line {
+			return pa.Line - pc.Line
+		}
+		return strings.Compare(a, c)
+	})
+	for _, k := range keys {
+		v, ok := m[k].(string)
+		if !ok {
+			continue
+		}
+		out.GateAnswers = append(out.GateAnswers, GateAnswer{Gate: k, Answer: v, KeyPos: b.doc.KeyPos(b.ptr + "/gateAnswers/" + escapePointer(k))})
+	}
+	return out
+}
+
+// AllTasks returns every decoded benchmark task, in path order.
+func (f *Factory) AllTasks() []*BenchmarkTask { return slices.Clone(f.tasks) }
+
 // StageXFctlOf reads a stage's x-fctl from its extensions alone, for
 // pkg/blueprint, which has no Factory. Values are read exactly as by
 // Factory.StageXFctl; only Pos (the x-fctl value) is positioned, every

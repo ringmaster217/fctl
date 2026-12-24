@@ -2,7 +2,9 @@ flowchart TD
     subgraph root["blueprint, driven by foreman"]
         root_start(["start"])
         s1_implement[["implement<br/>child run: builder"]]
+        s1_implement_gate1{{"gate 1: signoff<br/>always opens"}}
         root_end(["end"])
     end
     root_start --> s1_implement
     s1_implement --> root_end
+    s1_implement -.- s1_implement_gate1

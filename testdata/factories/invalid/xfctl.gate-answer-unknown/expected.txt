@@ -1,0 +1,2 @@
+benchmarks/bench/tasks/rename.yaml:7:5: error[xfctl.gate-answer-unknown]: gateAnswers names gate "sigoff", which is not a gate of the blueprint
+  hint: did you mean "signoff"? The blueprint's gates are "signoff".

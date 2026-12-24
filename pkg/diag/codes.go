@@ -258,6 +258,8 @@ var (
 	XFctlDeliveryUpdatePR = define("xfctl.delivery-update-pr", Error, "update-pr is only accepted as a run flag")
 	// XFctlMisplaced is reported for x-fctl on an object fctl does not read it from.
 	XFctlMisplaced = define("xfctl.misplaced", Error, "x-fctl is not read on this object")
+	// XFctlGateAnswerUnknown is reported for a benchmark task's gateAnswers key that names no gate of the blueprint, or any key when the factory has no blueprint.
+	XFctlGateAnswerUnknown = define("xfctl.gate-answer-unknown", Error, "gate answer names no gate of the blueprint")
 
 	// XFctlParallelNotScope is reported for parallel: true on a leaf or imported stage.
 	XFctlParallelNotScope = define("xfctl.parallel-not-scope", Error, "parallel is only valid on a nested scope")

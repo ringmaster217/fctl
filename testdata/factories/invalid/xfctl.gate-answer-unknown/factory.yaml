@@ -1,0 +1,23 @@
+schemaVersion: "0.2.0"
+name: gate answer unknown
+codeForges:
+  - github
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  model: claude-sonnet-5-5
+  runner: linux
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: builder
+      prompt: Implement the change.
+      gates:
+        signoff:
+          prompt: Approve?
+          outputs: approved, or what to change
+      to: end

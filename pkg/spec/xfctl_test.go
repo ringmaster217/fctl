@@ -320,3 +320,25 @@ func TestXFctlAccessorsLenient(t *testing.T) {
 		t.Errorf("null = %+v", x)
 	}
 }
+
+func TestTaskXFctl(t *testing.T) {
+	f, _ := load(t, filepath.Join(validDir, "benchmarks"))
+	task, ok := f.Task("stage-bench", "signed-off")
+	if !ok {
+		t.Fatal("no task")
+	}
+	x := f.TaskXFctl(task)
+	if len(x.GateAnswers) != 1 || x.GateAnswers[0].Gate != "signoff" || x.GateAnswers[0].Answer != "approved" || x.GateAnswers[0].KeyPos.Line != 6 || x.Pos.Line != 5 {
+		t.Fatalf("task x-fctl = %+v", x)
+	}
+	if m := x.Answers(); m["signoff"] != "approved" || len(m) != 1 {
+		t.Errorf("answers %v", m)
+	}
+	plain, _ := f.Task("stage-bench", "cache-bug")
+	if x := f.TaskXFctl(plain); len(x.GateAnswers) != 0 || x.Answers() != nil {
+		t.Errorf("task without x-fctl = %+v", x)
+	}
+	if n := len(f.AllTasks()); n != 4 {
+		t.Errorf("AllTasks = %d", n)
+	}
+}

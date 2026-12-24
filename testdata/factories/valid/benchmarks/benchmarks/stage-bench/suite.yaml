@@ -12,3 +12,4 @@ configurations:
         model: claude-sonnet-4-5
 tasks:
   - cache-bug
+  - signed-off

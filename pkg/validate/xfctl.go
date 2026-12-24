@@ -47,6 +47,7 @@ func XFctl(f *spec.Factory, c *diag.Collector) error {
 		}
 	}
 	checkXFctlBlueprint(f, c)
+	checkGateAnswers(f, c)
 	return nil
 }
 
@@ -74,7 +75,51 @@ func xfctlPlaces(f *spec.Factory) map[xfctlPlace]schemas.XFctlLevel {
 	for _, w := range f.Workers() {
 		out[xfctlPlace{w.Path, ""}] = schemas.XFctlWorker
 	}
+	for _, t := range f.AllTasks() {
+		out[xfctlPlace{t.Path, ""}] = schemas.XFctlTask
+	}
 	return out
+}
+
+// checkGateAnswers checks that every gateAnswers key of a benchmark task
+// names a gate of the blueprint.
+func checkGateAnswers(f *spec.Factory, c *diag.Collector) {
+	gates := map[string]bool{}
+	var names []string
+	bp, hasBlueprint := f.Blueprint()
+	if hasBlueprint {
+		for _, s := range allStages(bp.Stages.Value()) {
+			for _, g := range s.Gates.Value() {
+				if !gates[g.Key] {
+					names = append(names, g.Key)
+				}
+				gates[g.Key] = true
+			}
+		}
+	}
+	for _, t := range f.AllTasks() {
+		for _, a := range f.TaskXFctl(t).GateAnswers {
+			if gates[a.Gate] {
+				continue
+			}
+			d := diag.Diagnostic{Code: diag.XFctlGateAnswerUnknown, Pos: a.KeyPos}
+			switch {
+			case !hasBlueprint:
+				d.Message = fmt.Sprintf("gateAnswers names gate %q, but the factory has no blueprint, so a trial never reaches a gate", a.Gate)
+				d.Hint = "remove gateAnswers from this task"
+			case len(names) == 0:
+				d.Message = fmt.Sprintf("gateAnswers names gate %q, but the blueprint has no gates", a.Gate)
+				d.Hint = "remove gateAnswers from this task"
+			default:
+				d.Message = fmt.Sprintf("gateAnswers names gate %q, which is not a gate of the blueprint", a.Gate)
+				d.Hint = "the blueprint's gates are " + joinWith(quoteAll(names), "and")
+				if h := didYouMean(suggest(a.Gate, names)); h != "" {
+					d.Hint = h + " The blueprint's gates are " + joinWith(quoteAll(names), "and") + "."
+				}
+			}
+			c.Add(d)
+		}
+	}
 }
 
 // allStages returns every stage at any depth, depth-first in document order.
@@ -356,7 +401,7 @@ func reportXFctlMisplaced(doc *spec.Document, use spec.ExtensionUse, c *diag.Col
 		hint = "set x-fctl.delivery.default at the top of factory.yaml, or x-fctl.delivery on a stage"
 	}
 	c.Add(diag.Diagnostic{Code: diag.XFctlMisplaced, Pos: use.KeyPos,
-		Message: fmt.Sprintf("fctl does not read x-fctl in %s; it reads x-fctl only at the top of factory.yaml, at the top of a worker's frontmatter, and on blueprint stages, their gates and their conditional edges", where),
+		Message: fmt.Sprintf("fctl does not read x-fctl in %s; it reads x-fctl only at the top of factory.yaml, at the top of a worker's frontmatter, at the top of a benchmark task file, and on blueprint stages, their gates and their conditional edges", where),
 		Hint:    hint})
 }
 

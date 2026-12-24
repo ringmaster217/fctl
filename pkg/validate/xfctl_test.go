@@ -16,7 +16,7 @@ import (
 
 var xfctlCodes = []diag.Code{
 	diag.XFctlUnknownKey, diag.XFctlWrongType, diag.XFctlInvalidValue,
-	diag.XFctlDeliveryUnknown, diag.XFctlDeliveryUpdatePR, diag.XFctlMisplaced,
+	diag.XFctlDeliveryUnknown, diag.XFctlDeliveryUpdatePR, diag.XFctlMisplaced, diag.XFctlGateAnswerUnknown,
 	diag.XFctlParallelNotScope, diag.XFctlParallelNotChain, diag.XFctlParallelGate, diag.XFctlParallelWriters,
 	diag.XFctlScriptNotLeaf, diag.XFctlScriptMultiple, diag.XFctlScriptGateWhen,
 	diag.XFctlScriptPathAbsolute, diag.XFctlScriptPathEscapes, diag.XFctlScriptFileMissing, diag.XFctlScriptNotExecutable,
@@ -325,7 +325,11 @@ func TestXFctlSchemaShape(t *testing.T) {
 					}
 				}
 			}
-			if v["type"] == "object" && v["additionalProperties"] != false {
+			// A data map (gateAnswers) gives its values' schema as
+			// additionalProperties; every other object is closed.
+			if ap, isMap := v["additionalProperties"].(map[string]any); isMap {
+				walkNode(path+"/additionalProperties", ap)
+			} else if v["type"] == "object" && v["additionalProperties"] != false {
 				t.Errorf("%s is an object without additionalProperties: false", path)
 			}
 		}
