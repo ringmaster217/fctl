@@ -563,5 +563,10 @@ func TestKeepSandbox(t *testing.T) {
 	if !slices.Contains(e.backend.Volumes(), workspace.VolumesFor(rec.ID).Workspace) {
 		t.Fatalf("volumes %v", e.backend.Volumes())
 	}
+	// The run's end still sweeps its containers, egress proxies and
+	// networks, keeping only the volumes.
+	if !slices.ContainsFunc(e.backend.Calls(), func(c fake.Call) bool { return c.Op == "SweepKeepVolumes" && c.Spec.RunID == rec.ID }) {
+		t.Error("the run did not sweep its containers and networks")
+	}
 	_ = e.backend.Sweep(context.Background(), rec.ID)
 }

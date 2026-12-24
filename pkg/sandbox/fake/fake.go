@@ -356,15 +356,19 @@ func (b *Backend) Start(_ context.Context, spec sandbox.Spec) (sandbox.Sandbox, 
 // Sweep implements sandbox.Backend.
 func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.SweepOptions) error {
 	keep := len(opts) > 0 && opts[0].KeepMarked
+	keepAll := len(opts) > 0 && opts[0].KeepVolumes
 	op := "Sweep"
-	if keep {
+	switch {
+	case keepAll:
+		op = "SweepKeepVolumes"
+	case keep:
 		op = "SweepKeep"
 	}
 	b.record(Call{Op: op, Spec: sandbox.Spec{RunID: runID}})
 	b.mu.Lock()
 	var vols []string
 	for n, r := range b.volumes {
-		if keep && b.keep[n] {
+		if keepAll || keep && b.keep[n] {
 			continue
 		}
 		if r == runID && runID != "" {

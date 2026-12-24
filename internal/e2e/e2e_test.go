@@ -490,7 +490,7 @@ func (e *env) scanState(t *testing.T, needles map[string][]byte) int {
 func (e *env) checkLeftovers(t *testing.T, kept string) {
 	t.Helper()
 	for _, id := range e.runs {
-		for _, kind := range []string{"ps -aq", "volume ls -q"} {
+		for _, kind := range []string{"ps -aq", "volume ls -q", "network ls -q"} {
 			if id == kept && kind == "volume ls -q" {
 				continue
 			}
@@ -576,7 +576,7 @@ func scanVolume(t *testing.T, vol string, needles map[string][]byte) int {
 
 func removeRunResources(t *testing.T, id string) {
 	t.Helper()
-	for _, kind := range [][]string{{"ps", "-aq"}, {"volume", "ls", "-q"}} {
+	for _, kind := range [][]string{{"ps", "-aq"}, {"volume", "ls", "-q"}, {"network", "ls", "-q"}} {
 		out, err := exec.Command("docker", append(kind, "--filter", "label=fctl.run="+id)...).Output()
 		if err != nil {
 			continue
@@ -586,8 +586,11 @@ func removeRunResources(t *testing.T, id string) {
 			continue
 		}
 		rm := []string{"rm", "-f"}
-		if kind[0] == "volume" {
+		switch kind[0] {
+		case "volume":
 			rm = []string{"volume", "rm", "-f"}
+		case "network":
+			rm = []string{"network", "rm"}
 		}
 		if b, err := exec.Command("docker", append(rm, ids...)...).CombinedOutput(); err != nil {
 			t.Logf("removing %v: %v %s", ids, err, b)

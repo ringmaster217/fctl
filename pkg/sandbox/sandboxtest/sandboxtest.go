@@ -253,6 +253,16 @@ func sweep(t *testing.T, cfg Config) {
 	if ok, err := b.VolumeExists(ctx(t), kept); err != nil || !ok {
 		t.Errorf("VolumeExists(%s) = %v, %v after creating it", kept, ok, err)
 	}
+	// --keep-sandbox: the containers go, every volume stays.
+	if err := b.Sweep(ctx(t), id, sandbox.SweepOptions{KeepVolumes: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.VolumeExists(t, b, vol) || !cfg.VolumeExists(t, b, kept) {
+		t.Error("a sweep with KeepVolumes removed a volume")
+	}
+	if _, err := sb.Exec(ctx(t), sandbox.ExecRequest{Cmd: []string{"true"}}); err == nil {
+		t.Error("exec in a sandbox swept with KeepVolumes succeeded")
+	}
 	if err := b.Sweep(ctx(t), id, sandbox.SweepOptions{KeepMarked: true}); err != nil {
 		t.Fatal(err)
 	}
@@ -337,6 +347,26 @@ func egressEnv(t *testing.T, cfg Config) {
 		t.Fatalf("Exec: %d, %v", code, err)
 	}
 	check("Exec", out.String())
+
+	// A sweep that keeps the volumes (--keep-sandbox) still removes the
+	// egress proxies and the run's networks.
+	if err := b.Sweep(ctx(t), id, sandbox.SweepOptions{KeepVolumes: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.VolumeExists(t, b, vol) {
+		t.Error("a sweep with KeepVolumes removed the workspace volume")
+	}
+	if l, ok := b.(sandbox.Lister); ok {
+		res, err := l.Resources(ctx(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range res {
+			if r.RunID == id && r.Kind != sandbox.KindVolume {
+				t.Errorf("a sweep with KeepVolumes left %s %s", r.Kind, r.Name)
+			}
+		}
+	}
 }
 
 // egressDecisions checks that a denied request is reported once, tagged

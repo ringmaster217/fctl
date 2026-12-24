@@ -412,6 +412,7 @@ func (b *Backend) start(ctx context.Context, spec sandbox.Spec) (sandbox.Sandbox
 // Sweep implements sandbox.Backend.
 func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.SweepOptions) error {
 	keep := len(opts) > 0 && opts[0].KeepMarked
+	keepAll := len(opts) > 0 && opts[0].KeepVolumes
 	if runID == "" {
 		return errors.New("docker: Sweep needs a run ID")
 	}
@@ -427,9 +428,12 @@ func (b *Backend) Sweep(ctx context.Context, runID string, opts ...sandbox.Sweep
 			errs = append(errs, err)
 		}
 	}
-	vs, err := b.cli.VolumeList(ctx, client.VolumeListOptions{Filters: f})
-	if err != nil {
-		return fmt.Errorf("listing volumes of run %s: %w", runID, err)
+	var vs client.VolumeListResult
+	if !keepAll {
+		vs, err = b.cli.VolumeList(ctx, client.VolumeListOptions{Filters: f})
+		if err != nil {
+			return fmt.Errorf("listing volumes of run %s: %w", runID, err)
+		}
 	}
 	for _, v := range vs.Items {
 		if keep && v.Labels[sandbox.LabelKeep] == "true" {

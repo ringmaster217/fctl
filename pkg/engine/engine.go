@@ -509,13 +509,16 @@ func (r *run) phaseAttempt(err error) int {
 
 // stop removes what the run no longer needs: every container and workspace,
 // and, unless the run succeeded, the harness-state volumes of scopes with no
-// session to resume. A succeeded run is swept completely.
+// session to resume. A succeeded run is swept completely. --keep-sandbox
+// keeps every volume, but containers (the egress proxies too) and networks
+// still go.
 func (r *run) stop(ctx context.Context) {
-	if r.req.KeepSandbox {
-		return
-	}
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sweepTimeout)
 	defer cancel()
+	if r.req.KeepSandbox {
+		_ = r.e.Backend.Sweep(sctx, r.rec.ID, sandbox.SweepOptions{KeepVolumes: true})
+		return
+	}
 	if r.rec.Status == store.StatusSucceeded || r.rec.Reason == ReasonBenchGate {
 		// A trial stopped at a gate cannot go on, so nothing is kept.
 		_ = r.e.Backend.Sweep(sctx, r.rec.ID)

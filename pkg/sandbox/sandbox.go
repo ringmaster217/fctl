@@ -235,6 +235,9 @@ type SweepOptions struct {
 	// KeepMarked leaves volumes created with Keep in place. Containers are
 	// always removed.
 	KeepMarked bool
+	// KeepVolumes leaves every volume of the run in place (--keep-sandbox).
+	// Containers, egress proxies included, and networks are still removed.
+	KeepVolumes bool
 }
 
 // VolumeName returns the name of a run's volume for purpose, such as
