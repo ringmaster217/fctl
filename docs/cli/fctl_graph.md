@@ -26,7 +26,7 @@ than extending a shared blueprint. A factory without a blueprint exits 1.
 
 --output json prints one object with summary, diagnostics, format, force,
 diagram (null when nothing is drawn) and reason. Exit codes: 0 drawn, 1 nothing
-drawn, 2 usage or internal error. See docs/graph.md.
+drawn, 2 usage or internal error. See fctl docs graph.
 ```
 
 ## Flags

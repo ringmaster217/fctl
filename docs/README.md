@@ -9,9 +9,13 @@
 - [Troubleshooting](troubleshooting.md): every run failure and environment
   error, with what to do, and `fctl doctor`
 
+Every guide is also built into fctl: `fctl docs` lists them.
+
 ## Guides
 
 - [Creating a factory](init.md): what `fctl init` writes and why
+- [Writing a factory's files](authoring.md): the layout and an example of
+  each file, for you or a coding agent
 - [Validating a factory](validate.md): errors, warnings and `--explain`
 - [Running a task](run.md): delivery modes, output, exit codes, looking at,
   resuming, cancelling and pruning runs

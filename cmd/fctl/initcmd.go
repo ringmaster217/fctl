@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -26,7 +27,7 @@ const (
 )
 
 // newInitCmd builds `fctl init`: render the scaffold, check for conflicts,
-// write the three files, then validate the result.
+// write the files, then validate the result.
 func newInitCmd(gf *globalFlags) *cobra.Command {
 	var repo, name string
 	var force bool
@@ -36,20 +37,22 @@ func newInitCmd(gf *globalFlags) *cobra.Command {
 		Long: `init writes a small, valid factory into a directory: factory.yaml (one
 repository, Claude Code with a default model, draft pull request delivery),
 workers/foreman/worker.md (a starter prompt) and runners/linux.yaml (a Docker
-image). It then validates what it wrote.
+image). For coding agents that edit the factory, it also writes AGENTS.md and
+a CLAUDE.md that imports it. It then validates what it wrote.
 
 The directory is the argument, or --factory, or the current directory; it is
 created if missing. init never looks in parent directories. --repo is required:
 the factory lives in its own repository, so fctl does not guess it from the git
 remote.
 
-init refuses to write when any of the three files exists, and never writes
-through a symlink or replaces a directory. --force overwrites existing regular
-files; it deletes nothing and touches no other file.
+init refuses to write when factory.yaml, the worker or the runner exists, and
+never writes through a symlink or replaces a directory. --force overwrites
+those three when they are regular files. An existing AGENTS.md or CLAUDE.md is
+always kept as it is. init deletes nothing and touches no other file.
 
 --output json prints one object with dir, repository, name, force, files,
 conflicts, summary, diagnostics and reason. Exit codes: 0 written and valid,
-1 refused or the result has errors, 2 usage or internal error. See docs/init.md.`,
+1 refused or the result has errors, 2 usage or internal error. See fctl docs init.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			owner, repoName, err := parseRepo(repo)
@@ -104,12 +107,19 @@ conflicts, summary, diagnostics and reason. Exit codes: 0 written and valid,
 			for _, c := range conflicts {
 				overwrite[c.Path] = true // only "exists" ones remain, and --force is set
 			}
-			if err := writeInitFiles(dir, files, overwrite); err != nil {
+			kept, err := keptFiles(dir, files)
+			if err != nil {
+				return err
+			}
+			write := slices.DeleteFunc(slices.Clone(files), func(f initOutFile) bool { return kept[f.Path] })
+			if err := writeInitFiles(dir, write, overwrite); err != nil {
 				return err
 			}
 			for _, f := range files {
 				action := "created"
-				if overwrite[f.Path] {
+				if kept[f.Path] {
+					action = "kept"
+				} else if overwrite[f.Path] {
 					action = "overwritten"
 				}
 				rep.Files = append(rep.Files, initFile{Path: f.Path, Action: action})
@@ -169,6 +179,9 @@ func checkInit(dir string, files []initOutFile) ([]initConflict, error) {
 	var out []initConflict
 	seen := map[string]bool{} // directories already checked
 	for _, f := range files {
+		if f.Keep {
+			continue // whatever is there stays
+		}
 		blocked := false
 		parts := strings.Split(f.Path, "/")
 		for i := 1; i < len(parts) && !blocked; i++ {
@@ -208,6 +221,24 @@ func checkInit(dir string, files []initOutFile) ([]initConflict, error) {
 		}
 	}
 	return out, nil
+}
+
+// keptFiles returns the Keep files that something already occupies.
+func keptFiles(dir string, files []initOutFile) (map[string]bool, error) {
+	kept := map[string]bool{}
+	for _, f := range files {
+		if !f.Keep {
+			continue
+		}
+		_, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(f.Path)))
+		switch {
+		case err == nil:
+			kept[f.Path] = true
+		case !errors.Is(err, fs.ErrNotExist):
+			return nil, err
+		}
+	}
+	return kept, nil
 }
 
 // refusal decides whether the conflicts stop init. It returns the reason
@@ -255,7 +286,7 @@ func refusal(dir string, conflicts []initConflict, force bool) (string, []initCo
 	if len(exists) == 1 {
 		pronoun = "it"
 	}
-	return reason + "; pass --force to overwrite " + pronoun + " (fctl init writes only factory.yaml, workers/foreman/worker.md and runners/linux.yaml)", shown
+	return reason + "; pass --force to overwrite " + pronoun + " (--force replaces only factory.yaml, workers/foreman/worker.md and runners/linux.yaml)", shown
 }
 
 func existsVerb(n int) string {
@@ -321,7 +352,7 @@ func writeInitFile(name string, content []byte, flag int) error {
 // initFile is one entry of the report's "files".
 type initFile struct {
 	Path   string `json:"path"`   // slash-separated, relative to dir
-	Action string `json:"action"` // "created" or "overwritten"
+	Action string `json:"action"` // "created", "overwritten" or "kept"
 }
 
 // initRepo is the report's "repository".
@@ -368,8 +399,11 @@ func writeInit(cmd *cobra.Command, gf *globalFlags, rep *initReport, r *validate
 	fmt.Fprintf(&b, "Initialized a factory in %s:\n", rep.Dir)
 	for _, f := range rep.Files {
 		verb := "created"
-		if f.Action == "overwritten" {
+		switch f.Action {
+		case "overwritten":
 			verb = "overwrote"
+		case "kept":
+			verb = "kept"
 		}
 		fmt.Fprintf(&b, "  %s %s\n", verb, f.Path)
 	}
@@ -378,7 +412,7 @@ func writeInit(cmd *cobra.Command, gf *globalFlags, rep *initReport, r *validate
 		return err
 	}
 	if r.Summary.Passes(false) {
-		b.WriteString("\nNext: edit the foreman's prompt in workers/foreman/worker.md, then check the factory with fctl validate.\n")
+		b.WriteString("\nNext: edit the foreman's prompt in workers/foreman/worker.md, then check the factory with fctl validate. A coding agent started here can change the factory for you; AGENTS.md tells it how.\n")
 	}
 	if _, err := io.WriteString(cmd.OutOrStdout(), b.String()); err != nil {
 		return err

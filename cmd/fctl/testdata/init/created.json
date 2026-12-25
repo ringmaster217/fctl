@@ -18,6 +18,14 @@
     {
       "path": "runners/linux.yaml",
       "action": "created"
+    },
+    {
+      "path": "AGENTS.md",
+      "action": "created"
+    },
+    {
+      "path": "CLAUDE.md",
+      "action": "created"
     }
   ],
   "conflicts": [],

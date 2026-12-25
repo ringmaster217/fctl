@@ -54,8 +54,10 @@ prunes old ones. A factory's scorers judge each finished run, and fctl score
 judges a saved run again; fctl bench runs a benchmark suite against several
 configurations and compares them. fctl doctor checks the machine and the
 factory when something does not work, and fctl version prints what to put in
-a bug report. The docs directory in the fctl repository covers each command
-(docs/README.md), starting with docs/getting-started.md.
+a bug report.
+
+fctl docs prints the guides, starting with fctl docs getting-started. To write
+or change a factory's files, read fctl docs authoring and fctl schema.
 
 Exit codes: 0 success; 1 a failed check: an invalid factory, a failed run or
 preflight, nothing graph can draw, files in init's way; 2 usage or internal
@@ -89,6 +91,8 @@ interrupted with Ctrl-C.`,
 		return []string{outputText, outputJSON}, cobra.ShellCompDirectiveNoFileComp
 	})
 	cmd.AddCommand(newInitCmd(gf))
+	cmd.AddCommand(newDocsCmd(gf))
+	cmd.AddCommand(newSchemaCmd(gf))
 	cmd.AddCommand(newValidateCmd(gf))
 	cmd.AddCommand(newGraphCmd(gf))
 	cmd.AddCommand(newSecretsCmd(gf))

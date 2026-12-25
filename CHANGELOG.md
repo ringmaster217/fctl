@@ -17,7 +17,10 @@ The first release candidate. It holds everything from milestones M0 to M4.
   value came from.
 - `fctl graph [--format mermaid|dot]` draws a blueprint, including parallel
   scopes, script stages and exit-code edges.
-- `fctl init` writes a starter factory for a repository.
+- `fctl init` writes a starter factory for a repository, with an `AGENTS.md`
+  and `CLAUDE.md` for coding agents that change it.
+- `fctl docs` and `fctl schema` print the guides and the file schemas built
+  into the binary.
 - The `x-fctl` extension adds parallel scopes, script stages and gates,
   exit-code routing, delivery modes and benchmark-task settings.
 

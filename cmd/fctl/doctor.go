@@ -77,7 +77,7 @@ func newDoctorCmd(gf *globalFlags) *cobra.Command {
 It keeps going after a failure, so you see every problem at once, but skips the
 Docker checks when the daemon is unreachable. Outside a factory it skips the
 factory and repository checks. Each failure or warning has a hint and a link to
-docs/troubleshooting.md.
+fctl docs troubleshooting.
 
 Exit codes: 0 nothing failed (warnings are fine), 1 a check failed, 2 usage or
 internal error.`,

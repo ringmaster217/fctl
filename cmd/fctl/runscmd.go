@@ -514,7 +514,7 @@ judge from the latest pass that ran one, for the whole run or, with
 --attempt <n>, for the attempt it judged.
 
 --egress prints the egress proxy's decisions for the run's containers under
-a network policy (docs/network.md), one request per line: allowed or
+a network policy (fctl docs network), one request per line: allowed or
 denied, the host and port, and the rule that decided. With --stage or
 --attempt, only that attempt's; with --output json, one decision per line.`,
 		Args: cobra.ExactArgs(1),

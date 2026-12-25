@@ -41,7 +41,7 @@ const (
 //go:embed templates/init/*.tmpl
 var initFS embed.FS
 
-// initTemplates holds the three scaffold templates. It is text/template, not
+// initTemplates holds the scaffold templates. It is text/template, not
 // html/template, which would escape quotes.
 var initTemplates = template.Must(template.New("init").
 	Funcs(template.FuncMap{"yaml": yamlScalar}).
@@ -61,6 +61,9 @@ type initData struct {
 type initOutFile struct {
 	Path    string // slash-separated, relative to the factory directory
 	Content []byte
+	// Keep marks a file that belongs to the user once it exists: init never
+	// overwrites it, and it is not a conflict.
+	Keep bool
 }
 
 // yamlScalar renders s as a single-line YAML scalar, quoted only when YAML
@@ -122,7 +125,7 @@ func initName(name, repo string, given bool) (string, error) {
 	return name, nil
 }
 
-// renderInit renders the three scaffold files in display order.
+// renderInit renders the scaffold files in display order.
 func renderInit(owner, repo, name string) ([]initOutFile, error) {
 	var other []string
 	for _, m := range spec.ConfigurableDeliveryModes() {
@@ -139,10 +142,15 @@ func renderInit(owner, repo, name string) ([]initOutFile, error) {
 		Delivery:   string(spec.DefaultDeliveryMode),
 		OtherModes: strings.Join(other, ", "),
 	}
-	specs := []struct{ tmpl, path string }{
-		{"factory.yaml.tmpl", factoryFile},
-		{"worker.md.tmpl", path.Join("workers", initForeman, "worker.md")},
-		{"runner.yaml.tmpl", path.Join("runners", initRunner+".yaml")},
+	specs := []struct {
+		tmpl, path string
+		keep       bool
+	}{
+		{"factory.yaml.tmpl", factoryFile, false},
+		{"worker.md.tmpl", path.Join("workers", initForeman, "worker.md"), false},
+		{"runner.yaml.tmpl", path.Join("runners", initRunner+".yaml"), false},
+		{"AGENTS.md.tmpl", "AGENTS.md", true},
+		{"CLAUDE.md.tmpl", "CLAUDE.md", true},
 	}
 	files := make([]initOutFile, 0, len(specs))
 	for _, s := range specs {
@@ -150,7 +158,7 @@ func renderInit(owner, repo, name string) ([]initOutFile, error) {
 		if err := initTemplates.ExecuteTemplate(&b, s.tmpl, data); err != nil {
 			return nil, fmt.Errorf("rendering %s: %w", s.path, err)
 		}
-		files = append(files, initOutFile{Path: s.path, Content: b.Bytes()})
+		files = append(files, initOutFile{Path: s.path, Content: b.Bytes(), Keep: s.keep})
 	}
 	return files, nil
 }

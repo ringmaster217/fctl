@@ -12,7 +12,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/validate"
 )
 
-var initFiles = []string{"factory.yaml", "workers/foreman/worker.md", "runners/linux.yaml"}
+var initFiles = []string{"factory.yaml", "workers/foreman/worker.md", "runners/linux.yaml", "AGENTS.md", "CLAUDE.md"}
 
 // initGoldenAbs is the golden tree as an absolute path, so tests that change
 // directory can still read it.
@@ -62,10 +62,16 @@ func exists(dir, rel string) bool {
 	return err == nil
 }
 
-// assertGeneratedFiles checks the three files equal the renderer's goldens.
+// assertGeneratedFiles checks every file equals the renderer's goldens.
 func assertGeneratedFiles(t *testing.T, dir string) {
 	t.Helper()
-	for _, f := range initFiles {
+	assertFiles(t, dir, initFiles)
+}
+
+// assertFiles checks files equal the renderer's goldens.
+func assertFiles(t *testing.T, dir string, files []string) {
+	t.Helper()
+	for _, f := range files {
 		want := read(t, filepath.Join(initGoldenAbs, filepath.FromSlash(f)))
 		if got := read(t, filepath.Join(dir, filepath.FromSlash(f))); got != want {
 			t.Errorf("%s differs from the golden tree:\n%s", f, got)
@@ -182,7 +188,12 @@ func TestInitGolden(t *testing.T) {
 			},
 			args: []string{"--repo", "acme/widgets", "--force"}, exit: 0, stdout: "forced.txt",
 			check: func(t *testing.T, dir string) {
-				assertGeneratedFiles(t, dir)
+				assertFiles(t, dir, initFiles[:3])
+				for _, f := range initFiles[3:] {
+					if read(t, filepath.Join(dir, f)) != "junk\n" {
+						t.Errorf("--force changed %s", f)
+					}
+				}
 				if read(t, filepath.Join(dir, "README.md")) != "readme\n" {
 					t.Error("README.md changed")
 				}
@@ -377,6 +388,22 @@ func TestInitJSONShape(t *testing.T) {
 }
 
 // TestInitDocExamples keeps docs/init.md in step with the generated goldens.
+// TestInitKeepsAgentFiles checks init leaves a user's agent files alone,
+// with and without --force.
+func TestInitKeepsAgentFiles(t *testing.T) {
+	for _, args := range [][]string{{"--repo", "acme/widgets"}, {"--repo", "acme/widgets", "--force"}} {
+		dir := t.TempDir()
+		put(t, dir, "AGENTS.md", "mine\n")
+		code, out, errOut := runIn(t, "", append([]string{"init", dir}, args...)...)
+		if code != 0 || errOut != "" || !strings.Contains(out, "kept AGENTS.md") || !strings.Contains(out, "created CLAUDE.md") {
+			t.Errorf("init %v: code=%d stdout=%q stderr=%q", args, code, out, errOut)
+		}
+		if got := read(t, filepath.Join(dir, "AGENTS.md")); got != "mine\n" {
+			t.Errorf("init %v replaced AGENTS.md: %q", args, got)
+		}
+	}
+}
+
 func TestInitDocExamples(t *testing.T) {
 	doc := read(t, "../../docs/init.md")
 	for _, f := range initFiles {

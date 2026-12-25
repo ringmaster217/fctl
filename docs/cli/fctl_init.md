@@ -12,20 +12,22 @@ fctl init [dir] [flags]
 init writes a small, valid factory into a directory: factory.yaml (one
 repository, Claude Code with a default model, draft pull request delivery),
 workers/foreman/worker.md (a starter prompt) and runners/linux.yaml (a Docker
-image). It then validates what it wrote.
+image). For coding agents that edit the factory, it also writes AGENTS.md and
+a CLAUDE.md that imports it. It then validates what it wrote.
 
 The directory is the argument, or --factory, or the current directory; it is
 created if missing. init never looks in parent directories. --repo is required:
 the factory lives in its own repository, so fctl does not guess it from the git
 remote.
 
-init refuses to write when any of the three files exists, and never writes
-through a symlink or replaces a directory. --force overwrites existing regular
-files; it deletes nothing and touches no other file.
+init refuses to write when factory.yaml, the worker or the runner exists, and
+never writes through a symlink or replaces a directory. --force overwrites
+those three when they are regular files. An existing AGENTS.md or CLAUDE.md is
+always kept as it is. init deletes nothing and touches no other file.
 
 --output json prints one object with dir, repository, name, force, files,
 conflicts, summary, diagnostics and reason. Exit codes: 0 written and valid,
-1 refused or the result has errors, 2 usage or internal error. See docs/init.md.
+1 refused or the result has errors, 2 usage or internal error. See fctl docs init.
 ```
 
 ## Flags

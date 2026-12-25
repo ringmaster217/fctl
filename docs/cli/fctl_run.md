@@ -11,7 +11,7 @@ fctl run ["task" | -] [flags]
 ```text
 run gives a task to the factory's foreman, or to the worker named with --worker,
 and runs it in a Docker sandbox: preflight (tokens, permissions, secrets),
-clone, setup, the agent, commit, and delivery. See docs/run.md.
+clone, setup, the agent, commit, and delivery. See fctl docs run.
 
 The task is the argument, the contents of --file, or standard input when it is
 not a terminal (or when the argument is -). A factory with a blueprint walks
@@ -33,7 +33,7 @@ Ctrl-C stops the run and removes its sandbox; a second exits at once.
 When the factory has scorers, a run that succeeded or failed is scored
 afterwards (each scorer's samplingRate applies), and each verdict is shown as
 it lands; --no-score skips it. Scoring never changes the run's status or exit
-code; fctl score scores a saved run again (docs/scoring.md).
+code; fctl score scores a saved run again (fctl docs scoring).
 
 Exit codes: 0 succeeded, 1 the run failed (or the factory is invalid, or
 preflight failed), 2 usage or internal error, 130 interrupted.

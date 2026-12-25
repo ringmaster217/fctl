@@ -8,7 +8,7 @@ Run and compare benchmark suites, and grow them from real runs.
 fctl bench [flags]
 ```
 
-bench works with the factory's benchmark suites (benchmarks/<suite>/). See docs/benchmarks.md.
+bench works with the factory's benchmark suites (benchmarks/<suite>/). See fctl docs benchmarks.
 
 ## Commands
 
