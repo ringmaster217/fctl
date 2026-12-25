@@ -228,6 +228,13 @@ Scorers judge each finished run: whether it did the task, and how carefully
 several models or prompts and compares the results
 ([benchmarks.md](benchmarks.md)).
 
+### Protect the factory repository
+
+Once the factory is in a repository your team shares, protect its default
+branch, require a review, and require a check that runs
+`fctl validate --strict`. [security.md](security.md#protecting-the-factory-repository)
+explains why and has a GitHub Actions workflow for the check.
+
 ### When something goes wrong
 
 `fctl doctor` inside the factory checks everything a run needs, including

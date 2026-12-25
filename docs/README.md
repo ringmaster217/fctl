@@ -35,8 +35,8 @@
 - [What v1 does not support](v1-support.md)
 - [The sandbox](sandbox.md): containers, volumes, runner images and the tools
   volume
-- [Security](security.md): threat model, hardening, tokens, masking and the
-  delivery check
+- [Security](security.md): threat model, hardening, tokens, masking, the
+  delivery check and protecting the factory repository
 - [Harnesses](harnesses.md): the harness interface and the conformance suite
 - [Dependencies](dependencies.md): the libraries fctl uses, and their licenses
 - [Releasing](releasing.md): how releases are built and verified

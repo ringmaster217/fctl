@@ -27,14 +27,20 @@ An analysis of the codebase against plan.md found no missing M0–M3 work and th
 
 **Work**
 1. Add a "Protecting the factory repository" section to `docs/security.md`, after "Container hardening" or "Tokens". Say why (as above), then three recommendations: branch protection on the default branch, required pull request review, and a required status check that runs `fctl validate --strict`. Link `docs/validate.md` for what `--strict` does and `docs/troubleshooting.md` where branch protection errors are covered (GH006, GH013).
-2. Add a sample GitHub Actions workflow. Put it in `docs/` as a fenced block, and also save it as a file under `testdata/` so a test can parse it. It installs a pinned fctl release with `gh release download`, checks the checksum, and runs `fctl validate --strict`. Because no release exists yet, use a placeholder version and say so; replace it when T91 and the first tag are done.
+2. Add a sample GitHub Actions workflow as a fenced block, checked by a test that reads it out of the page (no second copy). It installs a pinned fctl release with `gh release download`, checks the checksum, and runs `fctl validate --strict`. Because no release exists yet, use a placeholder version and say so; replace it when T91 and the first tag are done.
 3. Link the section from `docs/getting-started.md` under "Next steps", and from `docs/README.md` if the index lists security topics.
 4. Confirm `fctl validate` needs no Docker, no tokens and no network, so the sample runs on a bare runner. If it does need any of them, the sample must supply them, or the docs must say so.
 
 **Done when**
 - `docs/security.md` has the section, `getting-started.md` links to it, and `go test ./internal/docs` passes.
-- A test parses the sample workflow's YAML and checks it runs `fctl validate --strict`, so the docs cannot drift from the command.
+- A test checks the sample workflow, so the docs cannot drift from the command.
 - `validate --strict` was run by hand on `fctl init`'s output and exits 0, so the sample's promise holds for a fresh factory.
+
+**Built (2026-12-24):**
+- **Section.** `docs/security.md` has "Protecting the factory repository" between "Tokens" and "The delivery check": why (factory files are trusted only if reviewed), the three rules, what `fctl validate` does and does not check, the `--strict` catch with enabled automations (`policy.automation-will-not-fire`), and the sample workflow. It also says that branch protection governs what the team shares, not what one person runs from their own checkout, because `fctl run` uses the directory as it is on disk. The threat model links to it, `getting-started.md` has a "Protect the factory repository" step under Next steps, and the docs index mentions it.
+- **One source for the sample.** The plan proposed a copy under `testdata/`. Instead `internal/docs/factoryci_test.go` reads the workflow out of `security.md` (after a `<!-- docs-test: workflow -->` marker), so there is only one copy. It checks the YAML parses, the workflow runs on `pull_request`, has `contents: read` as its only permission, has one job named `validate` (the docs tell readers to require it), and installs a pinned release with the checksum and attestation checks before running exactly `fctl validate --strict`. Changing the sample to `fctl validate` makes it fail.
+- **Checked by hand.** With a bogus `DOCKER_HOST` and proxy, no tokens, an empty `HOME` and `env -i`, `fctl validate --strict` on `fctl init`'s output exits 0 and creates no state directory.
+- **Open.** The sample pins `v1.0.0` and `ringmaster217/fctl` as the release source. No release exists yet, so the workflow cannot run end to end. After the first tag, check the sample against the real release and set its version to a real one.
 
 ### T90: Run end-to-end on pull requests
 

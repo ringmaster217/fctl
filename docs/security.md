@@ -10,7 +10,8 @@ prints, and where you still need to be careful. Where secrets come from is in
 fctl runs an agent that reads untrusted text (issues, files and tool output
 in your repositories) and can be steered by it. So fctl treats the agent and
 the code it runs as **untrusted**. It treats these as **trusted**: your
-factory files (your team writes and reviews them), the machine and its Docker
+factory files (your team writes and reviews them, see [Protecting the factory
+repository](#protecting-the-factory-repository)), the machine and its Docker
 daemon, and the GitHub and Anthropic APIs.
 
 What fctl defends:
@@ -156,6 +157,84 @@ Tokens are stored in `secrets.yaml` under the state directory, mode 0600
 ([File permissions](#file-permissions)), or read from the environment
 ([auth.md](auth.md), [secrets.md](secrets.md)). Give the GitHub token access
 to the factory's repositories only.
+
+## Protecting the factory repository
+
+Worker prompts, runner images and `setupCommands` decide what agents do and
+what runs in sandboxes that hold your secrets, and `networkPolicy` decides
+what those sandboxes can reach. The [threat model](#threat-model) treats
+factory files as trusted because your team writes and reviews them. Branch
+protection and a required check are what make that true, so turn on three
+rules for the repository that holds the factory (the factory lives apart from
+the repositories it works on):
+
+1. **Protect the default branch.** No direct pushes and no force-pushes, so a
+   change reaches the branch only through a pull request.
+2. **Require a review** from someone other than the author. Read a change to
+   a `worker.md`, a runner's `dockerImage` or `setupCommands`, `secrets`,
+   `mcpServers`, `networkPolicy` or an `x-fctl` script the way you would read
+   code, because each of them runs with a worker's secrets.
+3. **Require a status check that runs `fctl validate --strict`** on every pull
+   request, so a factory that does not validate never merges.
+
+`fctl validate` reads files only. It needs no Docker, no tokens and no
+network, so it runs on any CI machine. `--strict` fails on warnings as well as
+errors ([validate.md](validate.md#--strict)). That includes
+`policy.automation-will-not-fire`, so an automation file that is still
+`enabled` fails the check; set `enabled: false` on it
+([v1-support.md](v1-support.md#automations-and-webhooks)). The check does not
+tell you whether a prompt is safe, whether a runner image exists or whether
+the tokens work: review covers the first, and `fctl doctor` the others
+([troubleshooting.md](troubleshooting.md)).
+
+This workflow runs the check. It installs a release the way
+[install.md](install.md#download-a-release) does, verifies it, and validates
+the factory at the repository root. Replace `v1.0.0` with the release you
+tested, and add the workflow's job name (`validate`) to the branch rule's
+required checks.
+
+<!-- docs-test: workflow -->
+```yaml
+# .github/workflows/validate-factory.yml
+name: Validate factory
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install fctl
+        env:
+          # A token that can read fctl's releases. If that repository is
+          # private, store one in a secret instead of using github.token.
+          GH_TOKEN: ${{ github.token }}
+          FCTL_VERSION: v1.0.0
+        run: |
+          gh release download "$FCTL_VERSION" --repo ringmaster217/fctl \
+            --pattern 'fctl_*_linux_amd64.tar.gz' --pattern checksums.txt
+          sha256sum --check --ignore-missing checksums.txt
+          gh attestation verify fctl_*_linux_amd64.tar.gz --repo ringmaster217/fctl
+          tar -xzf fctl_*_linux_amd64.tar.gz fctl
+          sudo install -m 0755 fctl /usr/local/bin/fctl
+      - name: Validate the factory
+        run: fctl validate --strict
+```
+
+Branch protection on this repository does not stop one person from running
+their own checkout: `fctl run` uses the factory directory as it is on disk,
+uncommitted changes included, and the run record notes when the tree was
+dirty ([run.md](run.md#looking-at-runs)). The rules govern what the team
+shares, not what a developer tries locally. Protection rules on the
+repositories the factory works on are a separate matter: fctl pushes only to
+its own new branches there ([troubleshooting.md](troubleshooting.md#branch-protected)).
 
 ## The delivery check
 
