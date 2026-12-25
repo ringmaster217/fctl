@@ -417,7 +417,7 @@ Most tests run without Docker, the network or a model, by putting fakes behind t
 | Claude Code adapter | Contract tests against recorded stream output; live smoke tests for a headless run and for resuming a session after a container restart; the `pkg/harness/harnesstest` conformance suite (M4) | Nightly |
 | Egress proxy | Unit tests with `httptest` upstreams and a fuzz test of request parsing; Docker tests of the internal network, bypass attempts and cleanup | Every push (Docker tests behind a build tag) |
 | Redaction | `internal/leaktest`: canaries for every kind of secret pushed through every output channel, then a scan of the state directory and all output | Every push |
-| End to end | A sample repo with a known bug; `fctl run` must open a PR whose tests pass | Nightly |
+| End to end | A sample repo with a known bug; `fctl run` must open a PR whose tests pass | Every pull request from this repository that changes more than docs, every push to `main`, and on demand |
 
 The README and docs examples from the spec repo should also be loaded as fixtures, so the parser stays in step with the published format. All tests run with `go test -race`.
 

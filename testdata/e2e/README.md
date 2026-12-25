@@ -59,8 +59,14 @@ as they are.
 
 ### In GitHub Actions
 
-`.github/workflows/e2e.yml` runs `make e2e` on every push to `main`, and on
-demand from the Actions tab (Run workflow). It reads two repository secrets,
+`.github/workflows/e2e.yml` runs `make e2e` on every pull request opened from
+a branch of this repository, on every push to `main`, and on demand from the
+Actions tab (Run workflow). A pull request that changes only `docs/` or
+Markdown files skips it, and one from a fork is skipped because GitHub gives
+forks no secrets. There is no schedule. Each pass costs what the
+estimate at the end of this page says, so a pull request that gets new commits
+starts a new pass for each; GitHub keeps one waiting pass per group and replaces an older waiting
+one, but never stops a pass that has started. It reads two repository secrets,
 `FCTL_E2E_CLAUDE_TOKEN` and `FCTL_E2E_GITHUB_TOKEN`, with the same contents and
 permissions as above, and commits as `github-actions[bot]`. Only one pass runs
 at a time, and a pass is never cancelled partway through, because cleanup on

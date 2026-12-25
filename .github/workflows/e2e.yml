@@ -2,9 +2,20 @@ name: E2E
 
 # End-to-end acceptance (make e2e, testdata/e2e/README.md): real runs against
 # the target repository with Claude Code and Docker. Each pass costs about a
-# dozen agent runs plus router calls, so it runs on pushes to main and on
-# demand, not on pull requests.
+# dozen agent runs plus router calls, so it runs on pull requests, on pushes
+# to main and on demand, and a pull request that only changes docs or
+# Markdown skips it.
+#
+# Pull requests from forks are skipped: GitHub withholds secrets from them, so
+# the pass could not run. The pass uses the secrets below with the pull
+# request's own code, so only people with write access to this repository can
+# trigger it with new code; this is why the trigger is pull_request, never
+# pull_request_target.
 on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   push:
     branches: [main]
   workflow_dispatch:
@@ -27,6 +38,8 @@ concurrency:
 
 jobs:
   e2e:
+    # Forks get no secrets (see the comment at the top).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 280 # above make e2e's 270m go test timeout
     steps:

@@ -36,22 +36,26 @@ An analysis of the codebase against plan.md found no missing M0–M3 work and th
 - A test parses the sample workflow's YAML and checks it runs `fctl validate --strict`, so the docs cannot drift from the command.
 - `validate --strict` was run by hand on `fctl init`'s output and exits 0, so the sample's promise holds for a fresh factory.
 
-### T90: Settle the end-to-end schedule
+### T90: Run end-to-end on pull requests
 
-**Closes:** plan.md's testing table says end-to-end runs **nightly**. `.github/workflows/e2e.yml` runs on pushes to `main` and on manual dispatch, with no `schedule:`. Only `conformance.yml` has a cron.
+**Closes:** plan.md's testing table said end-to-end runs **nightly**. `.github/workflows/e2e.yml` ran only on pushes to `main` and on manual dispatch, with no `schedule:`. The owner chose neither a nightly cron nor the status quo: end-to-end runs **as part of a pull request**, with no cron.
 
-**Decision needed from you** (pick one before starting):
+**Work**
+1. `e2e.yml` gains a `pull_request` trigger beside `push` to `main` and `workflow_dispatch`. It stays `pull_request`, never `pull_request_target`, so a fork's code never runs with the secrets.
+2. The job runs only when the event is not a pull request, or the pull request's head repository is this one. GitHub withholds secrets from fork pull requests, so the pass could not run there; skipping is clearer than failing.
+3. The pull request trigger has `paths-ignore` for `docs/**` and `**/*.md`, so a change to only docs or Markdown does not spend a pass.
+4. The concurrency group stays `e2e` with `cancel-in-progress: false`, so passes never overlap and one never stops partway through its cleanup on the target repository. GitHub keeps one waiting pass per group and replaces an older waiting one when a newer commit arrives.
+5. plan.md's testing table, the header of `e2e.yml` and the "In GitHub Actions" section of `testdata/e2e/README.md` say the same thing. The nightly claims left in `docs/harnesses.md`, `docs/sandbox.md` and plan.md's Claude Code adapter row are about the conformance job, which does run on a cron, and are unchanged.
 
-| Option | What changes | Cost |
-| --- | --- | --- |
-| A. Edit plan.md (recommended) | The table says "On pushes to main and on demand". `plan_m4.md` and `testdata/e2e/README.md` are checked for any line that says nightly. | None. The nightly conformance job already catches Claude Code drift, and e2e runs on every merge to `main`. |
-| B. Add a nightly cron to `e2e.yml` | A `schedule:` entry, keeping the existing concurrency group so passes never overlap. | About a dozen agent runs plus router calls per pass, every night, plus pull requests opened and closed on the target repository. |
+**Trade-offs to know about**
+- A pass costs about fifteen agent runs on the default model and three on Haiku, plus judges and router calls, and takes up to two hours or more. Every pushed commit to a pull request starts one.
+- The pass runs the pull request's own code with the e2e Claude and GitHub tokens in the environment. Only people with write access to this repository can trigger that with new code, which is the same trust the workflow already extends to merged code.
+- Draft pull requests run too. Skipping them (`github.event.pull_request.draft == false`, with `ready_for_review` added to the trigger types) would cut cost and is a small follow-up if wanted.
+- No branch protection rule requires this check yet. If one does later, `paths-ignore` leaves a docs-only pull request waiting on a check that never runs, so either do not require it or drop `paths-ignore`.
 
-**Work (A):** change the Testing strategy row, grep the repo for other "nightly" claims about e2e and fix those that are wrong, and leave the conformance row alone.
+**Done when:** `e2e.yml` parses, its `on:` block lists `pull_request`, `push` and `workflow_dispatch` and no `schedule`, the job's condition skips fork pull requests, and no e2e claim in plan.md, `testdata/e2e/` or `.github/` says nightly. The first real pass on a pull request is the proof that the secrets and concurrency behave, and it cannot run from here.
 
-**Work (B):** add the cron, keep `timeout-minutes`, and add a line to `testdata/e2e/README.md` stating the schedule and what a night costs.
-
-**Done when:** `grep -rn -i nightly plan.md plan_m*.md docs testdata .github` shows no claim that disagrees with the workflows.
+**Built (2026-12-24):** the workflow, README and plan.md changes above. The YAML was parsed to check the triggers and the job condition. Nothing has run on GitHub: that happens with the first pull request that changes code.
 
 ### T91: Add the LICENSE
 
@@ -113,8 +117,8 @@ None of these have run, because they spend real model quota, write to GitHub, or
 
 | Step | Tasks |
 | --- | --- |
-| 1 | T89 (no decisions needed). Settle T90's option and T91's license while it runs. |
-| 2 | T90, T91 |
+| 1 | T89 (no decisions needed). |
+| 2 | T90 (run on pull requests), T91 (done) |
 | 3 | T92, T93, T94 and T95, each once approved. T94 should go before the release candidate. |
 
 After all of these, what remains of plan.md is the human and calendar work listed under "Not covered here", then tagging `v1.0.0-rc.1` and running the another-team session.
