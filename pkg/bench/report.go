@@ -133,7 +133,10 @@ func stat(xs []float64) Stat {
 	if s.N > 1 {
 		var v float64
 		for _, x := range xs {
-			v += (x - s.Mean) * (x - s.Mean)
+			d := x - s.Mean
+			// The conversion stops a fused multiply-add, which rounds
+			// differently on arm64 than on amd64.
+			v += float64(d * d)
 		}
 		s.StdDev = math.Sqrt(v / float64(s.N-1))
 	}

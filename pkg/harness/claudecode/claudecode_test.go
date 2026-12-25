@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -429,6 +430,9 @@ func TestEnsureTools(t *testing.T) {
 // TestInstallScript runs the install script with a stub wget against a local
 // "download", checking both the happy path and a checksum mismatch.
 func TestInstallScript(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the install script runs in the Linux helper image")
+	}
 	if _, err := os.Stat("/bin/sh"); err != nil {
 		t.Skip("no sh")
 	}

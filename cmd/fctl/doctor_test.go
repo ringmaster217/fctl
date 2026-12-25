@@ -49,6 +49,12 @@ const egressTestID = "sha256:5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0
 // backend with 50 GiB free, a git identity, a working Claude Code token and
 // a GitHub token with push access to acme/widget. It returns the host for a
 // test to break.
+// amd64Daemon makes the fake backend agree with healthyInfo's architecture,
+// so the tools are installed where doctor looks on any test host.
+type amd64Daemon struct{ *fake.Backend }
+
+func (amd64Daemon) DefaultPlatform(context.Context) (string, error) { return "linux/amd64", nil }
+
 func doctorEnv(t *testing.T, state string) *fakeHost {
 	t.Helper()
 	clearTokenEnv(t)
@@ -61,6 +67,8 @@ func doctorEnv(t *testing.T, state string) *fakeHost {
 	fakeClaude(t, "plain")
 	b0, _ := newBackend()
 	b := b0.(*fake.Backend)
+	// fakeClaude's cleanup restores newBackend.
+	newBackend = func() (sandbox.Backend, error) { return amd64Daemon{b}, nil }
 	claude := b.BeforeRun
 	b.BeforeRun = func(spec sandbox.Spec, cmd []string, s sandbox.Streams) (bool, int, error) {
 		if len(cmd) > 0 && cmd[0] == "df" {
