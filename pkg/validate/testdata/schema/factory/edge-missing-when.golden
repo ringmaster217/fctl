@@ -1,0 +1,2 @@
+factory/edge-missing-when.yaml:19:11: error[schema.missing-key]: blueprint.stages.triage.to[0] is missing required key "when"
+  hint: Natural-language condition evaluated by the scope's worker to decide whether to follow this edge.

@@ -1,0 +1,112 @@
+
+| run 1fan000 started: worker foreman, delivery draft-pr (default)
+
+| ⠙ · 1fan000 · 1s · 0 tokens · $0.00
+| ⠹ · 1fan000 · 2s · 0 tokens · $0.00
+| ⠸ · 1fan000 · 3s · 0 tokens · $0.00
+| stage plan started (inline, worker foreman)
+
+| ⠼ · 1fan000 · plan · 4s · 0 tokens · $0.00
+| ⠴ · 1fan000 · plan clone · 5s · 0 tokens · $0.00
+| ⠦ · 1fan000 · plan clone · 6s · 0 tokens · $0.00
+| ⠧ · 1fan000 · plan setup · 7s · 0 tokens · $0.00
+| ⠇ · 1fan000 · plan setup · plan: setup: echo installing · 8s · 0 tokens · $0.00
+| ⠏ · 1fan000 · plan setup · plan: setup: echo installing · 9s · 0 tokens · $0.00
+| ⠋ · 1fan000 · plan agent · 10s · 0 tokens · $0.00
+| ⠙ · 1fan000 · plan agent · 11s · 0 tokens · $0.00
+| ⠹ · 1fan000 · plan agent · 12s · 0 tokens · $0.00
+| ⠸ · 1fan000 · plan commit · 13s · 0 tokens · $0.00
+| ⠼ · 1fan000 · plan commit · 14s · 0 tokens · $0.00
+| stage plan finished: Plan: fix, lint and review. [code changed]
+
+| ⠴ · 1fan000 · plan · 15s · 29k tokens · $0.04
+| ⠦ · 1fan000 · plan · 16s · 29k tokens · $0.04
+| [plan] delivery: opened https://github.com/acme/widget/pull/1
+
+| ⠧ · 1fan000 · plan · 17s · 29k tokens · $0.04
+| ⠇ · 1fan000 · plan · 18s · 29k tokens · $0.04
+| stage checks started (scope, worker builder)
+
+| ⠏ · 1fan000 · plan › checks · 19s · 29k tokens · $0.04
+| scope checks: running fix, lint and review in parallel
+
+| ⠋ · 1fan000 · plan › checks · 20s · 29k tokens · $0.04
+| stage review started (child run, worker builder, parallel job)
+
+| ⠙ · 1fan000 · plan › checks · review · 21s · 29k tokens · $0.04
+| stage lint started (child run, worker builder, parallel job)
+
+| ⠹ · 1fan000 · plan › checks · review, lint · 22s · 29k tokens · $0.04
+| ⠸ · 1fan000 · plan › checks · review clone, lint · 23s · 29k tokens · $0.04
+| stage fix started (child run, worker builder, parallel job)
+
+| ⠼ · 1fan000 · plan › checks · review clone, lint, fix · 24s · 29k tokens · $0.04
+| ⠴ · 1fan000 · plan › checks · review clone, lint clone, fix · 25s · 29k tokens · $0.04
+| ⠦ · 1fan000 · plan › checks · review clone, lint clone, fix clone · 26s · 29k tokens · $0.04
+| ⠧ · 1fan000 · plan › checks · review clone, lint clone, fix clone · 27s · 29k tokens · $0.04
+| ⠇ · 1fan000 · plan › checks · review clone, lint clone, fix setup · 28s · 29k tokens · $0.04
+| ⠏ · 1fan000 · plan › checks · review clone, lint clone, fix setup · 29s · 29k tokens · $0.04
+| ⠋ · 1fan000 · plan › checks · review clone, lint setup, fix setup · 30s · 29k tokens · $0.04
+| ⠙ · 1fan000 · plan › checks · review clone, lint setup, fix setup · 31s · 29k tokens · $0.04
+| ⠹ · 1fan000 · plan › checks · review setup, lint setup, fix setup · 32s · 29k tokens · $0.04
+| ⠸ · 1fan000 · plan › checks · review setup, lint setup, fix setup · fix: setup: echo installing · 33s · 29k tokens · $0.04
+| ⠼ · 1fan000 · plan › checks · review setup, lint setup, fix setup · lint: setup: echo installing · 34s · 29k tokens · $0.04
+| ⠴ · 1fan000 · plan › checks · review setup, lint setup, fix setup · review: setup: echo installing · 35s · 29k tokens · $0.04
+| ⠦ · 1fan000 · plan › checks · review setup, lint setup, fix setup · review: setup: echo installing · 36s · 29k tokens · $0.04
+| ⠧ · 1fan000 · plan › checks · review setup, lint setup, fix agent · 37s · 29k tokens · $0.04
+| ⠇ · 1fan000 · plan › checks · review setup, lint setup, fix agent · 38s · 29k tokens · $0.04
+| ⠏ · 1fan000 · plan › checks · review setup, lint agent, fix agent · 39s · 29k tokens · $0.04
+| ⠋ · 1fan000 · plan › checks · review setup, lint agent, fix agent · 40s · 29k tokens · $0.04
+| ⠙ · 1fan000 · plan › checks · review agent, lint agent, fix agent · 41s · 29k tokens · $0.04
+| ⠹ · 1fan000 · plan › checks · review agent, lint agent, fix agent · 42s · 29k tokens · $0.04
+| ⠸ · 1fan000 · plan › checks · review agent, lint agent, fix agent · 43s · 29k tokens · $0.04
+| ⠼ · 1fan000 · plan › checks · review agent, lint commit, fix agent · 44s · 29k tokens · $0.04
+| ⠴ · 1fan000 · plan › checks · review agent, lint commit, fix agent · 45s · 29k tokens · $0.04
+| ⠦ · 1fan000 · plan › checks · review agent, lint commit, fix agent · 46s · 29k tokens · $0.04
+| ⠧ · 1fan000 · plan › checks · review agent, lint commit, fix commit · 47s · 29k tokens · $0.04
+| ⠇ · 1fan000 · plan › checks · review agent, lint commit, fix commit · 48s · 29k tokens · $0.04
+| ⠏ · 1fan000 · plan › checks · review agent, lint commit, fix commit · 49s · 29k tokens · $0.04
+| ⠋ · 1fan000 · plan › checks · review commit, lint commit, fix commit · 50s · 29k tokens · $0.04
+| ⠙ · 1fan000 · plan › checks · review commit, lint commit, fix commit · 51s · 29k tokens · $0.04
+| ⠹ · 1fan000 · plan › checks · review commit, lint commit, fix commit · 52s · 29k tokens · $0.04
+| ⠸ · 1fan000 · plan › checks · review commit, lint commit, fix commit · 53s · 29k tokens · $0.04
+| stage fix finished: Fixed the bug. [code changed]
+
+| ⠼ · 1fan000 · plan › checks › fix · review commit, lint commit · 54s · 58k tokens · $0.07
+| stage review finished: The design holds. [changes discarded: read-only]
+
+| ⠴ · 1fan000 · plan › checks › review › fix · lint commit · 55s · 87k tokens · $0.11
+| stage lint finished: Two lint warnings. [changes discarded: read-only]
+
+| ⠦ · 1fan000 · … › checks › review › lint › fix · 56s · 116k tokens · $0.15
+| stage checks finished (its scope reached end)
+
+| ⠧ · 1fan000 · … › checks › review › lint › fix · 57s · 116k tokens · $0.15
+| ⠇ · 1fan000 · … › checks › review › lint › fix · 58s · 116k tokens · $0.15
+| [checks] delivery: pushed https://github.com/acme/widget/pull/1
+
+| ⠏ · 1fan000 · … › checks › review › lint › fix · 59s · 116k tokens · $0.15
+| ⠋ · 1fan000 · … › checks › review › lint › fix · 1m0s · 116k tokens · $0.15
+| stage finish started (inline, worker foreman)
+
+| ⠙ · 1fan000 · … › checks › review › lint › fix · finish · 1m1s · 116k tokens · $0.15
+| ⠹ · 1fan000 · … › checks › review › lint › fix · finish clone · 1m2s · 116k tokens · $0.15
+| ⠸ · 1fan000 · … › checks › review › lint › fix · finish clone · 1m3s · 116k tokens · $0.15
+| ⠼ · 1fan000 · … › checks › review › lint › fix · finish setup · 1m4s · 116k tokens · $0.15
+| ⠴ · 1fan000 · … › checks › review › lint › fix · finish setup · finish: setup: echo installing · 1m5s · 116k tokens · $0.15
+| ⠦ · 1fan000 · … › checks › review › lint › fix · finish setup · finish: setup: echo installing · 1m6s · 116k tokens · $0.15
+| ⠧ · 1fan000 · … › checks › review › lint › fix · finish agent · 1m7s · 116k tokens · $0.15
+| [finish] session: resumed s-plan.txt
+
+| ⠇ · 1fan000 · … › checks › review › lint › fix · finish agent · 1m8s · 116k tokens · $0.15
+| ⠏ · 1fan000 · … › checks › review › lint › fix · finish agent · 1m9s · 116k tokens · $0.15
+| ⠋ · 1fan000 · … › checks › review › lint › fix · finish agent · 1m10s · 116k tokens · $0.15
+| ⠙ · 1fan000 · … › checks › review › lint › fix · finish commit · 1m11s · 116k tokens · $0.15
+| ⠹ · 1fan000 · … › checks › review › lint › fix · finish commit · 1m12s · 116k tokens · $0.15
+| stage finish finished: All checked.
+
+| ⠸ · 1fan000 · … › review › lint › fix › finish · 1m13s · 116k tokens · $0.15
+| run 1fan000 succeeded · 116k tokens · $0.15
+
+| ⠼ · 1fan000 · … › review › lint › fix › finish · 1m14s · 116k tokens · $0.15
+| 

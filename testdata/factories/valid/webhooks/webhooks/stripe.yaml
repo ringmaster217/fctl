@@ -1,0 +1,4 @@
+authMode: signature
+signatureScheme: stripe
+secretName: STRIPE_SECRET
+enabled: true

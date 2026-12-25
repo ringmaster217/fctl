@@ -1,0 +1,2 @@
+fctl: pulling image ghcr.io/acme/private: unauthorized
+fctl: hint: Check the image name. If the registry is private, log in with `docker login <registry>` or set registryCredentialSecretName in the runner's platform settings. See docs/troubleshooting.md#image-pull-unauthorized.

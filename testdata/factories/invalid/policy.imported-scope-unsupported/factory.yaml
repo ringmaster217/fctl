@@ -1,0 +1,21 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      worker: foreman
+      prompt: Triage the issue.
+      to: engineering
+    engineering:
+      extends: warp/core@^1
+      to: end

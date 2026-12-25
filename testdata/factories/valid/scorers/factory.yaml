@@ -1,0 +1,41 @@
+schemaVersion: "0.2.0"
+name: scorers
+repositories:
+  - owner: acme
+    name: app
+secrets:
+  - JUDGE_TOKEN
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+  runner: linux
+scorerDefaults:
+  model: claude-haiku-4-5
+  runner: linux
+  secrets:
+    - JUDGE_TOKEN
+  mcpServers:
+    linear:
+      url: https://mcp.linear.app/sse
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: builder
+      prompt: Implement the change and open a pull request.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review the pull request.
+      to:
+        - stage: implement
+          when: The reviewer asked for changes.
+        - stage: handoff
+          when: The pull request is approved.
+    handoff:
+      worker: foreman
+      prompt: Report the result.
+      to: end

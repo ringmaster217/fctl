@@ -1,0 +1,100 @@
+{
+  "runs": [
+    {
+      "id": "0cdefghjkmnpqrst",
+      "factory": "widget factory",
+      "factoryDir": "",
+      "factoryDirty": false,
+      "task": "Answer a question",
+      "taskSource": "stdin",
+      "worker": "foreman",
+      "mode": "report",
+      "modeSource": "worker x-fctl.delivery",
+      "status": "running",
+      "phase": "agent",
+      "startedAt": "2026-12-21T12:00:00Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0
+      },
+      "delivery": {
+        "changed": false
+      }
+    },
+    {
+      "id": "0bcdefghjkmnpqrs",
+      "factory": "widget factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryDirty": false,
+      "task": "Upgrade the build\nto Node 24",
+      "taskSource": "file task.md",
+      "worker": "builder",
+      "mode": "local",
+      "modeSource": "--deliver",
+      "status": "failed",
+      "reason": "setup-failed",
+      "error": "setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org",
+      "hint": "If the stage needs registry.npmjs.org, add it to networkPolicy.allowedHosts, on the worker or the factory. docs/network.md lists the hosts common toolchains need.",
+      "docs": "docs/troubleshooting.md#egress-denied",
+      "phase": "setup",
+      "startedAt": "2026-12-21T11:00:00Z",
+      "endedAt": "2026-12-21T11:00:21Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0
+      },
+      "delivery": {
+        "changed": false
+      }
+    },
+    {
+      "id": "0abcdefghjkmnpqr",
+      "factory": "widget factory",
+      "factoryDir": "/src/widget-factory",
+      "factoryCommit": "3dcf3b2a91c04e7f8d2b",
+      "factoryDirty": true,
+      "task": "Fix the failing test",
+      "taskSource": "argument",
+      "worker": "foreman",
+      "mode": "draft-pr",
+      "modeSource": "default",
+      "status": "succeeded",
+      "phase": "deliver",
+      "startedAt": "2026-12-21T10:00:00Z",
+      "endedAt": "2026-12-21T10:01:23Z",
+      "usage": {
+        "inputTokens": 1200,
+        "outputTokens": 340,
+        "cacheReadTokens": 9000,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.0412
+      },
+      "turns": 3,
+      "sessionId": "5d1c0a8e-2f4b-4c1e-9a77-0e6b1f2d3c4a",
+      "resultSource": "result.json",
+      "bases": [
+        {
+          "repo": "acme/widget",
+          "dir": "widget",
+          "branch": "main",
+          "sha": "9f8e7d6c5b4a",
+          "work": "fctl/0abcdef"
+        }
+      ],
+      "delivery": {
+        "outcome": "opened",
+        "prs": [
+          "https://github.com/acme/widget/pull/7"
+        ],
+        "report": "Updated the stale fixture.",
+        "changed": true
+      }
+    }
+  ]
+}

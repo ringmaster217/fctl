@@ -1,0 +1,29 @@
+{
+  "cutoff": "2026-12-21T10:30:00Z",
+  "dryRun": true,
+  "runs": [
+    {
+      "id": "0abcdefghjkmnpqr",
+      "status": "succeeded",
+      "ended": "2026-12-21T10:01:23Z",
+      "volumes": [
+        {
+          "kind": "volume",
+          "name": "fctl-0abcdefghjkmnpqr-workspace",
+          "run": "0abcdefghjkmnpqr",
+          "created": "2026-12-20T10:30:00Z"
+        }
+      ],
+      "record": true
+    }
+  ],
+  "orphans": [
+    {
+      "kind": "volume",
+      "name": "fctl-0orphan000000000-workspace",
+      "run": "0orphan000000000",
+      "created": "2026-12-20T10:30:00Z"
+    }
+  ],
+  "removed": false
+}

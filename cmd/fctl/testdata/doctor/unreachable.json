@@ -1,0 +1,76 @@
+{
+  "checks": [
+    {
+      "name": "Docker daemon",
+      "ok": false,
+      "detail": "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+      "hint": "Start Docker (Docker Desktop, OrbStack, Colima, or `sudo systemctl start docker`), or point DOCKER_HOST at a running daemon.",
+      "docs": "docs/troubleshooting.md#docker-unreachable"
+    },
+    {
+      "name": "Docker version",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "resource limits",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "helper image",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "volumes and containers",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "disk space",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "Claude Code tools",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "egress image",
+      "ok": true,
+      "detail": "skipped: Docker is unreachable",
+      "skipped": true
+    },
+    {
+      "name": "git identity",
+      "ok": true,
+      "detail": "Ada Lovelace \u003cada@example.com\u003e"
+    },
+    {
+      "name": "Claude Code token",
+      "ok": true,
+      "warning": true,
+      "detail": "found (fctl auth login (file <state>/secrets.yaml)); not tried against the Claude API: Docker is unreachable"
+    },
+    {
+      "name": "GitHub acme/widget",
+      "ok": true,
+      "detail": "read and push"
+    },
+    {
+      "name": "factory",
+      "ok": true,
+      "detail": "<factory>: valid"
+    }
+  ],
+  "factory": "<factory>",
+  "ok": false
+}

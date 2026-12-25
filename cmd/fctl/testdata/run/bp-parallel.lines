@@ -1,0 +1,74 @@
+run 1fan000 started: worker foreman, delivery draft-pr (default)
+preflight: started
+preflight: done
+stage plan started (inline, worker foreman)
+[plan] clone: started
+[plan] clone: done (1 repository)
+[plan] setup: started
+[plan] setup 1 | installing
+[plan] setup: done (1 command)
+[plan] agent: started
+[plan] result (result.json): Plan: fix, lint and review.
+[plan] agent: done
+[plan] commit: started
+[plan] commit: done (1 of 1 repository changed)
+stage plan finished: Plan: fix, lint and review. [code changed]
+[plan] deliver: started
+[plan] delivery: opened https://github.com/acme/widget/pull/1
+[plan] deliver: done (opened)
+stage checks started (scope, worker builder)
+scope checks: running fix, lint and review in parallel
+stage review started (child run, worker builder, parallel job)
+stage lint started (child run, worker builder, parallel job)
+[review] clone: started
+stage fix started (child run, worker builder, parallel job)
+[lint] clone: started
+[fix] clone: started
+[fix] clone: done (1 repository)
+[fix] setup: started
+[lint] clone: done (1 repository)
+[lint] setup: started
+[review] clone: done (1 repository)
+[review] setup: started
+[fix] setup 1 | installing
+[lint] setup 1 | installing
+[review] setup 1 | installing
+[fix] setup: done (1 command)
+[fix] agent: started
+[lint] setup: done (1 command)
+[lint] agent: started
+[review] setup: done (1 command)
+[review] agent: started
+[lint] result (result.json): Two lint warnings.
+[lint] agent: done
+[lint] commit: started
+[fix] result (result.json): Fixed the bug.
+[fix] agent: done
+[fix] commit: started
+[review] result (result.json): The design holds.
+[review] agent: done
+[review] commit: started
+[fix] commit: done (1 of 1 repository changed)
+[lint] commit: done (1 of 1 repository changed; discarded: the stage is read-only)
+[review] commit: done (1 of 1 repository changed; discarded: the stage is read-only)
+stage fix finished: Fixed the bug. [code changed]
+stage review finished: The design holds. [changes discarded: read-only]
+stage lint finished: Two lint warnings. [changes discarded: read-only]
+stage checks finished (its scope reached end)
+[checks] deliver: started
+[checks] delivery: pushed https://github.com/acme/widget/pull/1
+[checks] deliver: done (pushed)
+stage finish started (inline, worker foreman)
+[finish] clone: started
+[finish] clone: done (1 repository)
+[finish] setup: started
+[finish] setup 1 | installing
+[finish] setup: done (1 command)
+[finish] agent: started
+[finish] session: resumed s-plan.txt
+[finish] result (result.json): All checked.
+[finish] agent: done
+[finish] commit: started
+[finish] commit: done (1 of 1 repository changed)
+stage finish finished: All checked.
+run 1fan000 succeeded · 116k tokens · $0.15

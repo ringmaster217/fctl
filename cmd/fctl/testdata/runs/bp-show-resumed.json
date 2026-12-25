@@ -1,0 +1,212 @@
+{
+  "artifacts": [],
+  "passes": [],
+  "path": {
+    "stages": [
+      {
+        "attempt": 1,
+        "stage": "spec",
+        "scope": "",
+        "kind": "inline",
+        "worker": "foreman",
+        "visit": 1,
+        "status": "finished",
+        "summary": "Adds a column.",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "seconds": 60,
+        "gates": [
+          {
+            "name": "schema",
+            "opens": true,
+            "reason": "scripted",
+            "model": "fake",
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "costUsd": 0
+            },
+            "question": "Approve the schema change?",
+            "answer": "approved",
+            "source": "flag"
+          },
+          {
+            "name": "review",
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "costUsd": 0
+            },
+            "question": "Review the spec before the build.",
+            "answer": "ship it",
+            "source": "terminal"
+          }
+        ],
+        "route": {
+          "target": "build",
+          "reason": "scripted",
+          "model": "fake",
+          "usage": {
+            "inputTokens": 0,
+            "outputTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0
+          }
+        }
+      },
+      {
+        "attempt": 2,
+        "stage": "build",
+        "scope": "",
+        "kind": "inline",
+        "worker": "foreman",
+        "visit": 1,
+        "status": "finished",
+        "summary": "Built it.",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "seconds": 60,
+        "session": {
+          "resumed": "s1"
+        },
+        "deliveries": [
+          {
+            "mode": "report",
+            "outcome": "reported"
+          }
+        ]
+      }
+    ],
+    "resumes": [
+      {
+        "after": 1,
+        "from": "awaiting_gate"
+      },
+      {
+        "after": 1,
+        "from": "awaiting_gate"
+      }
+    ]
+  },
+  "phases": [
+    {
+      "phase": "preflight",
+      "status": "done",
+      "started": "2026-12-21T11:00:02Z",
+      "ended": "2026-12-21T11:00:04Z",
+      "seconds": 2
+    },
+    {
+      "phase": "preflight",
+      "status": "done",
+      "started": "2026-12-21T11:00:38Z",
+      "ended": "2026-12-21T11:00:40Z",
+      "seconds": 2
+    },
+    {
+      "phase": "preflight",
+      "status": "done",
+      "started": "2026-12-21T11:00:46Z",
+      "ended": "2026-12-21T11:00:48Z",
+      "seconds": 2
+    }
+  ],
+  "run": {
+    "id": "1back00000000000",
+    "factory": "test factory",
+    "factoryDir": "/src/widget-factory",
+    "factoryDirty": false,
+    "task": "Fix the failing test",
+    "taskSource": "argument",
+    "worker": "foreman",
+    "mode": "report",
+    "modeSource": "--deliver",
+    "status": "succeeded",
+    "phase": "deliver",
+    "startedAt": "2026-12-21T11:00:00Z",
+    "endedAt": "2026-12-21T11:01:32Z",
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "costUsd": 0
+    },
+    "sessionId": "s2",
+    "resultSource": "result.json",
+    "bases": [
+      {
+        "repo": "acme/widget",
+        "dir": "widget",
+        "branch": "main",
+        "sha": "7e34d255ac973e391c627ce7fad5b455d4201353",
+        "work": "fctl/1back00-fix-the-failing-test"
+      }
+    ],
+    "delivery": {
+      "outcome": "reported",
+      "report": "Built it.",
+      "changed": false
+    },
+    "blueprint": true,
+    "stage": "build",
+    "factoryHash": "156790b70ca5b924f96cf16be3241c8286337138aa39edeec02d80ee984db8cf",
+    "stages": [
+      {
+        "attempt": 1,
+        "stage": "spec",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      },
+      {
+        "attempt": 2,
+        "stage": "build",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      }
+    ],
+    "deliveries": [
+      {
+        "stage": "build",
+        "attempt": 2,
+        "mode": "report",
+        "delivery": {
+          "outcome": "reported",
+          "report": "Built it.",
+          "changed": false
+        }
+      }
+    ],
+    "request": {
+      "deliver": "report",
+      "timeoutMs": 7200000
+    }
+  },
+  "scores": [],
+  "setupTail": null
+}

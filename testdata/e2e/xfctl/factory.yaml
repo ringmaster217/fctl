@@ -1,0 +1,69 @@
+# The x-fctl factory make e2e runs (testdata/e2e/README.md): a parallel scope
+# with one writer and one read-only reviewer, and a script gate that runs
+# npm test and routes back on failure by exit code.
+schemaVersion: "0.2.0"
+name: fctl-e2e-target xfctl
+codeForges:
+  - github
+repositories:
+  - owner: ringmaster217
+    name: fctl-e2e-target
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-5-5
+  runner: linux
+x-fctl:
+  delivery:
+    default: draft-pr
+  maxStageVisits: 3
+blueprint:
+  worker: foreman
+  start:
+    to: assess
+  stages:
+    # Inline on the foreman: the second visit resumes the first visit's
+    # session after the child runs in work have changed the code.
+    assess:
+      worker: foreman
+      prompt: >-
+        Read src/stats.js again, even if you read it before in this
+        conversation, and give as your whole summary the line of the function
+        mean that computes its result, exactly as it is in the file now. Do
+        not change any files.
+      x-fctl: {readOnly: true}
+      gates:
+        tests:
+          prompt: npm test must pass.
+          outputs: pass or fail
+          x-fctl:
+            script: npm test
+            timeout: 10m
+      to:
+        - stage: end
+          when: the tests pass
+          x-fctl: {exitCode: 0}
+        - stage: work
+          when: the tests fail
+          x-fctl: {exitCode: any}
+
+    work:
+      worker: builder
+      x-fctl: {parallel: true}
+      start:
+        to: fix
+      stages:
+        fix:
+          worker: builder
+          prompt: >-
+            Fix the failing test in this repository by fixing the code, not
+            the test. Change only what the fix needs.
+          to: review
+        review:
+          worker: reviewer
+          prompt: >-
+            Review src/stats.js for inputs its functions handle badly, such as
+            an empty list, and list what you find. Do not change any files.
+          x-fctl: {readOnly: true}
+          to: end
+      to: assess

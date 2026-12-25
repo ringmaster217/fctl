@@ -1,0 +1,11 @@
+{"v":1,"type":"run.started","run":"0bcdefghjkmnpqrs","seq":1,"time":"2026-12-21T11:00:00Z","data":{"factory":"widget factory","worker":"builder","mode":"local","modeSource":"--deliver","task":"Upgrade the build\nto Node 24"}}
+{"v":1,"type":"phase.started","run":"0bcdefghjkmnpqrs","seq":2,"time":"2026-12-21T11:00:03Z","data":{"phase":"preflight"}}
+{"v":1,"type":"phase.finished","run":"0bcdefghjkmnpqrs","seq":3,"time":"2026-12-21T11:00:06Z","data":{"phase":"preflight"}}
+{"v":1,"type":"phase.started","run":"0bcdefghjkmnpqrs","seq":4,"time":"2026-12-21T11:00:09Z","data":{"phase":"clone"}}
+{"v":1,"type":"phase.finished","run":"0bcdefghjkmnpqrs","seq":5,"time":"2026-12-21T11:00:12Z","data":{"phase":"clone"}}
+{"v":1,"type":"egress.started","run":"0bcdefghjkmnpqrs","seq":6,"time":"2026-12-21T11:00:15Z","data":{"stage":"","scope":"","attempt":0,"container":"agent","tag":"egress.jsonl","policy":"5c0ffee1d00d","allowed":["api.anthropic.com","github.com"],"source":"workers/builder/worker.md:3:1 (worker builder)","platform":["api.anthropic.com"]}}
+{"v":1,"type":"phase.started","run":"0bcdefghjkmnpqrs","seq":7,"time":"2026-12-21T11:00:18Z","data":{"phase":"setup"}}
+{"v":1,"type":"setup.output","run":"0bcdefghjkmnpqrs","seq":8,"time":"2026-12-21T11:00:21Z","data":{"index":0,"command":"npm ci","stream":"stderr","line":"npm ERR! missing lockfile"}}
+{"v":1,"type":"egress.denied","run":"0bcdefghjkmnpqrs","seq":9,"time":"2026-12-21T11:00:24Z","data":{"stage":"","scope":"","attempt":0,"container":"agent","tag":"egress.jsonl","host":"registry.npmjs.org","port":443,"rule":"not-listed","count":2}}
+{"v":1,"type":"phase.failed","run":"0bcdefghjkmnpqrs","seq":10,"time":"2026-12-21T11:00:27Z","data":{"phase":"setup","error":"setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org"}}
+{"v":1,"type":"run.finished","run":"0bcdefghjkmnpqrs","seq":11,"time":"2026-12-21T11:00:30Z","data":{"status":"failed","reason":"setup-failed","error":"setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org","usage":{"inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0,"costUsd":0}}}

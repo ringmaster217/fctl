@@ -1,0 +1,11 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_lint [label="lint\nscript stage: builder\nscript: scripts/lint.sh", shape=box, style="rounded,dashed"];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_lint;
+    s1_lint -> root_end;
+}

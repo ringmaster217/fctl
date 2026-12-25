@@ -1,0 +1,2 @@
+workers/foreman/worker.md:6:10: warning[network.mcp-host-not-allowed]: worker "foreman" has MCP server "tracker" at mcp.tracker.example, but its networkPolicy (set at workers/foreman/worker.md:3) does not allow that host
+  hint: add mcp.tracker.example to allowedHosts, or the session cannot reach the server; see fctl docs/network.md#mcp-servers

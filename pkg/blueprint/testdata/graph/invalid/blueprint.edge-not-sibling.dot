@@ -1,0 +1,21 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        subgraph cluster_s1_build {
+            label="build, driven by builder (child run)";
+            s1_build_start [label="start", shape=oval];
+            s2_code [label="code\ninline: builder", shape=box, style=rounded];
+            s1_build_missing1 [label="not in this scope: handoff", shape=box, style=dashed];
+            s1_build_end [label="end", shape=oval];
+        }
+        s3_handoff [label="handoff\ninline: foreman", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_build_start;
+    s1_build_end -> s3_handoff;
+    s3_handoff -> root_end;
+    s1_build_start -> s2_code;
+    s2_code -> s1_build_missing1;
+}

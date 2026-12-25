@@ -1,0 +1,1 @@
+One webhook per `authMode` (default token, token with a delivery-ID header, url-token, and the standard-webhooks and stripe signature schemes). Enabled webhooks warn, so the tree lists the warning in `extra-codes.txt`; `url` is disabled.

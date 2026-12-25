@@ -1,0 +1,593 @@
+{
+  "artifacts": [
+    {
+      "name": "002-spec.transcript.jsonl",
+      "size": 94
+    },
+    {
+      "name": "score-1-outcome-task.transcript.jsonl",
+      "size": 58
+    },
+    {
+      "name": "score-2-outcome-task.transcript.jsonl",
+      "size": 58
+    }
+  ],
+  "passes": [
+    {
+      "id": 1,
+      "runId": "1readme000000000",
+      "n": 1,
+      "trigger": "fctl score",
+      "factoryHash": "94cc468ebbc6d9c1fc7606dbdcbfa9c01f5f98737adc5cd30f1e1ae30662c779",
+      "status": "done",
+      "startedAt": "2026-12-23T09:00:00Z",
+      "endedAt": "2026-12-23T09:00:00Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.010000000000000002
+      }
+    },
+    {
+      "id": 2,
+      "runId": "1readme000000000",
+      "n": 2,
+      "trigger": "fctl score",
+      "factoryHash": "94cc468ebbc6d9c1fc7606dbdcbfa9c01f5f98737adc5cd30f1e1ae30662c779",
+      "status": "done",
+      "startedAt": "2026-12-23T09:00:00Z",
+      "endedAt": "2026-12-23T09:00:00Z",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.002
+      }
+    }
+  ],
+  "path": {
+    "stages": [
+      {
+        "attempt": 1,
+        "stage": "triage",
+        "scope": "",
+        "kind": "child",
+        "worker": "task-worker",
+        "visit": 1,
+        "status": "finished",
+        "summary": "Needs a spec: the schema changes.",
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        },
+        "turns": 4,
+        "seconds": 60,
+        "route": {
+          "target": "spec",
+          "reason": "scripted",
+          "model": "fake",
+          "usage": {
+            "inputTokens": 900,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0012
+          }
+        }
+      },
+      {
+        "attempt": 2,
+        "stage": "spec",
+        "scope": "",
+        "kind": "child",
+        "worker": "task-worker",
+        "visit": 1,
+        "status": "finished",
+        "summary": "Spec v1: nullable column.",
+        "changed": true,
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        },
+        "turns": 4,
+        "seconds": 60,
+        "deliveries": [
+          {
+            "mode": "draft-pr",
+            "outcome": "opened",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "name": "schema_signoff",
+            "opens": true,
+            "reason": "scripted",
+            "model": "fake",
+            "usage": {
+              "inputTokens": 900,
+              "outputTokens": 30,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "costUsd": 0.0012
+            },
+            "question": "Review the spec and confirm whether the schema or API change is approved.",
+            "answer": "revise: make created_by non-null",
+            "source": "terminal"
+          }
+        ],
+        "route": {
+          "target": "spec",
+          "reason": "scripted",
+          "model": "fake",
+          "usage": {
+            "inputTokens": 900,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0012
+          }
+        }
+      },
+      {
+        "attempt": 3,
+        "stage": "spec",
+        "scope": "",
+        "kind": "child",
+        "worker": "task-worker",
+        "visit": 2,
+        "status": "finished",
+        "summary": "Spec v2: non-null column.",
+        "changed": true,
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        },
+        "turns": 4,
+        "seconds": 60,
+        "deliveries": [
+          {
+            "mode": "draft-pr",
+            "outcome": "pushed",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ]
+          }
+        ],
+        "gates": [
+          {
+            "name": "schema_signoff",
+            "opens": true,
+            "reason": "scripted",
+            "model": "fake",
+            "usage": {
+              "inputTokens": 900,
+              "outputTokens": 30,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0,
+              "costUsd": 0.0012
+            },
+            "question": "Review the spec and confirm whether the schema or API change is approved.",
+            "answer": "approved",
+            "source": "terminal"
+          }
+        ],
+        "route": {
+          "target": "implement",
+          "reason": "scripted",
+          "model": "fake",
+          "usage": {
+            "inputTokens": 900,
+            "outputTokens": 30,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "costUsd": 0.0012
+          }
+        }
+      },
+      {
+        "attempt": 4,
+        "stage": "implement",
+        "scope": "",
+        "kind": "child",
+        "worker": "task-worker",
+        "visit": 1,
+        "status": "finished",
+        "summary": "Implemented; tests pass.",
+        "changed": true,
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        },
+        "turns": 4,
+        "seconds": 60,
+        "deliveries": [
+          {
+            "mode": "draft-pr",
+            "outcome": "pushed",
+            "prs": [
+              "https://github.com/acme/widget/pull/1"
+            ]
+          }
+        ]
+      },
+      {
+        "attempt": 5,
+        "stage": "handoff",
+        "scope": "",
+        "kind": "inline",
+        "worker": "foreman",
+        "visit": 1,
+        "status": "finished",
+        "summary": "Done: see the PR.",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "seconds": 60
+      }
+    ]
+  },
+  "phases": [
+    {
+      "phase": "preflight",
+      "status": "done",
+      "started": "2026-12-21T11:00:02Z",
+      "ended": "2026-12-21T11:00:04Z",
+      "seconds": 2
+    }
+  ],
+  "run": {
+    "id": "1readme000000000",
+    "factory": "test factory",
+    "factoryDir": "/src/widget-factory",
+    "factoryDirty": false,
+    "task": "Track who created each order.",
+    "taskSource": "argument",
+    "worker": "foreman",
+    "mode": "draft-pr",
+    "modeSource": "default",
+    "status": "succeeded",
+    "phase": "commit",
+    "startedAt": "2026-12-21T11:00:00Z",
+    "endedAt": "2026-12-21T11:02:44Z",
+    "usage": {
+      "inputTokens": 52500,
+      "outputTokens": 6150,
+      "cacheReadTokens": 160000,
+      "cacheWriteTokens": 0,
+      "costUsd": 0.256
+    },
+    "sessionId": "f1",
+    "resultSource": "result.json",
+    "bases": [
+      {
+        "repo": "acme/widget",
+        "dir": "widget",
+        "branch": "main",
+        "sha": "cee422f38da11ae9f625db5c0bdd147326c37a61",
+        "work": "fctl/1readme-track-who-created-each-order"
+      }
+    ],
+    "delivery": {
+      "outcome": "pushed",
+      "prs": [
+        "https://github.com/acme/widget/pull/1"
+      ],
+      "branches": [
+        "acme/widget:fctl/1readme-track-who-created-each-order"
+      ],
+      "changed": true
+    },
+    "blueprint": true,
+    "stage": "handoff",
+    "factoryHash": "b477161a3ace0ce2ce771aed2eb69e4a14104808dac50764adccb70c936f8796",
+    "stages": [
+      {
+        "attempt": 1,
+        "stage": "triage",
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        }
+      },
+      {
+        "attempt": 2,
+        "stage": "spec",
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        }
+      },
+      {
+        "attempt": 3,
+        "stage": "spec",
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        }
+      },
+      {
+        "attempt": 4,
+        "stage": "implement",
+        "usage": {
+          "inputTokens": 12000,
+          "outputTokens": 1500,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0625
+        }
+      },
+      {
+        "attempt": 5,
+        "stage": "handoff",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      }
+    ],
+    "deliveries": [
+      {
+        "stage": "spec",
+        "attempt": 2,
+        "mode": "draft-pr",
+        "delivery": {
+          "outcome": "opened",
+          "prs": [
+            "https://github.com/acme/widget/pull/1"
+          ],
+          "branches": [
+            "acme/widget:fctl/1readme-track-who-created-each-order"
+          ],
+          "changed": true
+        }
+      },
+      {
+        "stage": "spec",
+        "attempt": 3,
+        "mode": "draft-pr",
+        "delivery": {
+          "outcome": "pushed",
+          "prs": [
+            "https://github.com/acme/widget/pull/1"
+          ],
+          "branches": [
+            "acme/widget:fctl/1readme-track-who-created-each-order"
+          ],
+          "changed": true
+        }
+      },
+      {
+        "stage": "implement",
+        "attempt": 4,
+        "mode": "draft-pr",
+        "delivery": {
+          "outcome": "pushed",
+          "prs": [
+            "https://github.com/acme/widget/pull/1"
+          ],
+          "branches": [
+            "acme/widget:fctl/1readme-track-who-created-each-order"
+          ],
+          "changed": true
+        }
+      }
+    ],
+    "request": {
+      "timeoutMs": 7200000
+    }
+  },
+  "scores": [
+    {
+      "id": 1,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Spec quality",
+      "scorerSlug": "spec",
+      "target": "stages",
+      "stage": "spec",
+      "attempt": 2,
+      "worker": "task-worker",
+      "score": 0,
+      "passed": false,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0
+      },
+      "skip": "sampled out",
+      "sampledOut": true,
+      "createdAt": "2026-12-23T09:00:00Z"
+    },
+    {
+      "id": 2,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Worker care",
+      "scorerSlug": "care",
+      "target": "workers",
+      "stage": "triage",
+      "attempt": 1,
+      "worker": "task-worker",
+      "judge": "classification",
+      "label": "good",
+      "score": 1,
+      "passed": true,
+      "reason": "careful",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.002
+      },
+      "createdAt": "2026-12-23T09:00:00Z"
+    },
+    {
+      "id": 3,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Worker care",
+      "scorerSlug": "care",
+      "target": "workers",
+      "stage": "spec",
+      "attempt": 2,
+      "worker": "task-worker",
+      "judge": "classification",
+      "label": "bad",
+      "score": 0,
+      "passed": false,
+      "reason": "skipped the tests",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.002
+      },
+      "createdAt": "2026-12-23T09:00:00Z"
+    },
+    {
+      "id": 4,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Worker care",
+      "scorerSlug": "care",
+      "target": "workers",
+      "stage": "spec",
+      "attempt": 3,
+      "worker": "task-worker",
+      "judge": "classification",
+      "label": "bad",
+      "score": 0,
+      "passed": false,
+      "reason": "skipped the tests",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.002
+      },
+      "createdAt": "2026-12-23T09:00:00Z"
+    },
+    {
+      "id": 5,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Worker care",
+      "scorerSlug": "care",
+      "target": "workers",
+      "stage": "implement",
+      "attempt": 4,
+      "worker": "task-worker",
+      "judge": "classification",
+      "label": "bad",
+      "score": 0,
+      "passed": false,
+      "reason": "skipped the tests",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.002
+      },
+      "createdAt": "2026-12-23T09:00:00Z"
+    },
+    {
+      "id": 6,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Outcome",
+      "scorerSlug": "outcome",
+      "target": "task",
+      "judge": "sandboxed",
+      "label": "good",
+      "score": 1,
+      "passed": true,
+      "reason": "scripted",
+      "model": "claude-sonnet-5-5",
+      "modelSource": "foreman",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.001
+      },
+      "createdAt": "2026-12-23T09:00:00Z"
+    },
+    {
+      "id": 7,
+      "passId": 1,
+      "runId": "1readme000000000",
+      "scorer": "Spec quality",
+      "scorerSlug": "spec",
+      "target": "stages",
+      "stage": "spec",
+      "attempt": 3,
+      "worker": "task-worker",
+      "judge": "classification",
+      "label": "good",
+      "score": 1,
+      "passed": true,
+      "reason": "scripted",
+      "model": "claude-sonnet-5-5",
+      "modelSource": "foreman",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "costUsd": 0.001
+      },
+      "createdAt": "2026-12-23T09:00:00Z"
+    }
+  ],
+  "setupTail": null
+}

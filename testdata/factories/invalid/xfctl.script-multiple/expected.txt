@@ -1,0 +1,2 @@
+factory.yaml:26:20: error[xfctl.script-multiple]: stage "implement" has 2 scripts (gate "unit" of stage "implement" and gate "e2e" of stage "implement"); its edges can route on the exit code of only one
+  hint: combine the checks into one script, or move one of them to a script stage of its own

@@ -1,0 +1,2 @@
+workers/builder/worker.md:2:1: error[worker.spawnable-with-blueprint]: spawnableBy cannot be used because factory.yaml defines a blueprint, which decides which workers may spawn which
+  hint: remove spawnableBy from this worker

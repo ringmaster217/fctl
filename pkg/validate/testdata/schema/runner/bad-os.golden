@@ -1,0 +1,1 @@
+runner/bad-os.yaml:2:7: error[schema.invalid-value]: platform.os must be one of "linux", "macos" or "windows", not "ubuntu"

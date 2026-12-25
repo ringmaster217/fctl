@@ -1,0 +1,2 @@
+factory.yaml:25:19: error[blueprint.foreman-nested]: worker "foreman" drives the root scope, so it cannot run stage "review" inside nested scope "build"
+  hint: staff stage "review" with another worker, or move it to the root scope

@@ -1,0 +1,109 @@
+{
+  "artifacts": [
+    {
+      "name": "setup.log",
+      "size": 27
+    },
+    {
+      "name": "transcript.jsonl",
+      "size": 73
+    }
+  ],
+  "passes": [],
+  "phases": [
+    {
+      "phase": "preflight",
+      "status": "done",
+      "started": "2026-12-21T10:00:03Z",
+      "ended": "2026-12-21T10:00:06Z",
+      "seconds": 3
+    },
+    {
+      "phase": "clone",
+      "status": "done",
+      "started": "2026-12-21T10:00:09Z",
+      "ended": "2026-12-21T10:00:12Z",
+      "seconds": 3,
+      "note": "1 repository"
+    },
+    {
+      "phase": "setup",
+      "status": "done",
+      "started": "2026-12-21T10:00:15Z",
+      "ended": "2026-12-21T10:00:21Z",
+      "seconds": 6,
+      "note": "1 command"
+    },
+    {
+      "phase": "agent",
+      "status": "done",
+      "started": "2026-12-21T10:00:24Z",
+      "ended": "2026-12-21T10:00:42Z",
+      "seconds": 18
+    },
+    {
+      "phase": "commit",
+      "status": "done",
+      "started": "2026-12-21T10:00:45Z",
+      "ended": "2026-12-21T10:00:48Z",
+      "seconds": 3,
+      "note": "1 of 1 repository changed"
+    },
+    {
+      "phase": "deliver",
+      "status": "done",
+      "started": "2026-12-21T10:00:51Z",
+      "ended": "2026-12-21T10:00:57Z",
+      "seconds": 6,
+      "note": "opened"
+    }
+  ],
+  "run": {
+    "id": "0abcdefghjkmnpqr",
+    "factory": "widget factory",
+    "factoryDir": "/src/widget-factory",
+    "factoryCommit": "3dcf3b2a91c04e7f8d2b",
+    "factoryDirty": true,
+    "task": "Fix the failing test",
+    "taskSource": "argument",
+    "worker": "foreman",
+    "mode": "draft-pr",
+    "modeSource": "default",
+    "status": "succeeded",
+    "phase": "deliver",
+    "startedAt": "2026-12-21T10:00:00Z",
+    "endedAt": "2026-12-21T10:01:23Z",
+    "usage": {
+      "inputTokens": 1200,
+      "outputTokens": 340,
+      "cacheReadTokens": 9000,
+      "cacheWriteTokens": 0,
+      "costUsd": 0.0412
+    },
+    "turns": 3,
+    "sessionId": "5d1c0a8e-2f4b-4c1e-9a77-0e6b1f2d3c4a",
+    "resultSource": "result.json",
+    "bases": [
+      {
+        "repo": "acme/widget",
+        "dir": "widget",
+        "branch": "main",
+        "sha": "9f8e7d6c5b4a",
+        "work": "fctl/0abcdef"
+      }
+    ],
+    "delivery": {
+      "outcome": "opened",
+      "prs": [
+        "https://github.com/acme/widget/pull/7"
+      ],
+      "report": "Updated the stale fixture.",
+      "changed": true
+    }
+  },
+  "scores": [],
+  "setupTail": [
+    "$ npm ci",
+    "added 12 packages"
+  ]
+}

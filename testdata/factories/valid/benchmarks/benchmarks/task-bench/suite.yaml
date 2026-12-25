@@ -1,0 +1,3 @@
+name: Task bench
+description: Replays whole tasks end to end.
+scopeMode: task

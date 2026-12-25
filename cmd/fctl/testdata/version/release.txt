@@ -1,0 +1,8 @@
+fctl          v1.0.0-rc.1
+commit        0a5393b661aeef219492e5d27887bfe69423c735
+built         2026-12-24T09:00:00Z
+go            go1.27.5 <platform>
+claude code   <claude-code>
+helper image  <helper-image>
+egress image  none pinned in this build (network policies need FCTL_EGRESS_IMAGE)
+spec          0.2.0

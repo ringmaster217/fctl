@@ -1,0 +1,728 @@
+{
+  "workers": [
+    {
+      "name": "builder",
+      "path": "workers/builder/worker.md",
+      "role": "custom",
+      "config": {
+        "harness": {
+          "type": {
+            "state": "set",
+            "value": "codex",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 3,
+              "column": 3,
+              "pointer": "/harness/type"
+            }
+          },
+          "model": {
+            "state": "set",
+            "value": "claude-sonnet-4-5",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 34,
+              "column": 3,
+              "pointer": "/workerDefaults/model",
+              "shorthand": true
+            }
+          },
+          "reasoningLevel": {
+            "state": "cleared",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 4,
+              "column": 3,
+              "pointer": "/harness/reasoningLevel"
+            }
+          },
+          "auth": {
+            "state": "set",
+            "value": {
+              "source": "environment"
+            },
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 5,
+              "column": 3,
+              "pointer": "/harness/auth"
+            }
+          }
+        },
+        "runner": {
+          "state": "set",
+          "value": "windows",
+          "source": {
+            "level": "worker",
+            "file": "workers/builder/worker.md",
+            "line": 9,
+            "column": 1,
+            "pointer": "/runner"
+          }
+        },
+        "secrets": {
+          "state": "set",
+          "value": [
+            "A"
+          ],
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 36,
+            "column": 3,
+            "pointer": "/workerDefaults/secrets"
+          }
+        },
+        "mcpServers": {
+          "state": "cleared",
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 37,
+            "column": 3,
+            "pointer": "/workerDefaults/mcpServers"
+          }
+        },
+        "networkPolicy": {
+          "state": "set",
+          "value": {},
+          "source": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 32,
+            "column": 1,
+            "pointer": "/networkPolicy"
+          }
+        },
+        "hooks": {
+          "state": "cleared",
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 38,
+            "column": 3,
+            "pointer": "/workerDefaults/hooks"
+          }
+        },
+        "factoryHooks": {
+          "state": "set",
+          "value": [
+            {
+              "format": "cursor",
+              "path": "/etc/hooks",
+              "strict": false,
+              "onAsk": "deny",
+              "allowDeferred": false
+            },
+            {
+              "format": "cursor",
+              "path": ".cursor",
+              "repository": {
+                "owner": "acme",
+                "name": "app",
+                "codeForge": "github"
+              },
+              "strict": true,
+              "onAsk": "fail_run",
+              "allowDeferred": true
+            }
+          ],
+          "source": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 18,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "requiredRepos": [],
+        "repositories": [
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "github",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 6,
+              "column": 5,
+              "pointer": "/repositories/0"
+            }
+          },
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "gitlab",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 9,
+              "column": 5,
+              "pointer": "/repositories/1"
+            }
+          }
+        ],
+        "skills": []
+      }
+    },
+    {
+      "name": "foreman",
+      "path": "workers/foreman/worker.md",
+      "role": "foreman",
+      "config": {
+        "harness": {
+          "type": {
+            "state": "set",
+            "value": "claude-code",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 34,
+              "column": 3,
+              "pointer": "/workerDefaults/model",
+              "shorthand": true
+            }
+          },
+          "model": {
+            "state": "set",
+            "value": "claude-opus-4-1",
+            "source": {
+              "level": "worker",
+              "file": "workers/foreman/worker.md",
+              "line": 6,
+              "column": 3,
+              "pointer": "/harness/model"
+            }
+          },
+          "reasoningLevel": {
+            "state": "unset"
+          },
+          "auth": {
+            "state": "unset"
+          }
+        },
+        "runner": {
+          "state": "unset"
+        },
+        "secrets": {
+          "state": "set",
+          "value": [
+            "A"
+          ],
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 36,
+            "column": 3,
+            "pointer": "/workerDefaults/secrets"
+          }
+        },
+        "mcpServers": {
+          "state": "cleared",
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 37,
+            "column": 3,
+            "pointer": "/workerDefaults/mcpServers"
+          }
+        },
+        "networkPolicy": {
+          "state": "set",
+          "value": {
+            "allowedHosts": [
+              "api.github.com"
+            ],
+            "deniedHosts": [
+              "example.com"
+            ]
+          },
+          "source": {
+            "level": "worker",
+            "file": "workers/foreman/worker.md",
+            "line": 7,
+            "column": 1,
+            "pointer": "/networkPolicy"
+          }
+        },
+        "hooks": {
+          "state": "set",
+          "value": [
+            {
+              "format": "cursor",
+              "path": "/opt/hooks",
+              "strict": false,
+              "onAsk": "deny",
+              "allowDeferred": false
+            }
+          ],
+          "source": {
+            "level": "worker",
+            "file": "workers/foreman/worker.md",
+            "line": 11,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "factoryHooks": {
+          "state": "set",
+          "value": [
+            {
+              "format": "cursor",
+              "path": "/etc/hooks",
+              "strict": false,
+              "onAsk": "deny",
+              "allowDeferred": false
+            },
+            {
+              "format": "cursor",
+              "path": ".cursor",
+              "repository": {
+                "owner": "acme",
+                "name": "app",
+                "codeForge": "github"
+              },
+              "strict": true,
+              "onAsk": "fail_run",
+              "allowDeferred": true
+            }
+          ],
+          "source": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 18,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "requiredRepos": [],
+        "repositories": [
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "github",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 6,
+              "column": 5,
+              "pointer": "/repositories/0"
+            }
+          },
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "gitlab",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 9,
+              "column": 5,
+              "pointer": "/repositories/1"
+            }
+          }
+        ],
+        "skills": []
+      }
+    },
+    {
+      "name": "reviewer",
+      "path": "workers/reviewer/worker.md",
+      "role": "custom",
+      "extends": "warp/core/task-worker@^1",
+      "config": {
+        "harness": {
+          "type": {
+            "state": "set",
+            "value": "claude-code",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 34,
+              "column": 3,
+              "pointer": "/workerDefaults/model",
+              "shorthand": true
+            }
+          },
+          "model": {
+            "state": "set",
+            "value": "claude-sonnet-4-5",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 34,
+              "column": 3,
+              "pointer": "/workerDefaults/model",
+              "shorthand": true
+            }
+          },
+          "reasoningLevel": {
+            "state": "unset"
+          },
+          "auth": {
+            "state": "unset"
+          }
+        },
+        "runner": {
+          "state": "unset"
+        },
+        "secrets": {
+          "state": "set",
+          "value": [
+            "A"
+          ],
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 36,
+            "column": 3,
+            "pointer": "/workerDefaults/secrets"
+          }
+        },
+        "mcpServers": {
+          "state": "cleared",
+          "source": {
+            "level": "workerDefaults",
+            "file": "factory.yaml",
+            "line": 37,
+            "column": 3,
+            "pointer": "/workerDefaults/mcpServers"
+          }
+        },
+        "networkPolicy": {
+          "state": "set",
+          "value": {},
+          "source": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 32,
+            "column": 1,
+            "pointer": "/networkPolicy"
+          }
+        },
+        "hooks": {
+          "state": "cleared",
+          "source": {
+            "level": "worker",
+            "file": "workers/reviewer/worker.md",
+            "line": 10,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "factoryHooks": {
+          "state": "set",
+          "value": [
+            {
+              "format": "cursor",
+              "path": "/etc/hooks",
+              "strict": false,
+              "onAsk": "deny",
+              "allowDeferred": false
+            },
+            {
+              "format": "cursor",
+              "path": ".cursor",
+              "repository": {
+                "owner": "acme",
+                "name": "app",
+                "codeForge": "github"
+              },
+              "strict": true,
+              "onAsk": "fail_run",
+              "allowDeferred": true
+            }
+          ],
+          "source": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 18,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "requiredRepos": [
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "gitlab",
+            "source": {
+              "level": "worker",
+              "file": "workers/reviewer/worker.md",
+              "line": 12,
+              "column": 5,
+              "pointer": "/requiredRepos/0"
+            }
+          }
+        ],
+        "repositories": [
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "github",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 6,
+              "column": 5,
+              "pointer": "/repositories/0"
+            }
+          },
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "gitlab",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 9,
+              "column": 5,
+              "pointer": "/repositories/1"
+            },
+            "requiredBy": [
+              {
+                "level": "worker",
+                "file": "workers/reviewer/worker.md",
+                "line": 12,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            ]
+          }
+        ],
+        "skills": []
+      }
+    }
+  ],
+  "automations": [
+    {
+      "name": "defaults",
+      "path": "automations/defaults/automation.md",
+      "enabled": true,
+      "target": {
+        "kind": "worker",
+        "name": "foreman",
+        "source": {
+          "level": "default",
+          "file": "workers/foreman/worker.md",
+          "line": 2,
+          "column": 1,
+          "pointer": "/workerRole"
+        }
+      },
+      "config": {
+        "harness": {
+          "type": {
+            "state": "set",
+            "value": "claude-code",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 34,
+              "column": 3,
+              "pointer": "/workerDefaults/model",
+              "shorthand": true
+            }
+          },
+          "model": {
+            "state": "set",
+            "value": "claude-opus-4-1",
+            "source": {
+              "level": "worker",
+              "file": "workers/foreman/worker.md",
+              "line": 6,
+              "column": 3,
+              "pointer": "/harness/model"
+            }
+          },
+          "reasoningLevel": {
+            "state": "unset"
+          },
+          "auth": {
+            "state": "unset"
+          }
+        },
+        "runner": {
+          "state": "unset"
+        },
+        "secrets": {
+          "state": "cleared",
+          "source": {
+            "level": "automation",
+            "file": "automations/defaults/automation.md",
+            "line": 4,
+            "column": 1,
+            "pointer": "/secrets"
+          }
+        },
+        "mcpServers": {
+          "state": "cleared",
+          "source": {
+            "level": "automation",
+            "file": "automations/defaults/automation.md",
+            "line": 5,
+            "column": 1,
+            "pointer": "/mcpServers"
+          }
+        },
+        "networkPolicy": {
+          "state": "set",
+          "value": {
+            "allowedHosts": [
+              "api.github.com"
+            ],
+            "deniedHosts": [
+              "example.com"
+            ]
+          },
+          "source": {
+            "level": "worker",
+            "file": "workers/foreman/worker.md",
+            "line": 7,
+            "column": 1,
+            "pointer": "/networkPolicy"
+          }
+        },
+        "hooks": {
+          "state": "set",
+          "value": [
+            {
+              "format": "cursor",
+              "path": "/opt/hooks",
+              "strict": false,
+              "onAsk": "deny",
+              "allowDeferred": false
+            }
+          ],
+          "source": {
+            "level": "worker",
+            "file": "workers/foreman/worker.md",
+            "line": 11,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "factoryHooks": {
+          "state": "set",
+          "value": [
+            {
+              "format": "cursor",
+              "path": "/etc/hooks",
+              "strict": false,
+              "onAsk": "deny",
+              "allowDeferred": false
+            },
+            {
+              "format": "cursor",
+              "path": ".cursor",
+              "repository": {
+                "owner": "acme",
+                "name": "app",
+                "codeForge": "github"
+              },
+              "strict": true,
+              "onAsk": "fail_run",
+              "allowDeferred": true
+            }
+          ],
+          "source": {
+            "level": "factory",
+            "file": "factory.yaml",
+            "line": 18,
+            "column": 1,
+            "pointer": "/hooks"
+          }
+        },
+        "requiredRepos": [],
+        "repositories": [
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "github",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 6,
+              "column": 5,
+              "pointer": "/repositories/0"
+            }
+          },
+          {
+            "owner": "acme",
+            "name": "app",
+            "codeForge": "gitlab",
+            "deferred": false,
+            "declared": {
+              "level": "factory",
+              "file": "factory.yaml",
+              "line": 9,
+              "column": 5,
+              "pointer": "/repositories/1"
+            }
+          }
+        ],
+        "skills": []
+      }
+    }
+  ],
+  "scorers": [
+    {
+      "slug": "task",
+      "name": "Task",
+      "path": "scorers/task/scorer.md",
+      "config": {
+        "model": {
+          "state": "unset"
+        },
+        "runner": {
+          "state": "set",
+          "value": "mac",
+          "source": {
+            "level": "scorer",
+            "file": "scorers/task/scorer.md",
+            "line": 13,
+            "column": 1,
+            "pointer": "/runner"
+          }
+        },
+        "secrets": {
+          "state": "cleared",
+          "source": {
+            "level": "scorer",
+            "file": "scorers/task/scorer.md",
+            "line": 14,
+            "column": 1,
+            "pointer": "/secrets"
+          }
+        },
+        "mcpServers": {
+          "state": "set",
+          "value": [
+            {
+              "name": "docs",
+              "url": "https://docs.example.com/mcp"
+            }
+          ],
+          "source": {
+            "level": "scorer",
+            "file": "scorers/task/scorer.md",
+            "line": 15,
+            "column": 1,
+            "pointer": "/mcpServers"
+          }
+        }
+      }
+    }
+  ]
+}

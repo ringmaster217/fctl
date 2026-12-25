@@ -1,0 +1,13 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_implement[["implement<br/>child run: builder"]]
+        s2_review[["review<br/>child run: reviewer"]]
+        s3_handoff("handoff<br/>inline: foreman")
+        root_end(["end"])
+    end
+    root_start --> s1_implement
+    s1_implement --> s2_review
+    s2_review -->|"(1) The reviewer asked for changes."| s1_implement
+    s2_review -->|"(2) The pull request is approved."| s3_handoff
+    s3_handoff --> root_end

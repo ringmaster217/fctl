@@ -1,0 +1,4 @@
+scorers/correctness/scorer.md:2:1: error[policy.scorer-name-reserved]: scorer "Criteria" (scorers/correctness) uses the name of fctl's built-in correctness scorer, which judges every benchmark trial; this is valid Open Factory Spec but not supported by fctl v1, which keeps the two sets of scores apart by name
+  hint: rename the scorer and its directory, for example to criteria; see fctl docs/v1-support.md#the-correctness-scorer
+scorers/judge/scorer.md:2:7: error[policy.scorer-name-reserved]: scorer "Correctness" (scorers/judge) uses the name of fctl's built-in correctness scorer, which judges every benchmark trial; this is valid Open Factory Spec but not supported by fctl v1, which keeps the two sets of scores apart by name
+  hint: rename the scorer and its directory, for example to criteria; see fctl docs/v1-support.md#the-correctness-scorer

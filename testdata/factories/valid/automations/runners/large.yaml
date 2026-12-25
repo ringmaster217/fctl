@@ -1,0 +1,6 @@
+platform:
+  linux:
+    dockerImage: ubuntu:24.04
+instanceShape:
+  vcpus: 16
+  memoryGb: 64

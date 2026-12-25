@@ -1,0 +1,75 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: builder
+      prompt: Implement the spec.
+      gates:
+        risky:
+          prompt: Approve a risky change.
+          outputs: approve or reject
+          when: the change touches the auth code
+        tests:
+          prompt: The unit tests must pass.
+          outputs: pass or fail
+          x-fctl:
+            script: {file: scripts/test.sh}
+            timeout: 20m
+      to:
+        - stage: lint
+          when: the tests pass
+          x-fctl: {exitCode: 0}
+        - stage: implement
+          when: the tests fail
+          x-fctl: {exitCode: any}
+    lint:
+      worker: builder
+      prompt: Run make lint and say whether it passed.
+      x-fctl: {script: make lint}
+      to:
+        - stage: review
+          when: lint passes
+          x-fctl: {exitCode: 0}
+        - stage: implement
+          when: lint fails
+          x-fctl: {exitCode: any}
+    review:
+      worker: reviewer
+      prompt: Review the change.
+      to: verify
+    verify:
+      worker: reviewer
+      start:
+        to: smoke
+      stages:
+        smoke:
+          worker: builder
+          prompt: Run the smoke test and report the result.
+          x-fctl: {script: {file: ./scripts/smoke.sh}, timeout: 90s}
+          to: end
+      gates:
+        e2e:
+          prompt: The end-to-end tests pass.
+          outputs: pass or fail
+          x-fctl: {script: make e2e}
+      to:
+        - stage: end
+          when: they pass
+          x-fctl: {exitCode: 0}
+        - stage: implement
+          when: they fail with a real failure
+          x-fctl: {exitCode: [1, 2]}
+        - stage: verify
+          when: the infrastructure flaked
+          x-fctl: {exitCode: any}

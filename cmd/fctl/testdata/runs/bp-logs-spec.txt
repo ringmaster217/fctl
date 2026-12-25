@@ -1,0 +1,19 @@
+11:01:10  stage spec started (child run, worker task-worker, visit 2)
+11:01:12  [spec] clone: started
+11:01:14  [spec] clone: done (1 repository)
+11:01:16  [spec] setup: started
+11:01:18  [spec] setup 1 | installing
+11:01:20  [spec] setup: done (1 command)
+11:01:22  [spec] agent: started
+11:01:24  [spec] result (result.json): Spec v2: non-null column.
+11:01:26  [spec] agent: done
+11:01:28  [spec] commit: started
+11:01:30  [spec] commit: done (1 of 1 repository changed)
+11:01:32  stage spec finished: Spec v2: non-null column. [code changed]
+11:01:34  [spec] deliver: started
+11:01:36  [spec] delivery: pushed https://github.com/acme/widget/pull/1
+11:01:38  [spec] deliver: done (pushed)
+11:01:40  gate schema_signoff of spec opens: scripted
+11:01:42  gate schema_signoff of spec waits for an answer: Review the spec and confirm whether the schema or API change is approved.
+11:01:44  gate schema_signoff of spec answered (terminal): approved
+11:01:46  route spec → implement: scripted

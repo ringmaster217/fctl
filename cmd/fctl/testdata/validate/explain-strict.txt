@@ -1,0 +1,7 @@
+automations/nightly/automation.md:14:1: warning[policy.automation-will-not-fire]: automation "nightly" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
+  hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
+webhooks/sentry.yaml:1:1: warning[policy.webhook-will-not-fire]: webhook "sentry" is valid Open Factory Spec but will not receive deliveries in fctl v1: v1 runs no webhook server
+  hint: set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
+
+invalid: 0 errors, 2 warnings in 11 files (--strict: warnings fail validation)
+explain: skipped because validation failed

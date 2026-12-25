@@ -1,0 +1,4 @@
+workers/builder/worker.md:5:5: error[policy.secret-name-not-env]: worker "builder" uses secret "sentry-dsn", which is valid Open Factory Spec but not supported by fctl v1: fctl v1 injects each secret as an environment variable of the same name, so names must match ^[A-Za-z_][A-Za-z0-9_]*$
+  hint: rename the secret to letters, digits and underscores, not starting with a digit (such as SENTRY_DSN); see fctl docs/v1-support.md#secret-names
+workers/builder/worker.md:9:17: error[policy.secret-name-not-env]: worker "builder"'s harness.auth uses secret "claude.token", which is valid Open Factory Spec but not supported by fctl v1: fctl v1 injects each secret as an environment variable of the same name, so names must match ^[A-Za-z_][A-Za-z0-9_]*$
+  hint: rename the secret to letters, digits and underscores, not starting with a digit (such as CLAUDE_TOKEN); see fctl docs/v1-support.md#secret-names

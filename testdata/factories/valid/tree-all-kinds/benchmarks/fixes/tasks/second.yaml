@@ -1,1 +1,3 @@
 title: Second
+prompt: Fix the second bug.
+successCriteria: The second test passes.

@@ -1,0 +1,70 @@
+{
+  "checks": [
+    {
+      "name": "Docker daemon",
+      "ok": true,
+      "detail": "reachable (Ubuntu 24.04.1 LTS)"
+    },
+    {
+      "name": "Docker version",
+      "ok": true,
+      "detail": "29.1.2 (Docker Engine - Community) on linux/x86_64"
+    },
+    {
+      "name": "resource limits",
+      "ok": true,
+      "detail": "CPU and memory limits are enforced (cgroup v2)"
+    },
+    {
+      "name": "helper image",
+      "ok": false,
+      "detail": "pulling image docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5: manifest unknown",
+      "hint": "fctl pins this image by digest on Docker Hub, so it exists: check that Docker can reach docker.io (a registry mirror or proxy may be in the way).",
+      "docs": "docs/troubleshooting.md#image-not-found"
+    },
+    {
+      "name": "volumes and containers",
+      "ok": true,
+      "detail": "skipped: no helper image to run",
+      "skipped": true
+    },
+    {
+      "name": "disk space",
+      "ok": true,
+      "detail": "skipped: no helper image to run",
+      "skipped": true
+    },
+    {
+      "name": "Claude Code tools",
+      "ok": true,
+      "detail": "Claude Code 2.1.353 is installed"
+    },
+    {
+      "name": "egress image",
+      "ok": true,
+      "detail": "present (sha256:5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d1234)"
+    },
+    {
+      "name": "git identity",
+      "ok": true,
+      "detail": "Ada Lovelace \u003cada@example.com\u003e"
+    },
+    {
+      "name": "Claude Code token",
+      "ok": true,
+      "detail": "signed in (fctl auth login (file <state>/secrets.yaml))"
+    },
+    {
+      "name": "GitHub acme/widget",
+      "ok": true,
+      "detail": "read and push"
+    },
+    {
+      "name": "factory",
+      "ok": true,
+      "detail": "<factory>: valid"
+    }
+  ],
+  "factory": "<factory>",
+  "ok": false
+}

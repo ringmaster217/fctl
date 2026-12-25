@@ -1,0 +1,8 @@
+Initialized a factory in $DIR:
+  created factory.yaml
+  created workers/foreman/worker.md
+  created runners/linux.yaml
+
+valid: 0 errors, 0 warnings in 3 files
+
+Next: edit the foreman's prompt in workers/foreman/worker.md, then check the factory with fctl validate.

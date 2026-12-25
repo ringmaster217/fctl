@@ -1,0 +1,46 @@
+run 1back00 started: worker foreman, delivery report (--deliver)
+preflight: started
+preflight: done
+stage spec started (inline, worker foreman)
+[spec] clone: started
+[spec] clone: done (1 repository)
+[spec] setup: started
+[spec] setup 1 | installing
+[spec] setup: done (1 command)
+[spec] agent: started
+[spec] result (result.json): Adds a column.
+[spec] agent: done
+[spec] commit: started
+[spec] commit: done (0 of 1 repository changed)
+stage spec finished: Adds a column.
+gate schema of spec opens: scripted
+gate schema of spec waits for an answer: Approve the schema change?
+run 1back00 paused at gate schema of stage spec
+run 1back00 resumed (was awaiting_gate)
+preflight: started
+preflight: done
+run 1back00 paused at gate schema of stage spec
+run 1back00 resumed (was awaiting_gate)
+preflight: started
+preflight: done
+gate schema of spec answered (flag): approved
+gate review of spec waits for an answer: Review the spec before the build.
+gate review of spec answered (terminal): ship it
+route spec → build: scripted
+stage build started (inline, worker foreman)
+[build] clone: started
+[build] clone: done (1 repository)
+[build] setup: started
+[build] setup 1 | installing
+[build] setup: done (1 command)
+[build] agent: started
+[build] session: resumed s1
+[build] result (result.json): Built it.
+[build] agent: done
+[build] commit: started
+[build] commit: done (0 of 1 repository changed)
+stage build finished: Built it.
+[build] deliver: started
+[build] delivery: reported
+[build] deliver: done (reported)
+run 1back00 succeeded · 0 tokens · $0.00

@@ -1,0 +1,2 @@
+# The webhook itself warns that it will not receive deliveries in fctl v1 (T10).
+policy.webhook-will-not-fire

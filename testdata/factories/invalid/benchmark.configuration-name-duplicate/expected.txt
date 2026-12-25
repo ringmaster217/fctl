@@ -1,0 +1,2 @@
+benchmarks/fixes/suite.yaml:8:11: error[benchmark.configuration-name-duplicate]: configuration name "opus" is already used at line 4; configuration names must be unique within the suite
+  hint: rename one of the configurations

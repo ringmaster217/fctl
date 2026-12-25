@@ -1,0 +1,2 @@
+runners/linux.yaml:2:16: error[policy.computer-use-unsupported]: runner "linux" enables computerUse; computer use is valid Open Factory Spec but not supported by fctl v1
+  hint: remove capabilities.computerUse, or set it to false; see fctl docs/v1-support.md#runners

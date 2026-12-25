@@ -1,0 +1,2 @@
+# The automation itself warns that it will not fire in fctl v1 (T10).
+policy.automation-will-not-fire

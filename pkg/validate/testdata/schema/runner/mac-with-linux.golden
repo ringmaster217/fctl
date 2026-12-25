@@ -1,0 +1,2 @@
+runner/mac-with-linux.yaml:3:3: error[schema.conflicting-keys]: key "linux" is not allowed in platform
+  hint: a macOS runner cannot have a platform.linux block

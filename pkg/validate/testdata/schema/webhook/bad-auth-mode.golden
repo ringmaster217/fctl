@@ -1,0 +1,1 @@
+webhook/bad-auth-mode.yaml:2:11: error[schema.invalid-value]: authMode must be one of "token", "url-token" or "signature", not "bearer"

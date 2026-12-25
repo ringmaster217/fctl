@@ -1,0 +1,2 @@
+automation/schedule-on-github.md:5:5: error[schema.conflicting-keys]: key "schedule" is not allowed in triggers[0]
+  hint: only a trigger with provider: schedule and event: cron_fired takes a schedule

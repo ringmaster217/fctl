@@ -1,0 +1,2 @@
+automation/schedule-missing.md:3:5: error[schema.missing-key]: triggers[0] is missing required key "schedule"
+  hint: a trigger with provider: schedule and event: cron_fired needs schedule.cron

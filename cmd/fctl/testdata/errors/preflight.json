@@ -1,0 +1,16 @@
+{
+  "checks": [
+    {
+      "name": "Claude Code token",
+      "ok": true,
+      "detail": "signed in (keychain)"
+    },
+    {
+      "name": "GitHub token",
+      "ok": false,
+      "detail": "no GitHub token, and this run's delivery mode pushes",
+      "hint": "Store a GitHub token with `fctl auth github`, or set GH_TOKEN.",
+      "docs": "docs/troubleshooting.md#github-token-missing"
+    }
+  ]
+}

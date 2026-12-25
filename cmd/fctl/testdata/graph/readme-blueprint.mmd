@@ -1,0 +1,19 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage[["triage<br/>child run: task-worker"]]
+        s2_spec[["spec<br/>child run: task-worker"]]
+        s2_spec_gate1{{"gate 1: schema_signoff<br/>when: The proposed change modifies a<br/>database schema or public API contract."}}
+        s3_implement[["implement<br/>child run: task-worker"]]
+        s4_handoff("handoff<br/>inline: foreman")
+        root_end(["end"])
+    end
+    root_start --> s1_triage
+    s1_triage -->|"(1) A spec is needed, or the requester<br/>asked for one."| s2_spec
+    s1_triage -->|"(2) Well-defined single-service change,<br/>no spec needed."| s3_implement
+    s1_triage -->|"(3) Simple question or unclear ask;<br/>respond directly."| s4_handoff
+    s2_spec -->|"(1) The spec is approved and ready to<br/>build."| s3_implement
+    s2_spec -->|"(2) The gate or requester returned<br/>'revise' with feedback. Keep revising."| s2_spec
+    s3_implement --> s4_handoff
+    s4_handoff --> root_end
+    s2_spec -.- s2_spec_gate1

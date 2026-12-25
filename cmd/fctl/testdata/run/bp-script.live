@@ -1,0 +1,98 @@
+
+| run 1test00 started: worker foreman, delivery draft-pr (default)
+
+| ⠙ · 1test00 · 1s · 0 tokens · $0.00
+| ⠹ · 1test00 · 2s · 0 tokens · $0.00
+| ⠸ · 1test00 · 3s · 0 tokens · $0.00
+| stage implement started (inline, worker foreman)
+
+| ⠼ · 1test00 · implement · 4s · 0 tokens · $0.00
+| ⠴ · 1test00 · implement clone · 5s · 0 tokens · $0.00
+| ⠦ · 1test00 · implement clone · 6s · 0 tokens · $0.00
+| ⠧ · 1test00 · implement setup · 7s · 0 tokens · $0.00
+| ⠇ · 1test00 · implement setup · implement: setup: echo installing · 8s · 0 tokens · $0.00
+| ⠏ · 1test00 · implement setup · implement: setup: echo installing · 9s · 0 tokens · $0.00
+| ⠋ · 1test00 · implement agent · 10s · 0 tokens · $0.00
+| ⠙ · 1test00 · implement agent · 11s · 0 tokens · $0.00
+| ⠹ · 1test00 · implement agent · 12s · 0 tokens · $0.00
+| ⠸ · 1test00 · implement commit · 13s · 0 tokens · $0.00
+| ⠼ · 1test00 · implement commit · 14s · 0 tokens · $0.00
+| stage implement finished: Started on it. [code changed]
+
+| ⠴ · 1test00 · implement · 15s · 29k tokens · $0.04
+| ⠦ · 1test00 · implement · 16s · 29k tokens · $0.04
+| [implement] delivery: opened https://github.com/acme/widget/pull/1
+
+| ⠧ · 1test00 · implement · 17s · 29k tokens · $0.04
+| ⠇ · 1test00 · implement · 18s · 29k tokens · $0.04
+| stage test started (script)
+
+| ⠏ · 1test00 · implement · test · 19s · 29k tokens · $0.04
+| ⠋ · 1test00 · implement · test clone · 20s · 29k tokens · $0.04
+| ⠙ · 1test00 · implement · test clone · 21s · 29k tokens · $0.04
+| ⠹ · 1test00 · implement · test setup · 22s · 29k tokens · $0.04
+| ⠸ · 1test00 · implement · test setup · test: setup: echo installing · 23s · 29k tokens · $0.04
+| ⠼ · 1test00 · implement · test setup · test: setup: echo installing · 24s · 29k tokens · $0.04
+| ⠴ · 1test00 · implement · test setup · test: script: README.md · 25s · 29k tokens · $0.04
+| ⠦ · 1test00 · implement · test setup · test: script: test.sh · 26s · 29k tokens · $0.04
+| ⠧ · 1test00 · implement · test setup · test: script: wip.txt · 27s · 29k tokens · $0.04
+| ⠇ · 1test00 · implement · test setup · test: script: checking · 28s · 29k tokens · $0.04
+| [test] script exited 1
+
+| ⠏ · 1test00 · implement · test setup · test: script: checking · 29s · 29k tokens · $0.04
+| stage test finished: The script exited 1.
+
+| ⠋ · 1test00 · implement › test · 30s · 29k tokens · $0.04
+| route test → implement: the script exited 1
+
+| ⠙ · 1test00 · implement › test · 31s · 29k tokens · $0.04
+| stage implement started (inline, worker foreman, visit 2)
+
+| ⠹ · 1test00 · implement › test · implement · 32s · 29k tokens · $0.04
+| ⠸ · 1test00 · implement › test · implement clone · 33s · 29k tokens · $0.04
+| ⠼ · 1test00 · implement › test · implement clone · 34s · 29k tokens · $0.04
+| ⠴ · 1test00 · implement › test · implement setup · 35s · 29k tokens · $0.04
+| ⠦ · 1test00 · implement › test · implement setup · implement: setup: echo installing · 36s · 29k tokens · $0.04
+| ⠧ · 1test00 · implement › test · implement setup · implement: setup: echo installing · 37s · 29k tokens · $0.04
+| ⠇ · 1test00 · implement › test · implement agent · 38s · 29k tokens · $0.04
+| [implement] session: resumed s-wip.txt
+
+| ⠏ · 1test00 · implement › test · implement agent · 39s · 29k tokens · $0.04
+| ⠋ · 1test00 · implement › test · implement agent · 40s · 29k tokens · $0.04
+| ⠙ · 1test00 · implement › test · implement agent · 41s · 29k tokens · $0.04
+| ⠹ · 1test00 · implement › test · implement commit · 42s · 29k tokens · $0.04
+| ⠸ · 1test00 · implement › test · implement commit · 43s · 29k tokens · $0.04
+| stage implement finished: Fixed it. [code changed]
+
+| ⠼ · 1test00 · implement › test › implement · 44s · 58k tokens · $0.07
+| ⠴ · 1test00 · implement › test › implement · 45s · 58k tokens · $0.07
+| [implement] delivery: pushed https://github.com/acme/widget/pull/1
+
+| ⠦ · 1test00 · implement › test › implement · 46s · 58k tokens · $0.07
+| ⠧ · 1test00 · implement › test › implement · 47s · 58k tokens · $0.07
+| stage test started (script, visit 2)
+
+| ⠇ · 1test00 · implement › test › implement · test · 48s · 58k tokens · $0.07
+| ⠏ · 1test00 · implement › test › implement · test clone · 49s · 58k tokens · $0.07
+| ⠋ · 1test00 · implement › test › implement · test clone · 50s · 58k tokens · $0.07
+| ⠙ · 1test00 · implement › test › implement · test setup · 51s · 58k tokens · $0.07
+| ⠹ · 1test00 · implement › test › implement · test setup · test: setup: echo installing · 52s · 58k tokens · $0.07
+| ⠸ · 1test00 · implement › test › implement · test setup · test: setup: echo installing · 53s · 58k tokens · $0.07
+| ⠼ · 1test00 · implement › test › implement · test setup · test: script: README.md · 54s · 58k tokens · $0.07
+| ⠴ · 1test00 · implement › test › implement · test setup · test: script: fixed.txt · 55s · 58k tokens · $0.07
+| ⠦ · 1test00 · implement › test › implement · test setup · test: script: test.sh · 56s · 58k tokens · $0.07
+| ⠧ · 1test00 · implement › test › implement · test setup · test: script: wip.txt · 57s · 58k tokens · $0.07
+| ⠇ · 1test00 · implement › test › implement · test setup · test: script: checking · 58s · 58k tokens · $0.07
+| [test] script exited 0
+
+| ⠏ · 1test00 · implement › test › implement · test setup · test: script: checking · 59s · 58k tokens · $0.07
+| stage test finished: The script exited 0.
+
+| ⠋ · 1test00 · implement › test › implement › test · 1m0s · 58k tokens · $0.07
+| route test → end: the script exited 0
+
+| ⠙ · 1test00 · implement › test › implement › test · 1m1s · 58k tokens · $0.07
+| run 1test00 succeeded · 58k tokens · $0.07
+
+| ⠹ · 1test00 · implement › test › implement › test · 1m2s · 58k tokens · $0.07
+| 

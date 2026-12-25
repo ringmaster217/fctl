@@ -1,0 +1,16 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_implement [label="implement\nchild run: builder", shape=box, peripheries=2];
+        s1_implement_gate1 [label="gate 1: tests\nscript: make test", shape=note];
+        s2_review [label="review\nchild run: reviewer", shape=box, peripheries=2];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_implement;
+    s1_implement -> s2_review [label="(1) exit 0: the tests pass"];
+    s1_implement -> s1_implement [label="(2) exit 1: the tests fail"];
+    s2_review -> root_end;
+    s1_implement -> s1_implement_gate1 [style=dotted, arrowhead=none];
+}

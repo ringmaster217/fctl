@@ -1,0 +1,13 @@
+{
+  "version": "v1.0.0-rc.1",
+  "commit": "0a5393b661aeef219492e5d27887bfe69423c735",
+  "date": "2026-12-24T09:00:00Z",
+  "go": "go1.27.5",
+  "platform": "<platform>",
+  "claudeCode": "<claude-code>",
+  "helperImage": "<helper-image>",
+  "egressImage": "",
+  "spec": [
+    "0.2.0"
+  ]
+}

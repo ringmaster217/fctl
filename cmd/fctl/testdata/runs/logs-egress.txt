@@ -1,0 +1,3 @@
+11:00:09  [agent] allowed CONNECT api.anthropic.com:443 (platform)
+11:00:10  [agent] denied  CONNECT registry.npmjs.org:443 (not-listed)
+11:00:11  [agent] denied  CONNECT registry.npmjs.org:443 (not-listed)

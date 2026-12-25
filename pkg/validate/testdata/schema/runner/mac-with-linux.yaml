@@ -1,0 +1,4 @@
+platform:
+  os: macos
+  linux:
+    dockerImage: ubuntu:24.04

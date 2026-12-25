@@ -1,0 +1,8 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_lint[/"lint<br/>script stage: builder<br/>script: scripts/lint.sh"\]
+        root_end(["end"])
+    end
+    root_start --> s1_lint
+    s1_lint --> root_end

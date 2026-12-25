@@ -1,0 +1,2 @@
+factory/null-name.yaml:2:6: error[schema.wrong-type]: name must be a string, not null
+  hint: an empty value in YAML is null; write a value or remove the key

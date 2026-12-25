@@ -1,0 +1,10 @@
+title: Add a dry-run flag
+prompt: |
+  Add a --dry-run flag to the sync command.
+  It prints what would change and writes nothing.
+successCriteria: Running with --dry-run changes no files.
+startingRepoRefs:
+  - codeForge: github
+    owner: acme/platform
+    repo: docs
+    ref: 4b825dc642cb6eb9a060e54bf8d69288fbee4904

@@ -1,0 +1,1 @@
+benchmark-task/missing-fields.yaml:1:1: error[schema.missing-key]: missing required keys "prompt" and "successCriteria"

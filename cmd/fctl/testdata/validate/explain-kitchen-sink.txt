@@ -1,0 +1,115 @@
+worker builder (workers/builder/worker.md)
+  role                    implement
+  harness.type            claude-code                             factory.yaml:42:5 (workerDefaults)
+  harness.model           claude-opus-4-1                         workers/builder/worker.md:5:3 (worker)
+  harness.reasoningLevel  (cleared)                               workers/builder/worker.md:6:3 (worker)
+  harness.auth            (cleared)                               workers/builder/worker.md:7:3 (worker)
+  runner                  linux                                   workers/builder/worker.md:8:1 (worker)
+  secrets                 (cleared)                               workers/builder/worker.md:9:1 (worker)
+  mcpServers              files (mcp-files)                       workers/builder/worker.md:10:1 (worker)
+  networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app (github)                       factory.yaml:7:5 (factory)
+                          acme/platform/docs (github, deferred)   factory.yaml:10:5 (factory)
+                            required by                           workers/builder/worker.md:14:5 (worker)
+  skills                  go                                      workers/builder/skills/go/SKILL.md (worker)
+                          lint                                    skills/lint/SKILL.md (factory)
+
+worker foreman (workers/foreman/worker.md)
+  role                    foreman
+  harness.type            claude-code                             workers/foreman/worker.md:4:1 (worker, model shorthand)
+  harness.model           claude-opus-4-1                         workers/foreman/worker.md:4:1 (worker, model shorthand)
+  harness.reasoningLevel  (cleared)                               workers/foreman/worker.md:4:1 (worker, model shorthand)
+  harness.auth            (cleared)                               workers/foreman/worker.md:4:1 (worker, model shorthand)
+  runner                  linux                                   factory.yaml:48:3 (workerDefaults)
+  secrets                 NPM_TOKEN                               factory.yaml:49:3 (workerDefaults)
+  mcpServers              linear (https://mcp.linear.app/sse)     factory.yaml:51:3 (workerDefaults)
+  networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app (github)                       factory.yaml:7:5 (factory)
+  skills                  lint                                    skills/lint/SKILL.md (factory)
+
+automation intake (automations/intake/automation.md)
+  enabled                 false
+  target                  stage triage (worker foreman)           automations/intake/automation.md:4:1 (automation)
+
+automation nightly (automations/nightly/automation.md)
+  enabled                 true
+  target                  worker builder                          automations/nightly/automation.md:4:1 (automation)
+  harness.type            claude-code                             automations/nightly/automation.md:6:3 (automation)
+  harness.model           claude-sonnet-4-5                       automations/nightly/automation.md:7:3 (automation)
+  harness.reasoningLevel  (cleared)                               workers/builder/worker.md:6:3 (worker)
+  harness.auth            (cleared)                               workers/builder/worker.md:7:3 (worker)
+  runner                  linux                                   automations/nightly/automation.md:8:1 (automation)
+  secrets                 SENTRY_TOKEN                            automations/nightly/automation.md:9:1 (automation)
+  mcpServers              (cleared)                               automations/nightly/automation.md:10:1 (automation)
+  networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app (github)                       factory.yaml:7:5 (factory)
+                            required by                           automations/nightly/automation.md:12:5 (automation)
+                          acme/platform/docs (github, deferred)   factory.yaml:10:5 (factory)
+                            required by                           workers/builder/worker.md:14:5 (worker)
+  skills                  go                                      workers/builder/skills/go/SKILL.md (worker)
+                          lint                                    skills/lint/SKILL.md (factory)
+
+scorer quality (scorers/quality/scorer.md)
+  name                    Implementation quality
+  targets                 stages code
+  judge                   sandboxed on linux                      scorerDefaults
+  judge egress            full (no networkPolicy applies)
+  judge model             claude-haiku-4-5                        scorer
+  sampling                50%                                     scorers/quality/scorer.md:16:15 (scorer)
+  model                   claude-haiku-4-5                        scorers/quality/scorer.md:17:1 (scorer)
+  runner                  linux                                   factory.yaml:56:3 (scorerDefaults)
+  secrets                 SENTRY_TOKEN                            scorers/quality/scorer.md:19:1 (scorer)
+  mcpServers              (cleared)                               scorers/quality/scorer.md:20:1 (scorer)
+
+blueprint
+  maxStageVisits          5                                       (default)
+
+stage triage
+  runs                    inline
+  worker                  foreman                                 factory.yaml:67:15 (stage)
+  delivery                draft-pr                                (default)
+
+stage build
+  runs                    scope
+  worker                  builder                                 factory.yaml:77:15 (stage)
+  delivery                draft-pr                                (default)
+
+stage build/plan
+  runs                    inline
+  worker                  builder                                 factory.yaml:84:19 (stage)
+  delivery                draft-pr                                (default)
+
+stage build/code
+  runs                    inline
+  worker                  builder                                 factory.yaml:93:19 (stage)
+  delivery                draft-pr                                (default)
+
+stage handoff
+  runs                    inline
+  worker                  foreman                                 factory.yaml:98:15 (stage)
+  delivery                draft-pr                                (default)
+
+benchmark build (benchmarks/build/suite.yaml)
+  target                  stage build (worker builder)
+  configuration opus      builder: claude-code claude-opus-4-1    benchmarks/build/suite.yaml:11:9 (benchmark configuration opus)
+  configuration sonnet    builder: claude-code claude-sonnet-4-5  benchmarks/build/suite.yaml:19:9 (benchmark configuration sonnet)
+  correctness model       claude-haiku-4-5                        correctnessScorer
+  correctness runner      linux                                   correctnessScorer
+  task add-flag           (no pins: default branches)
+  task fix-retry          acme/app@4b825dc, acme/platform/docs@4B825DC
+
+automations/nightly/automation.md:14:1: warning[policy.automation-will-not-fire]: automation "nightly" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
+  hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
+webhooks/sentry.yaml:1:1: warning[policy.webhook-will-not-fire]: webhook "sentry" is valid Open Factory Spec but will not receive deliveries in fctl v1: v1 runs no webhook server
+  hint: set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
+
+valid: 0 errors, 2 warnings in 11 files

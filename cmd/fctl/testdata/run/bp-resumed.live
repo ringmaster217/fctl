@@ -1,0 +1,84 @@
+
+| run 1back00 started: worker foreman, delivery report (--deliver)
+
+| ⠙ · 1back00 · 1s · 0 tokens · $0.00
+| ⠹ · 1back00 · 2s · 0 tokens · $0.00
+| ⠸ · 1back00 · 3s · 0 tokens · $0.00
+| stage spec started (inline, worker foreman)
+
+| ⠼ · 1back00 · spec · 4s · 0 tokens · $0.00
+| ⠴ · 1back00 · spec clone · 5s · 0 tokens · $0.00
+| ⠦ · 1back00 · spec clone · 6s · 0 tokens · $0.00
+| ⠧ · 1back00 · spec setup · 7s · 0 tokens · $0.00
+| ⠇ · 1back00 · spec setup · spec: setup: echo installing · 8s · 0 tokens · $0.00
+| ⠏ · 1back00 · spec setup · spec: setup: echo installing · 9s · 0 tokens · $0.00
+| ⠋ · 1back00 · spec agent · 10s · 0 tokens · $0.00
+| ⠙ · 1back00 · spec agent · 11s · 0 tokens · $0.00
+| ⠹ · 1back00 · spec agent · 12s · 0 tokens · $0.00
+| ⠸ · 1back00 · spec commit · 13s · 0 tokens · $0.00
+| ⠼ · 1back00 · spec commit · 14s · 0 tokens · $0.00
+| stage spec finished: Adds a column.
+
+| ⠴ · 1back00 · spec · 15s · 0 tokens · $0.00
+| gate schema of spec opens: scripted
+
+| ⠦ · 1back00 · spec · 16s · 0 tokens · $0.00
+| gate schema of spec waits for an answer: Approve the schema change?
+
+| ⠧ · 1back00 · spec · 17s · 0 tokens · $0.00
+| run 1back00 paused at gate schema of stage spec
+
+| ⠇ · 1back00 · spec · 18s · 0 tokens · $0.00
+| run 1back00 resumed (was awaiting_gate)
+
+| ⠏ · 1back00 · spec · 19s · 0 tokens · $0.00
+| ⠋ · 1back00 · spec · 20s · 0 tokens · $0.00
+| ⠙ · 1back00 · spec · 21s · 0 tokens · $0.00
+| run 1back00 paused at gate schema of stage spec
+
+| ⠹ · 1back00 · spec · 22s · 0 tokens · $0.00
+| run 1back00 resumed (was awaiting_gate)
+
+| ⠸ · 1back00 · spec · 23s · 0 tokens · $0.00
+| ⠼ · 1back00 · spec · 24s · 0 tokens · $0.00
+| ⠴ · 1back00 · spec · 25s · 0 tokens · $0.00
+| gate schema of spec answered (flag): approved
+
+| ⠦ · 1back00 · spec · 26s · 0 tokens · $0.00
+| gate review of spec waits for an answer: Review the spec before the build.
+
+| ⠧ · 1back00 · spec · 27s · 0 tokens · $0.00
+| gate review of spec answered (terminal): ship it
+
+| ⠇ · 1back00 · spec · 28s · 0 tokens · $0.00
+| route spec → build: scripted
+
+| ⠏ · 1back00 · spec · 29s · 0 tokens · $0.00
+| stage build started (inline, worker foreman)
+
+| ⠋ · 1back00 · spec · build · 30s · 0 tokens · $0.00
+| ⠙ · 1back00 · spec · build clone · 31s · 0 tokens · $0.00
+| ⠹ · 1back00 · spec · build clone · 32s · 0 tokens · $0.00
+| ⠸ · 1back00 · spec · build setup · 33s · 0 tokens · $0.00
+| ⠼ · 1back00 · spec · build setup · build: setup: echo installing · 34s · 0 tokens · $0.00
+| ⠴ · 1back00 · spec · build setup · build: setup: echo installing · 35s · 0 tokens · $0.00
+| ⠦ · 1back00 · spec · build agent · 36s · 0 tokens · $0.00
+| [build] session: resumed s1
+
+| ⠧ · 1back00 · spec · build agent · 37s · 0 tokens · $0.00
+| ⠇ · 1back00 · spec · build agent · 38s · 0 tokens · $0.00
+| ⠏ · 1back00 · spec · build agent · 39s · 0 tokens · $0.00
+| ⠋ · 1back00 · spec · build commit · 40s · 0 tokens · $0.00
+| ⠙ · 1back00 · spec · build commit · 41s · 0 tokens · $0.00
+| stage build finished: Built it.
+
+| ⠹ · 1back00 · spec › build · 42s · 0 tokens · $0.00
+| ⠸ · 1back00 · spec › build · 43s · 0 tokens · $0.00
+| [build] delivery: reported
+
+| ⠼ · 1back00 · spec › build · 44s · 0 tokens · $0.00
+| ⠴ · 1back00 · spec › build · 45s · 0 tokens · $0.00
+| run 1back00 succeeded · 0 tokens · $0.00
+
+| ⠦ · 1back00 · spec › build · 46s · 0 tokens · $0.00
+| 

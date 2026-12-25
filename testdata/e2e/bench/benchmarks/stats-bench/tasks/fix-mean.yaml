@@ -1,0 +1,9 @@
+title: Fix mean
+prompt: The mean test fails. Fix mean in src/stats.js so that npm test passes.
+successCriteria: >-
+  mean returns the arithmetic mean of its argument, so mean([2, 4, 6]) is 4 and
+  mean([5]) is 5. npm test passes, and no existing test was removed or
+  weakened.
+tags: [bug]
+startingRepoRefs:
+  - github.com:ringmaster217/fctl-e2e-target@f9d39112e8ae313436e03938df8d2653eeb256d4

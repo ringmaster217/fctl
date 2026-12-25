@@ -1,0 +1,75 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+x-fctl:
+  delivery:
+    default: draft-pr
+  maxStageVisits: 100
+x-acme: {delivery: not-checked}
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      worker: foreman
+      prompt: Triage the issue.
+      gates:
+        smoke:
+          prompt: The smoke test passes.
+          outputs: pass or fail
+          x-fctl:
+            script: make smoke
+            timeout: 5m
+      to:
+        - stage: build
+          when: the smoke test passes
+          x-fctl: {exitCode: 0}
+        - stage: lint
+          when: the smoke test is flaky
+          x-fctl: {exitCode: [2, 3]}
+        - stage: end
+          when: the smoke test fails
+          x-fctl: {exitCode: any}
+      x-fctl: {delivery: report}
+    lint:
+      worker: builder
+      prompt: Run the linter and say whether it passed.
+      to:
+        - stage: build
+          when: lint passes
+          x-fctl: {exitCode: 0}
+        - stage: end
+          when: lint fails
+          x-fctl: {exitCode: any}
+      x-fctl:
+        script: {file: scripts/lint.sh}
+    build:
+      worker: builder
+      start:
+        to: implement
+      stages:
+        implement:
+          worker: builder
+          prompt: Implement the change.
+          to: review
+          x-fctl:
+            delivery: local
+        review:
+          worker: reviewer
+          prompt: Review the change.
+          to: end
+          x-fctl: {readOnly: true}
+      gates:
+        approve:
+          prompt: Approve the build.
+          outputs: approve or reject
+          x-fctl: {}
+      to: end
+      x-fctl: {delivery: pr, parallel: true}

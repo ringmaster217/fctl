@@ -1,0 +1,71 @@
+{
+  "checks": [
+    {
+      "name": "Docker daemon",
+      "ok": true,
+      "detail": "reachable (Ubuntu 24.04.1 LTS)"
+    },
+    {
+      "name": "Docker version",
+      "ok": true,
+      "warning": true,
+      "detail": "29.1.2 (Podman Engine) on linux/x86_64",
+      "hint": "This is Podman, which fctl v1 does not support. fctl v1 supports Docker Engine 25 or later on Linux, and Docker Desktop, OrbStack or Colima on macOS. Runs may work, but are not tested here."
+    },
+    {
+      "name": "resource limits",
+      "ok": true,
+      "warning": true,
+      "detail": "the daemon cannot enforce memory limits (cgroup v2)",
+      "hint": "A runner's cpus and memory settings will not be enforced. Enable the cgroup cpu and memory controllers for Docker (on cgroup v2, delegate them to the docker service)."
+    },
+    {
+      "name": "helper image",
+      "ok": true,
+      "detail": "present (clones, commits and pushes run in it)"
+    },
+    {
+      "name": "volumes and containers",
+      "ok": true,
+      "detail": "created a volume and ran a container on it"
+    },
+    {
+      "name": "disk space",
+      "ok": true,
+      "detail": "50.0 GiB free for Docker's volumes"
+    },
+    {
+      "name": "Claude Code tools",
+      "ok": true,
+      "detail": "Claude Code 2.1.353 is not installed yet; the first run downloads it"
+    },
+    {
+      "name": "egress image",
+      "ok": true,
+      "detail": "present (sha256:5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d5c0ffee1d00d1234)"
+    },
+    {
+      "name": "git identity",
+      "ok": true,
+      "detail": "Ada Lovelace \u003cada@example.com\u003e"
+    },
+    {
+      "name": "Claude Code token",
+      "ok": true,
+      "warning": true,
+      "detail": "found (fctl auth login (file <state>/secrets.yaml)); not tried against the Claude API: that needs a factory's runner image"
+    },
+    {
+      "name": "GitHub token",
+      "ok": true,
+      "detail": "found ($GH_TOKEN)"
+    },
+    {
+      "name": "factory",
+      "ok": true,
+      "detail": "not in a factory: factory and repository checks skipped (pass --factory \u003cdir\u003e to check one)",
+      "skipped": true
+    }
+  ],
+  "ok": true
+}

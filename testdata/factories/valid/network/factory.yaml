@@ -1,0 +1,12 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+# Deny-all at the top level: workers and sandboxed judges reach only the
+# platform hosts unless they set their own policy.
+networkPolicy: {}

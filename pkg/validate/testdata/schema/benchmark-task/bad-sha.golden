@@ -1,0 +1,2 @@
+benchmark-task/bad-sha.yaml:5:5: error[schema.invalid-value]: startingRepoRefs[0] has an invalid format: "github:acme/app@abc"
+  hint: Shorthand form: "<host>:<owner>/<repo>@<commit-sha>" with a full 40-character hex commit SHA.

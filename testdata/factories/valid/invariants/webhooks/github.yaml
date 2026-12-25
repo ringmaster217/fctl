@@ -1,0 +1,4 @@
+authMode: signature
+signatureScheme: github
+secretName: GH_SECRET
+deliveryIdHeader: X-GitHub-Delivery

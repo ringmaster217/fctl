@@ -1,0 +1,3 @@
+title: Fix the cache bug
+prompt: Entries in the response cache never expire. Make them expire after their TTL.
+successCriteria: Expired entries are evicted and the tests pass.

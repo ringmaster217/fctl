@@ -1,0 +1,2 @@
+factory.yaml:23:15: error[blueprint.edge-not-sibling]: stage "code" targets stage "handoff", which is in the root scope, not in scope "build"; edges can only target stages in the same scope or end
+  hint: target end to finish scope "build"; the root scope then follows the "to" of stage "build"

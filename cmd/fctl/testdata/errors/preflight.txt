@@ -1,0 +1,3 @@
+ok    Claude Code token  signed in (keychain)
+FAIL  GitHub token       no GitHub token, and this run's delivery mode pushes
+                         hint: Store a GitHub token with `fctl auth github`, or set GH_TOKEN. See docs/troubleshooting.md#github-token-missing.

@@ -1,0 +1,32 @@
+
+| run 1gate00 started: worker foreman, delivery report (--deliver)
+
+| ⠙ · 1gate00 · 1s · 0 tokens · $0.00
+| ⠹ · 1gate00 · 2s · 0 tokens · $0.00
+| ⠸ · 1gate00 · 3s · 0 tokens · $0.00
+| stage spec started (inline, worker foreman)
+
+| ⠼ · 1gate00 · spec · 4s · 0 tokens · $0.00
+| ⠴ · 1gate00 · spec clone · 5s · 0 tokens · $0.00
+| ⠦ · 1gate00 · spec clone · 6s · 0 tokens · $0.00
+| ⠧ · 1gate00 · spec setup · 7s · 0 tokens · $0.00
+| ⠇ · 1gate00 · spec setup · spec: setup: echo installing · 8s · 0 tokens · $0.00
+| ⠏ · 1gate00 · spec setup · spec: setup: echo installing · 9s · 0 tokens · $0.00
+| ⠋ · 1gate00 · spec agent · 10s · 0 tokens · $0.00
+| ⠙ · 1gate00 · spec agent · 11s · 0 tokens · $0.00
+| ⠹ · 1gate00 · spec agent · 12s · 0 tokens · $0.00
+| ⠸ · 1gate00 · spec commit · 13s · 0 tokens · $0.00
+| ⠼ · 1gate00 · spec commit · 14s · 0 tokens · $0.00
+| stage spec finished: Adds a column.
+
+| ⠴ · 1gate00 · spec · 15s · 0 tokens · $0.00
+| gate schema of spec opens: scripted
+
+| ⠦ · 1gate00 · spec · 16s · 0 tokens · $0.00
+| gate schema of spec waits for an answer: Approve the schema change?
+
+| ⠧ · 1gate00 · spec · 17s · 0 tokens · $0.00
+| run 1gate00 paused at gate schema of stage spec
+
+| ⠇ · 1gate00 · spec · 18s · 0 tokens · $0.00
+| 

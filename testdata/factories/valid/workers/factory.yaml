@@ -1,0 +1,19 @@
+schemaVersion: "0.2.0"
+name: workers
+repositories:
+  - owner: acme
+    name: app
+  - owner: acme
+    name: docs
+    deferred: true
+secrets:
+  - CLAUDE_TOKEN
+  - NPM_TOKEN
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+    reasoningLevel: medium
+  runner: linux
+  secrets:
+    - NPM_TOKEN

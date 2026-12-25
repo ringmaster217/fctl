@@ -1,0 +1,3 @@
+title: Add a flag
+prompt: Add a --dry-run flag.
+successCriteria: The flag prints the plan and changes nothing.

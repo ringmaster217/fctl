@@ -1,0 +1,11 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by builder";
+        root_start [label="start", shape=oval];
+        s1_build [label="build\ninline: builder", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_build;
+    s1_build -> root_end;
+}

@@ -1,0 +1,728 @@
+{
+  "summary": {
+    "valid": true,
+    "strict": false,
+    "errors": 0,
+    "warnings": 2,
+    "files": 11
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "policy.automation-will-not-fire",
+      "file": "automations/nightly/automation.md",
+      "line": 14,
+      "column": 1,
+      "pointer": "/triggers",
+      "message": "automation \"nightly\" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated",
+      "hint": "start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks"
+    },
+    {
+      "severity": "warning",
+      "code": "policy.webhook-will-not-fire",
+      "file": "webhooks/sentry.yaml",
+      "line": 1,
+      "column": 1,
+      "message": "webhook \"sentry\" is valid Open Factory Spec but will not receive deliveries in fctl v1: v1 runs no webhook server",
+      "hint": "set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks"
+    }
+  ],
+  "explain": {
+    "workers": [
+      {
+        "name": "builder",
+        "path": "workers/builder/worker.md",
+        "role": "implement",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 42,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-opus-4-1",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 5,
+                "column": 3,
+                "pointer": "/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 6,
+                "column": 3,
+                "pointer": "/harness/reasoningLevel"
+              }
+            },
+            "auth": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 7,
+                "column": 3,
+                "pointer": "/harness/auth"
+              }
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 8,
+              "column": 1,
+              "pointer": "/runner"
+            }
+          },
+          "secrets": {
+            "state": "cleared",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 9,
+              "column": 1,
+              "pointer": "/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "set",
+            "value": [
+              {
+                "name": "files",
+                "command": "mcp-files"
+              }
+            ],
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 10,
+              "column": 1,
+              "pointer": "/mcpServers"
+            }
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [
+            {
+              "owner": "acme/platform",
+              "name": "docs",
+              "codeForge": "github",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 14,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            }
+          ],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "codeForge": "github",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 7,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            },
+            {
+              "owner": "acme/platform",
+              "name": "docs",
+              "codeForge": "github",
+              "deferred": true,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 10,
+                "column": 5,
+                "pointer": "/repositories/1"
+              },
+              "requiredBy": [
+                {
+                  "level": "worker",
+                  "file": "workers/builder/worker.md",
+                  "line": 14,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                }
+              ]
+            }
+          ],
+          "skills": [
+            {
+              "name": "go",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/skills/go/SKILL.md"
+              }
+            },
+            {
+              "name": "lint",
+              "source": {
+                "level": "factory",
+                "file": "skills/lint/SKILL.md"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "foreman",
+        "path": "workers/foreman/worker.md",
+        "role": "foreman",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 4,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-opus-4-1",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 4,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "reasoningLevel": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 4,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "auth": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 4,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 48,
+              "column": 3,
+              "pointer": "/workerDefaults/runner"
+            }
+          },
+          "secrets": {
+            "state": "set",
+            "value": [
+              "NPM_TOKEN"
+            ],
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 49,
+              "column": 3,
+              "pointer": "/workerDefaults/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "set",
+            "value": [
+              {
+                "name": "linear",
+                "url": "https://mcp.linear.app/sse"
+              }
+            ],
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 51,
+              "column": 3,
+              "pointer": "/workerDefaults/mcpServers"
+            }
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "codeForge": "github",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 7,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": [
+            {
+              "name": "lint",
+              "source": {
+                "level": "factory",
+                "file": "skills/lint/SKILL.md"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "automations": [
+      {
+        "name": "intake",
+        "path": "automations/intake/automation.md",
+        "enabled": false,
+        "target": {
+          "kind": "stage",
+          "name": "triage",
+          "source": {
+            "level": "automation",
+            "file": "automations/intake/automation.md",
+            "line": 4,
+            "column": 1,
+            "pointer": "/stage"
+          },
+          "stageWorker": "foreman"
+        }
+      },
+      {
+        "name": "nightly",
+        "path": "automations/nightly/automation.md",
+        "enabled": true,
+        "target": {
+          "kind": "worker",
+          "name": "builder",
+          "source": {
+            "level": "automation",
+            "file": "automations/nightly/automation.md",
+            "line": 4,
+            "column": 1,
+            "pointer": "/worker"
+          }
+        },
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "automation",
+                "file": "automations/nightly/automation.md",
+                "line": 6,
+                "column": 3,
+                "pointer": "/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "automation",
+                "file": "automations/nightly/automation.md",
+                "line": 7,
+                "column": 3,
+                "pointer": "/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 6,
+                "column": 3,
+                "pointer": "/harness/reasoningLevel"
+              }
+            },
+            "auth": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 7,
+                "column": 3,
+                "pointer": "/harness/auth"
+              }
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "automation",
+              "file": "automations/nightly/automation.md",
+              "line": 8,
+              "column": 1,
+              "pointer": "/runner"
+            }
+          },
+          "secrets": {
+            "state": "set",
+            "value": [
+              "SENTRY_TOKEN"
+            ],
+            "source": {
+              "level": "automation",
+              "file": "automations/nightly/automation.md",
+              "line": 9,
+              "column": 1,
+              "pointer": "/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "cleared",
+            "source": {
+              "level": "automation",
+              "file": "automations/nightly/automation.md",
+              "line": 10,
+              "column": 1,
+              "pointer": "/mcpServers"
+            }
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [
+            {
+              "owner": "acme/platform",
+              "name": "docs",
+              "codeForge": "github",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 14,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            },
+            {
+              "owner": "acme",
+              "name": "app",
+              "source": {
+                "level": "automation",
+                "file": "automations/nightly/automation.md",
+                "line": 12,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            }
+          ],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "codeForge": "github",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 7,
+                "column": 5,
+                "pointer": "/repositories/0"
+              },
+              "requiredBy": [
+                {
+                  "level": "automation",
+                  "file": "automations/nightly/automation.md",
+                  "line": 12,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                }
+              ]
+            },
+            {
+              "owner": "acme/platform",
+              "name": "docs",
+              "codeForge": "github",
+              "deferred": true,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 10,
+                "column": 5,
+                "pointer": "/repositories/1"
+              },
+              "requiredBy": [
+                {
+                  "level": "worker",
+                  "file": "workers/builder/worker.md",
+                  "line": 14,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                }
+              ]
+            }
+          ],
+          "skills": [
+            {
+              "name": "go",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/skills/go/SKILL.md"
+              }
+            },
+            {
+              "name": "lint",
+              "source": {
+                "level": "factory",
+                "file": "skills/lint/SKILL.md"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "scorers": [
+      {
+        "slug": "quality",
+        "name": "Implementation quality",
+        "path": "scorers/quality/scorer.md",
+        "config": {
+          "model": {
+            "state": "set",
+            "value": "claude-haiku-4-5",
+            "source": {
+              "level": "scorer",
+              "file": "scorers/quality/scorer.md",
+              "line": 17,
+              "column": 1,
+              "pointer": "/model"
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "scorerDefaults",
+              "file": "factory.yaml",
+              "line": 56,
+              "column": 3,
+              "pointer": "/scorerDefaults/runner"
+            }
+          },
+          "secrets": {
+            "state": "set",
+            "value": [
+              "SENTRY_TOKEN"
+            ],
+            "source": {
+              "level": "scorer",
+              "file": "scorers/quality/scorer.md",
+              "line": 19,
+              "column": 1,
+              "pointer": "/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "cleared",
+            "source": {
+              "level": "scorer",
+              "file": "scorers/quality/scorer.md",
+              "line": 20,
+              "column": 1,
+              "pointer": "/mcpServers"
+            }
+          }
+        }
+      }
+    ],
+    "egress": {
+      "builder": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "foreman": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      }
+    },
+    "blueprint": {
+      "maxStageVisits": 5,
+      "maxStageVisitsSource": "(default)",
+      "stages": [
+        {
+          "stage": "triage",
+          "scope": "",
+          "runs": "inline",
+          "worker": "foreman",
+          "workerSource": "factory.yaml:67:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "build",
+          "scope": "",
+          "runs": "scope",
+          "worker": "builder",
+          "workerSource": "factory.yaml:77:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "plan",
+          "scope": "build",
+          "runs": "inline",
+          "worker": "builder",
+          "workerSource": "factory.yaml:84:19 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "code",
+          "scope": "build",
+          "runs": "inline",
+          "worker": "builder",
+          "workerSource": "factory.yaml:93:19 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "handoff",
+          "scope": "",
+          "runs": "inline",
+          "worker": "foreman",
+          "workerSource": "factory.yaml:98:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        }
+      ]
+    },
+    "judges": [
+      {
+        "scorer": "quality",
+        "targets": "stages code",
+        "judge": "sandboxed",
+        "model": "claude-haiku-4-5",
+        "modelSource": "scorer",
+        "runner": "linux",
+        "runnerSource": "scorerDefaults",
+        "samplingRate": 50,
+        "samplingSource": "scorers/quality/scorer.md:16:15 (scorer)",
+        "egress": {
+          "full": true,
+          "policy": {
+            "level": ""
+          }
+        }
+      }
+    ],
+    "benchmarks": [
+      {
+        "suite": "build",
+        "path": "benchmarks/build/suite.yaml",
+        "target": "stage build",
+        "worker": "builder",
+        "configurations": [
+          {
+            "configuration": "opus",
+            "workers": [
+              {
+                "worker": "builder",
+                "harness": "claude-code",
+                "model": "claude-opus-4-1",
+                "source": "benchmarks/build/suite.yaml:11:9 (benchmark configuration opus)"
+              }
+            ]
+          },
+          {
+            "configuration": "sonnet",
+            "workers": [
+              {
+                "worker": "builder",
+                "harness": "claude-code",
+                "model": "claude-sonnet-4-5",
+                "source": "benchmarks/build/suite.yaml:19:9 (benchmark configuration sonnet)"
+              }
+            ]
+          }
+        ],
+        "correctness": {
+          "judge": "sandboxed",
+          "model": "claude-haiku-4-5",
+          "modelSource": "correctnessScorer",
+          "runner": "linux",
+          "runnerSource": "correctnessScorer"
+        },
+        "pins": [
+          {
+            "task": "add-flag",
+            "pins": {}
+          },
+          {
+            "task": "fix-retry",
+            "pins": {
+              "acme/app": "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+              "acme/platform/docs": "4B825DC642CB6EB9A060E54BF8D69288FBEE4904"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

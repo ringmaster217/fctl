@@ -1,0 +1,2 @@
+factory.yaml:12:3: error[blueprint.end-unreachable]: no path leads from the start of the root scope to end
+  hint: stages reachable from start: "implement" and "review"; give one of them a "to" that targets end

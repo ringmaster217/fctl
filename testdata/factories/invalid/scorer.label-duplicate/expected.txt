@@ -1,0 +1,2 @@
+scorers/quality/scorer.md:7:12: error[scorer.label-duplicate]: label value "good" is already used at line 5; label values must be unique
+  hint: rename or remove one of the labels

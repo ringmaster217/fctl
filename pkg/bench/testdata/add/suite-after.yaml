@@ -1,0 +1,13 @@
+# Smoke tests for the widget.
+name: "Smoke" # shown in reports
+worker: foreman
+configurations:
+  - name: sonnet
+    workers:
+      - worker: foreman
+        model: claude-sonnet-4-5
+# Tasks run in this order.
+tasks:
+  - 'existing' # the first one
+  - fix-the-retry-loop-the-client-retries-forever-on-a-400
+description: Quick checks.

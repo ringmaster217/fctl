@@ -1,0 +1,332 @@
+{
+  "summary": {
+    "valid": true,
+    "strict": false,
+    "errors": 0,
+    "warnings": 0,
+    "files": 4
+  },
+  "diagnostics": [],
+  "explain": {
+    "workers": [
+      {
+        "name": "builder",
+        "path": "workers/builder/worker.md",
+        "role": "implement",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      },
+      {
+        "name": "foreman",
+        "path": "workers/foreman/worker.md",
+        "role": "foreman",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      },
+      {
+        "name": "reviewer",
+        "path": "workers/reviewer/worker.md",
+        "role": "review",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 8,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-sonnet-4-5",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 9,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "unset"
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "unset"
+          },
+          "secrets": {
+            "state": "unset"
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            }
+          ],
+          "skills": []
+        }
+      }
+    ],
+    "automations": [],
+    "scorers": [],
+    "egress": {
+      "builder": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "foreman": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "reviewer": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      }
+    },
+    "blueprint": {
+      "maxStageVisits": 5,
+      "maxStageVisitsSource": "(default)",
+      "stages": [
+        {
+          "stage": "implement",
+          "scope": "",
+          "runs": "child",
+          "worker": "builder",
+          "workerSource": "factory.yaml:16:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)",
+          "gateScripts": [
+            {
+              "gate": "tests",
+              "run": "scripts/test.sh",
+              "file": true,
+              "source": "(x-fctl.script)",
+              "timeout": "20m0s",
+              "timeoutSource": "(x-fctl.timeout)"
+            }
+          ]
+        },
+        {
+          "stage": "lint",
+          "scope": "",
+          "runs": "script",
+          "worker": "builder",
+          "workerSource": "factory.yaml:37:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)",
+          "script": {
+            "run": "make lint",
+            "source": "(x-fctl.script)",
+            "timeout": "30m0s",
+            "timeoutSource": "(default)"
+          }
+        },
+        {
+          "stage": "review",
+          "scope": "",
+          "runs": "child",
+          "worker": "reviewer",
+          "workerSource": "factory.yaml:48:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)"
+        },
+        {
+          "stage": "verify",
+          "scope": "",
+          "runs": "scope",
+          "worker": "reviewer",
+          "workerSource": "factory.yaml:52:15 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)",
+          "gateScripts": [
+            {
+              "gate": "e2e",
+              "run": "make e2e",
+              "source": "(x-fctl.script)",
+              "timeout": "30m0s",
+              "timeoutSource": "(default)"
+            }
+          ]
+        },
+        {
+          "stage": "smoke",
+          "scope": "verify",
+          "runs": "script",
+          "worker": "builder",
+          "workerSource": "factory.yaml:57:19 (stage)",
+          "delivery": "draft-pr",
+          "deliverySource": "(default)",
+          "script": {
+            "run": "./scripts/smoke.sh",
+            "file": true,
+            "source": "(x-fctl.script)",
+            "timeout": "1m30s",
+            "timeoutSource": "factory.yaml:59:65 (x-fctl.timeout)"
+          }
+        }
+      ]
+    }
+  }
+}

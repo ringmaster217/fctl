@@ -1,0 +1,12 @@
+title: Fix the retry bug
+prompt: Make the webhook handler idempotent.
+successCriteria: Duplicate deliveries record one entry.
+tags: [backend, bug]
+startingRepoRefs:
+  - github.com:acme/app@4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  - codeForge: github
+    owner: acme/platform
+    repo: docs
+    ref: 4B825DC642CB6EB9A060E54BF8D69288FBEE4904
+    x-acme: pinned
+x-acme: task

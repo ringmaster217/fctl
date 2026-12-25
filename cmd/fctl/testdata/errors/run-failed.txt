@@ -1,0 +1,3 @@
+fctl: run 0bcdefg failed (rate-limited): the harness hit a rate limit: Claude Code was rate limited
+fctl: hint: Your Claude seat hit its usage limit. Wait for it to reset, then continue with `fctl runs resume 0bcdefg`. See docs/troubleshooting.md#rate-limited.
+fctl: see `fctl runs show 0bcdefg` and `fctl runs logs 0bcdefg`

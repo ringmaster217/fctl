@@ -1,0 +1,2 @@
+factory.yaml:25:5: error[blueprint.stage-name-duplicate]: stage name "check" is already used by the stage at line 20; stage names must be unique across the whole blueprint, including nested scopes
+  hint: rename one of the two stages, and update anything that names it

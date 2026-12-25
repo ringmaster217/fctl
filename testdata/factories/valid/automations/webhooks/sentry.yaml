@@ -1,0 +1,4 @@
+authMode: signature
+signatureScheme: sentry
+secretName: SENTRY_WEBHOOK_SECRET
+enabled: false

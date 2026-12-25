@@ -1,0 +1,1 @@
+worker/params-without-extends.md:2:1: error[schema.missing-key]: key "params" needs "extends" to be set too

@@ -1,0 +1,2 @@
+factory.yaml:26:23: error[blueprint.containment-cycle]: nested scope "fix" is staffed by "builder", which already drives the enclosing scope "build"
+  hint: a worker cannot directly or indirectly contain a scope it staffs; staff scope "fix" with another worker

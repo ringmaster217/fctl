@@ -1,0 +1,2 @@
+factory.yaml:25:11: error[xfctl.parallel-gate]: stage "review" is a job of parallel scope "checks", so it cannot have gates: fctl ignores a job's edges, so a gate there could not route
+  hint: move the gate to stage "checks", where it runs after every job has finished, or make "review" a nested scope and put the gate on a stage inside it

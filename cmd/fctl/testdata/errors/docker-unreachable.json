@@ -1,0 +1,1 @@
+{"error":"Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?","reason":"docker-unreachable","hint":"Start Docker (Docker Desktop, OrbStack, Colima, or `sudo systemctl start docker`), or point DOCKER_HOST at a running daemon.","docs":"docs/troubleshooting.md#docker-unreachable"}

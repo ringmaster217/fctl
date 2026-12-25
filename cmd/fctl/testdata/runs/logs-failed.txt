@@ -1,0 +1,11 @@
+11:00:00  run 0bcdefg started: worker builder, delivery local (--deliver)
+11:00:03  preflight: started
+11:00:06  preflight: done
+11:00:09  clone: started
+11:00:12  clone: done
+11:00:15  egress (agent): only api.anthropic.com, github.com
+11:00:18  setup: started
+11:00:21  setup 1 | npm ERR! missing lockfile
+11:00:24  egress (agent): denied registry.npmjs.org:443 (not-listed, 2 times)
+11:00:27  setup: failed: setup command 1 (npm ci) exited 7; the egress proxy denied registry.npmjs.org
+11:00:30  run 0bcdefg failed (setup-failed) · 0 tokens · $0.00

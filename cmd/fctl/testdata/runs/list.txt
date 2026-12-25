@@ -1,0 +1,4 @@
+ID       STATUS     WORKER   MODE      STARTED           DURATION  COST   SCORES  OUTCOME
+0cdefgh  running    foreman  report    2026-12-21 12:00  -         $0.00  -       agent
+0bcdefg  failed     builder  local     2026-12-21 11:00  21s       $0.00  -       setup-failed
+0abcdef  succeeded  foreman  draft-pr  2026-12-21 10:00  1m23s     $0.04  -       opened https://github.com/acme/widget/pull/7

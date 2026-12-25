@@ -1,0 +1,14 @@
+automations/review/automation.md:3:1: warning[policy.automation-will-not-fire]: automation "review" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
+  hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
+factory.yaml:12:14: error[xfctl.delivery-update-pr]: x-fctl.delivery.default cannot be "update-pr": update-pr pushes to an existing pull request, which only a run can name
+  hint: pass it per run instead (fctl run --deliver update-pr --pr <number>); here use "report", "local", "draft-pr" or "pr"
+runners/mac.yaml:2:7: error[policy.runner-os-unsupported]: runner "mac" targets macos; non-Linux runners are valid Open Factory Spec but not supported by fctl v1: fctl v1 runs every sandbox in local Docker on Linux
+  hint: use a Linux runner: platform.os linux (or omitted) with platform.linux.dockerImage; see fctl docs/v1-support.md#runners
+workers/builder/worker.md:3:9: error[runner.not-found]: runner "linux-std" does not exist: there is no runners/linux-std.yaml
+  hint: create runners/<name>.yaml, or name a runner that exists under runners/
+workers/reviewer/worker.md:2:1: error[schema.unknown-key]: unknown key "workerRoel"
+  hint: did you mean "workerRole"?
+workers/tester/worker.md:1:1: error[parse.frontmatter-unclosed]: the frontmatter in worker.md is never closed
+  hint: add a line holding only --- after the settings
+
+invalid: 5 errors, 1 warning in 8 files

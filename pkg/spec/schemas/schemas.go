@@ -50,6 +50,7 @@ var ErrUnsupportedVersion = errors.New("unsupported schemaVersion")
 
 // Set is the compiled schemas for one spec version.
 type Set struct {
+	locIndex
 	version string
 	byKind  map[Kind]*jsonschema.Schema
 }
@@ -136,13 +137,20 @@ func compile(version string) (*Set, error) {
 	if err != nil {
 		return nil, err
 	}
-	set := &Set{version: version, byKind: make(map[Kind]*jsonschema.Schema, len(kinds))}
+	set := &Set{
+		version:  version,
+		locIndex: locIndex{base: baseURL + version + "/", byLoc: map[string]*jsonschema.Schema{}},
+		byKind:   make(map[Kind]*jsonschema.Schema, len(kinds)),
+	}
 	for _, k := range kinds {
 		sch, err := c.Compile(schemaURL(version, string(k)))
 		if err != nil {
 			return nil, fmt.Errorf("compile %s schema %s: %w", k, version, err)
 		}
 		set.byKind[k] = sch
+	}
+	for _, k := range kinds {
+		set.index(set.byKind[k])
 	}
 	return set, nil
 }

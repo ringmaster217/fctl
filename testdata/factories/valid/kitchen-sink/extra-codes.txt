@@ -1,0 +1,3 @@
+# The tree has an enabled automation and an enabled webhook, which fctl v1 reads but never runs (T10).
+policy.automation-will-not-fire
+policy.webhook-will-not-fire

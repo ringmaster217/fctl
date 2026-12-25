@@ -1,0 +1,4 @@
+platform:
+  os: macos
+  mac:
+    version: "15.1"

@@ -1,0 +1,2 @@
+automations/intake/automation.md:2:1: warning[policy.automation-will-not-fire]: automation "intake" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
+  hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks

@@ -1,0 +1,4 @@
+name: Smoke
+worker: foreman
+tasks:
+  - fix-retry

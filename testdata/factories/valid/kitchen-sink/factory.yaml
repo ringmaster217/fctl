@@ -1,0 +1,103 @@
+schemaVersion: "0.2.0"
+name: kitchen-sink
+description: Exercises every field fctl v1 accepts.
+codeForges:
+  - github
+repositories:
+  - owner: acme
+    name: app
+    codeForge: github
+  - owner: acme/platform
+    name: docs
+    deferred: true
+    x-acme: {team: docs}
+secrets:
+  - NPM_TOKEN
+  - SENTRY_TOKEN
+mcpServers:
+  linear:
+    url: https://mcp.linear.app/sse
+    headers:
+      X-Team: eng
+  files:
+    command: mcp-files
+    args: ["--root", "/workspace"]
+    env:
+      LOG_LEVEL: info
+    x-acme: true
+integrations:
+  - type: slack
+  - type: linear
+    x-acme: {}
+cloudProviders:
+  gcp:
+    projectNumber: "123456789"
+    serviceAccountEmail: factory@acme.iam.gserviceaccount.com
+    workloadIdentityFederationPoolId: pool
+    workloadIdentityFederationProviderId: provider
+  aws:
+    roleArn: arn:aws:iam::123456789012:role/factory
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+    reasoningLevel: medium
+    auth:
+      source: secret
+      secretName: CLAUDE_TOKEN
+  runner: linux
+  secrets:
+    - NPM_TOKEN
+  mcpServers:
+    linear:
+      url: https://mcp.linear.app/sse
+scorerDefaults:
+  model: claude-haiku-4-5
+  runner: linux
+  secrets: []
+  mcpServers: {}
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      displayName: Triage
+      description: Decide what to do.
+      worker: foreman
+      outputs: Scope assessment.
+      prompt:
+        file: stages/triage.md
+      to:
+        - stage: build
+          when: Work is needed.
+        - stage: handoff
+          when: Nothing to build.
+    build:
+      worker: builder
+      inputs: Triage notes.
+      outputs: A pull request.
+      start:
+        to: plan
+      stages:
+        plan:
+          worker: builder
+          prompt: Plan the change.
+          gates:
+            plan_signoff:
+              when: The plan touches a public API.
+              prompt: Approve the plan?
+              outputs: "'approved' or 'revise'."
+          to: code
+        code:
+          worker: builder
+          prompt: Write the change.
+          to: end
+      to: handoff
+    handoff:
+      worker: foreman
+      prompt: Report the result.
+      x-acme: {note: last}
+      to: end
+x-acme:
+  owner: platform

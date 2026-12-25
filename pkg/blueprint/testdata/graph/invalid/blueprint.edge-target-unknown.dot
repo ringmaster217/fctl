@@ -1,0 +1,15 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="triage\ninline: foreman", shape=box, style=rounded];
+        s2_implement [label="implement\nchild run: builder", shape=box, peripheries=2];
+        root_missing1 [label="not in this scope: implemnet", shape=box, style=dashed];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage;
+    s1_triage -> root_missing1 [label="(1) Work is needed."];
+    s1_triage -> root_end [label="(2) Nothing to do."];
+    s2_implement -> root_end;
+}

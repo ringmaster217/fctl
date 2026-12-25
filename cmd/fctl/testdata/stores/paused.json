@@ -1,0 +1,311 @@
+{
+  "run": {
+    "id": "1gate00000000000",
+    "factory": "test factory",
+    "factoryDir": "/src/widget-factory",
+    "factoryDirty": false,
+    "task": "Fix the failing test",
+    "taskSource": "argument",
+    "worker": "foreman",
+    "mode": "report",
+    "modeSource": "--deliver",
+    "status": "awaiting_gate",
+    "startedAt": "2026-12-21T11:00:00Z",
+    "endedAt": "2026-12-21T11:00:36Z",
+    "usage": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "costUsd": 0
+    },
+    "sessionId": "s1",
+    "resultSource": "result.json",
+    "bases": [
+      {
+        "repo": "acme/widget",
+        "dir": "widget",
+        "branch": "main",
+        "sha": "7e34d255ac973e391c627ce7fad5b455d4201353",
+        "work": "fctl/1gate00-fix-the-failing-test"
+      }
+    ],
+    "delivery": {
+      "changed": false
+    },
+    "blueprint": true,
+    "stage": "spec",
+    "gate": "schema",
+    "factoryHash": "156790b70ca5b924f96cf16be3241c8286337138aa39edeec02d80ee984db8cf",
+    "stages": [
+      {
+        "attempt": 1,
+        "stage": "spec",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      }
+    ],
+    "request": {
+      "deliver": "report",
+      "timeoutMs": 7200000
+    }
+  },
+  "events": [
+    {
+      "v": 1,
+      "type": "run.started",
+      "run": "1gate00000000000",
+      "seq": 1,
+      "time": "2026-12-21T11:00:00Z",
+      "data": {
+        "factory": "test factory",
+        "worker": "foreman",
+        "mode": "report",
+        "modeSource": "--deliver",
+        "task": "Fix the failing test",
+        "blueprint": true
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1gate00000000000",
+      "seq": 2,
+      "time": "2026-12-21T11:00:02Z",
+      "data": {
+        "phase": "preflight"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1gate00000000000",
+      "seq": 3,
+      "time": "2026-12-21T11:00:04Z",
+      "data": {
+        "phase": "preflight"
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.started",
+      "run": "1gate00000000000",
+      "seq": 4,
+      "time": "2026-12-21T11:00:06Z",
+      "data": {
+        "stage": "spec",
+        "scope": "",
+        "attempt": 1,
+        "visit": 1,
+        "worker": "foreman",
+        "kind": "inline"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1gate00000000000",
+      "seq": 5,
+      "time": "2026-12-21T11:00:08Z",
+      "data": {
+        "phase": "clone",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1gate00000000000",
+      "seq": 6,
+      "time": "2026-12-21T11:00:10Z",
+      "data": {
+        "phase": "clone",
+        "note": "1 repository",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1gate00000000000",
+      "seq": 7,
+      "time": "2026-12-21T11:00:12Z",
+      "data": {
+        "phase": "setup",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "setup.output",
+      "run": "1gate00000000000",
+      "seq": 8,
+      "time": "2026-12-21T11:00:14Z",
+      "data": {
+        "index": 0,
+        "command": "echo installing",
+        "stream": "stdout",
+        "line": "installing",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1gate00000000000",
+      "seq": 9,
+      "time": "2026-12-21T11:00:16Z",
+      "data": {
+        "phase": "setup",
+        "note": "1 command",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1gate00000000000",
+      "seq": 10,
+      "time": "2026-12-21T11:00:18Z",
+      "data": {
+        "phase": "agent",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "result.collected",
+      "run": "1gate00000000000",
+      "seq": 11,
+      "time": "2026-12-21T11:00:20Z",
+      "data": {
+        "summary": "Adds a column.",
+        "source": "result.json",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1gate00000000000",
+      "seq": 12,
+      "time": "2026-12-21T11:00:22Z",
+      "data": {
+        "phase": "agent",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1gate00000000000",
+      "seq": 13,
+      "time": "2026-12-21T11:00:24Z",
+      "data": {
+        "phase": "commit",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1gate00000000000",
+      "seq": 14,
+      "time": "2026-12-21T11:00:26Z",
+      "data": {
+        "phase": "commit",
+        "note": "0 of 1 repository changed",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.finished",
+      "run": "1gate00000000000",
+      "seq": 15,
+      "time": "2026-12-21T11:00:28Z",
+      "data": {
+        "stage": "spec",
+        "scope": "",
+        "attempt": 1,
+        "result": {
+          "summary": "Adds a column."
+        },
+        "source": "result.json",
+        "changed": false,
+        "sessionId": "s1",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "durationMs": 60000
+      }
+    },
+    {
+      "v": 1,
+      "type": "gate.evaluated",
+      "run": "1gate00000000000",
+      "seq": 16,
+      "time": "2026-12-21T11:00:30Z",
+      "data": {
+        "stage": "spec",
+        "scope": "",
+        "attempt": 1,
+        "gate": "schema",
+        "opens": true,
+        "reason": "scripted",
+        "model": "fake",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      }
+    },
+    {
+      "v": 1,
+      "type": "gate.opened",
+      "run": "1gate00000000000",
+      "seq": 17,
+      "time": "2026-12-21T11:00:32Z",
+      "data": {
+        "stage": "spec",
+        "scope": "",
+        "attempt": 1,
+        "gate": "schema",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "prompt": "Approve the schema change?",
+        "outputs": "'approved', or 'revise' with feedback."
+      }
+    },
+    {
+      "v": 1,
+      "type": "run.paused",
+      "run": "1gate00000000000",
+      "seq": 18,
+      "time": "2026-12-21T11:00:34Z",
+      "data": {
+        "stage": "spec",
+        "scope": "",
+        "attempt": 1,
+        "gate": "schema"
+      }
+    }
+  ]
+}

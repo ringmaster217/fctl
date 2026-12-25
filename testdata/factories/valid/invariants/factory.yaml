@@ -1,0 +1,18 @@
+schemaVersion: "0.2.0"
+name: fixture
+codeForges: [github]
+repositories:
+  - owner: acme
+    name: app
+  - owner: acme
+    name: docs
+    codeForge: github
+    deferred: true
+workerDefaults:
+  runner: linux
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+scorerDefaults:
+  model: claude-haiku-4-5
+  runner: linux

@@ -1,0 +1,5 @@
+---
+spawnableBy:
+  - foremen
+---
+You build.

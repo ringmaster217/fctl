@@ -1,0 +1,15 @@
+title: Add median
+prompt: >-
+  Add an exported function median(xs) to src/stats.js that returns the median
+  of a non-empty list of numbers (for an even count, the mean of the two middle
+  values) without changing the list it is given. Add tests for it to
+  test/stats.test.js. Leave mean as it is.
+successCriteria: >-
+  src/stats.js exports median. It returns the middle value of an odd-length
+  list and the mean of the two middle values of an even-length list, for
+  unsorted input too, and does not reorder its argument. New tests cover both
+  cases and pass. The existing mean test may still fail; fixing it is not part
+  of this task.
+tags: [feature]
+startingRepoRefs:
+  - github.com:ringmaster217/fctl-e2e-target@f9d39112e8ae313436e03938df8d2653eeb256d4

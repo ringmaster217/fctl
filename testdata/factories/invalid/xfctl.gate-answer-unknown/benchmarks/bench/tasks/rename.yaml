@@ -1,0 +1,7 @@
+title: Rename the flag
+prompt: Rename the retry flag.
+successCriteria: The flag is renamed and the tests pass.
+x-fctl:
+  gateAnswers:
+    signoff: approved
+    sigoff: approved

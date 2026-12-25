@@ -1,0 +1,6 @@
+title: Ship the change after sign-off
+prompt: Rename the retry flag to --retries and update the docs.
+successCriteria: The flag is renamed everywhere and the tests pass.
+x-fctl:
+  gateAnswers:
+    signoff: approved

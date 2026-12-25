@@ -1,0 +1,167 @@
+# Harnesses
+
+A harness is the agent program a worker runs: `harness.type` in the factory.
+fctl ships one, `claude-code`. Each type has an adapter in `pkg/harness`
+that runs one agent session inside a sandbox and reports what the agent did.
+The engine talks only to the interface below, so adding a harness means
+writing an adapter and passing the conformance suite. The engine does not
+change.
+
+## The interface
+
+```go
+type Harness interface {
+	Type() string
+	Prepare(ctx context.Context, b sandbox.Backend, platform string) (Install, error)
+	Start(ctx context.Context, sb sandbox.Sandbox, req SessionRequest) (Session, error)
+}
+
+type Session interface {
+	Events() <-chan Event
+	Wait() (Result, error)
+}
+```
+
+- `Prepare` runs once per run, before any agent container starts. It makes
+  the harness available to agent containers and returns an `Install`: the
+  mounts, the environment, and the binary path the image preflight checks.
+  Claude Code downloads its pinned binary into the read-only tools volume
+  (docs/sandbox.md, "The tools volume").
+- `Start` runs one session in a sandbox the engine has already started.
+  `SessionRequest` holds:
+  - the system prompt, the prompt and the model
+  - the reasoning level
+  - the MCP servers and skills
+  - a session ID to resume
+  - the working directory
+  - the worker's environment
+  - the harness credential
+  - the transcript writer
+
+  `Start` returns once the session is running. Errors that stop a session
+  before it runs, such as a bad request or a missing credential, come back
+  from `Start`.
+- `Events` delivers what the agent does, in order:
+  - `init`, first, carrying the session ID
+  - messages
+  - each tool call when it starts and when it finishes
+  - `usage`, carrying the session's running total
+
+  The channel is closed when the session ends, **before** `Wait` returns.
+- `Wait` blocks until the session ends and returns the `Result`: the final
+  message, the session ID, the number of turns, the usage, and whether the
+  harness reported the task as failed.
+- Everything the harness prints goes to `req.Transcript` unchanged. The
+  engine wraps that writer in the run's redactor. The adapter never writes
+  the credential anywhere itself.
+
+## Capabilities
+
+A harness type is declared in `pkg/harness/registry.go` with a `Descriptor`:
+
+| Field | Meaning |
+|---|---|
+| `Type` | The `harness.type` name. |
+| `Capabilities.Resume` | It can continue a session by ID (`SessionRequest.ResumeID`). Without it, a restarted stage starts a fresh session with the restart prompt. |
+| `Capabilities.MCPServers` | It can start the worker's MCP servers. |
+| `Capabilities.Skills` | It can load the worker's skill directories. |
+| `Capabilities.ReasoningLevels` | It accepts `harness.reasoningLevel`. |
+| `PlatformHosts` | The hosts its sessions must reach to talk to their model. Every network policy allows them (docs/network.md). |
+
+The adapter returned by `Registry.Lookup` refuses a request that needs a
+capability its descriptor does not claim. The error wraps
+`harness.ErrUnsupported`, and neither the adapter nor the sandbox has seen
+the request. `Registry.Check` answers the same question from the type's name
+alone, for validation. No diagnostic needs it yet, because the only
+adapter supports everything.
+
+## Failure classes
+
+Adapters wrap one of these errors so that the engine and the CLI can
+explain a failed session without knowing which harness it was:
+
+| Error | Meaning | Run failure reason |
+|---|---|---|
+| `ErrAuth` | The harness could not sign in. | `auth` |
+| `ErrRateLimit` | The harness hit a rate or usage limit. | `rate-limited` |
+| `ErrTimeout` | The run's time limit was reached mid-session. | `timeout` |
+| `ErrNoResult` | The harness exited without a result. | `agent-failed` |
+| `ErrFailed` | The harness reported the task as failed. | `agent-failed` |
+| `ErrUnsupported` | The request needs a capability the descriptor lacks. Nothing ran. | `agent-failed` |
+| `ErrResumeFailed` | The session to resume no longer exists. Nothing ran. | None: the engine starts a fresh session with the restart prompt. |
+
+A cancelled context ends the session with the context's error.
+
+## The registry
+
+`harness.Builtin` holds every declared type. An adapter can only register a
+declared type, so the names validation accepts and the adapters the engine
+can run never drift apart. The commands that run sessions (`fctl run` and
+`fctl score`) register the Claude Code adapter in a fresh registry. Tests make their own registry with `harness.NewRegistry`. They
+declare extra types with `Declare` and register the fake adapter
+(`pkg/harness/fake`) under any type name.
+
+## The conformance suite
+
+`pkg/harness/harnesstest` checks an adapter against the contract above. It
+drives a real agent with plain-language prompts. The scenarios are:
+
+| Scenario | Checks |
+|---|---|
+| `session` | The agent writes `result.json` in the working directory. `init` comes first, with a session ID. A usage event arrives before the channel closes. `Events` closes before `Wait` returns. `FinalMessage`, `Turns` and `SessionID` are set. The raw stream reaches the transcript. |
+| `resume` (if claimed) | A second turn, resumed by ID, recalls a word from the first. |
+| `resume-unknown` (if claimed) | Resuming an unknown ID gives `ErrResumeFailed`. |
+| `mcp-tool` (if claimed) | The agent calls a stdio MCP server's tool and reports what it returns. The server's environment arrives. |
+| `skill` (if claimed) | The agent reads a file from a skill's directory. |
+| `reasoning` (if claimed) | A reasoning level is accepted. |
+| `unsupported` | Under a descriptor that claims nothing, each capability's request fails with `ErrUnsupported` before the adapter or the sandbox sees it. |
+| `bad-credential` | A well-formed but invalid credential gives `ErrAuth`, and does not appear in the output. |
+| `cancel` | Cancelling the context while the agent runs `sleep` ends the session within 30 seconds, and no harness or tool process is left in the container. |
+| `credential-hygiene` | The credential appears in no event, result, error or transcript, in any encoding `internal/leaktest` knows. |
+| `api-key-env` | `ANTHROPIC_API_KEY` in the request's environment never reaches the harness process: either the adapter refuses the request, or the agent sees the variable unset. |
+| `platform-only` | A session works under a policy that allows only the platform hosts. |
+
+Three runs use the suite:
+
+| Test | Adapter | Where | When |
+|---|---|---|---|
+| `TestFakeConformance` | The fake, with scripts that answer the prompts | The fake sandbox backend | `make test` |
+| `TestDockerFakeConformance` | The same fake | Docker, behind a real egress proxy | `make test-docker` |
+| `TestLiveConformance` | Claude Code | Docker | Nightly (`.github/workflows/conformance.yml`, with the e2e setup-token) |
+
+`TestBrokenFakes` checks that the suite catches what it is for. It breaks
+the fake in three ways, and each one must fail its scenario:
+
+- events delivered after `Wait` returns
+- an `init` without a session ID
+- the credential in an event
+
+To run the live suite yourself:
+
+```sh
+FCTL_EGRESS_IMAGE=$(make -s egress-image) CLAUDE_CODE_OAUTH_TOKEN=... \
+  go test -tags live,docker -v ./pkg/harness/claudecode -run TestLiveConformance
+```
+
+Without `FCTL_EGRESS_IMAGE` the platform-only scenario is skipped.
+`FCTL_LIVE_MODEL` picks the model (default `haiku`).
+
+### Running the suite against a new adapter
+
+1. Declare the type in `pkg/harness/registry.go`. List only the capabilities
+   the adapter really supports, and the hosts its sessions need.
+2. Write the adapter. Wrap the failure classes above. Close `Events` before
+   `Wait` returns. Keep the credential out of every event, error and
+   transcript line. Refuse, or drop, environment variables that would
+   override the harness's own sign-in.
+3. Add a test that calls `harnesstest.Run` with a `Config`:
+   - the adapter and its descriptor
+   - a `Sandbox` function: `harnesstest.BackendSandbox(backend, image, install, platformHosts)` starts agent containers the way the engine does
+   - the working directory
+   - a credential
+   - for a container backend, `Leftover: harnesstest.LeftoverMatching(binaryPath)`
+
+   The MCP scenario uses a Node.js server by default (`NodeMCPServer`). An
+   image without `node` needs its own `Config.MCPServer`.
+4. Register the adapter in `cmd/fctl`. Run the live suite in a nightly
+   workflow, like `conformance.yml`.

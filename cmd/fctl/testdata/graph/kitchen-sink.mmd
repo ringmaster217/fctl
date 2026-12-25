@@ -1,0 +1,23 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage("Triage (triage)<br/>inline: foreman")
+        subgraph s2_build["build, driven by builder (child run)"]
+            s2_build_start(["start"])
+            s3_plan("plan<br/>inline: builder")
+            s3_plan_gate1{{"gate 1: plan_signoff<br/>when: The plan touches a public API."}}
+            s4_code("code<br/>inline: builder")
+            s2_build_end(["end"])
+        end
+        s5_handoff("handoff<br/>inline: foreman")
+        root_end(["end"])
+    end
+    root_start --> s1_triage
+    s1_triage -->|"(1) Work is needed."| s2_build_start
+    s1_triage -->|"(2) Nothing to build."| s5_handoff
+    s2_build_end --> s5_handoff
+    s5_handoff --> root_end
+    s2_build_start --> s3_plan
+    s3_plan --> s4_code
+    s4_code --> s2_build_end
+    s3_plan -.- s3_plan_gate1

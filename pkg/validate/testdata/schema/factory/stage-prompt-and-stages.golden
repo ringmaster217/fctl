@@ -1,0 +1,2 @@
+factory/stage-prompt-and-stages.yaml:18:7: error[schema.conflicting-keys]: blueprint.stages.triage cannot set "prompt" together with "start" and "stages"
+  hint: a stage is either a leaf with a prompt, or a nested scope with start and stages

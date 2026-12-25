@@ -1,0 +1,6 @@
+score Worker care [stage triage, attempt 1]: good (1, pass): careful
+score Worker care [stage spec, attempt 2]: bad (0, fail): skipped the tests
+score Worker care [stage spec, attempt 3]: bad (0, fail): skipped the tests
+score Worker care [stage implement, attempt 4]: bad (0, fail): skipped the tests
+score Outcome [the whole run]: good (1, pass): scripted
+pass 1 done: 5 judged, 0 errored, 0 left out · 0 tokens · $0.01

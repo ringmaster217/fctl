@@ -1,0 +1,17 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        subgraph s1_build["build, driven by builder (child run)"]
+            s1_build_start(["start"])
+            s2_code("code<br/>inline: builder")
+            s1_build_missing1["not in this scope: handoff"]
+            s1_build_end(["end"])
+        end
+        s3_handoff("handoff<br/>inline: foreman")
+        root_end(["end"])
+    end
+    root_start --> s1_build_start
+    s1_build_end --> s3_handoff
+    s3_handoff --> root_end
+    s1_build_start --> s2_code
+    s2_code --> s1_build_missing1

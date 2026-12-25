@@ -1,0 +1,2 @@
+factory.yaml:8:3: error[schema.conflicting-keys]: workerDefaults cannot set both "model" and "harness"
+  hint: model: X is shorthand for the default harness running X; set model or harness, not both

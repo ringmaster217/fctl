@@ -1,0 +1,18 @@
+name: Stats bench
+description: >-
+  The foreman on fctl init's default model against the current Haiku model, on
+  three small tasks in the end-to-end target repository.
+scopeMode: task
+configurations:
+  - name: default
+    workers:
+      - worker: foreman
+        model: claude-sonnet-5-5
+  - name: haiku
+    workers:
+      - worker: foreman
+        model: claude-haiku-5-5
+tasks:
+  - fix-mean
+  - add-median
+  - why-mean-fails

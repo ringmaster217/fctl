@@ -1,0 +1,30 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: checks
+  stages:
+    checks:
+      worker: builder
+      x-fctl:
+        parallel: true
+      start:
+        to: docs
+      stages:
+        docs:
+          worker: reviewer
+          prompt: Update the docs.
+          to: fix
+        fix:
+          worker: builder
+          prompt: Fix the failing tests.
+          to: end
+      to: end

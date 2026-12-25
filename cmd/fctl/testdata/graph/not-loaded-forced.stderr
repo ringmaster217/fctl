@@ -1,0 +1,5 @@
+factory.yaml: error[tree.factory-missing]: factory.yaml not found at the factory root
+  hint: found factory.yml; rename it to factory.yaml
+
+invalid: 1 error, 0 warnings in 1 file
+fctl: factory.yaml is missing or failed validation, so its blueprint cannot be read, even with --force

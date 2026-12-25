@@ -1,0 +1,1 @@
+Transcribed from `docs/runners.md`, section "Example" (the YAML block on lines 13-26) of warpdotdev/open-factory-spec at commit b1eb020dfc8de1c475c6bfdc8d2a9b6274370785. Added so the tree is a complete factory: `factory.yaml` (with `runner: linux-standard` under `workerDefaults`, so the runner is used) and `workers/foreman/worker.md`.

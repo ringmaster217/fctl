@@ -1,0 +1,11 @@
+name: Fixes
+worker: builder
+configurations:
+  - name: opus
+    workers:
+      - worker: builder
+        model: claude-opus-4-1
+  - name: opus
+    workers:
+      - worker: builder
+        model: claude-sonnet-4-5

@@ -1,0 +1,1 @@
+{"error":"creating volume fctl-0bcdefg-workspace: mkdir /var/lib/docker/volumes/x: no space left on device","reason":"disk-full","hint":"Free disk space for Docker: `fctl runs prune` removes stopped runs' volumes, and `docker system prune` removes unused images and containers.","docs":"docs/troubleshooting.md#disk-full"}

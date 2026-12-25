@@ -1,1 +1,3 @@
 title: First
+prompt: Fix the first bug.
+successCriteria: The first test passes.

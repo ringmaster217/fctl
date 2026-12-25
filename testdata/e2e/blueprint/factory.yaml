@@ -1,0 +1,53 @@
+schemaVersion: "0.2.0"
+name: readme-blueprint
+repositories:
+  - owner: ringmaster217
+    name: fctl-e2e-target
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-5-5
+  runner: linux
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      worker: task-worker
+      outputs: Scope assessment, affected repositories, and whether a spec is needed.
+      prompt: Research and assess the scope of the incoming task.
+      to:
+        - stage: spec
+          when: A spec is needed, or the requester asked for one.
+        - stage: implement
+          when: Well-defined single-service change, no spec needed.
+        - stage: handoff
+          when: Simple question or unclear ask; respond directly.
+
+    spec:
+      worker: task-worker
+      outputs: Technical spec document and verification plan.
+      prompt: Work with the requester to draft a technical specification.
+      gates:
+        schema_signoff:
+          when: The proposed change modifies a database schema or public API contract.
+          prompt: Review the spec and confirm whether the schema or API change is approved.
+          outputs: "'approved' to proceed to implementation, or 'revise' with feedback."
+      to:
+        - stage: implement
+          when: The spec is approved and ready to build.
+        - stage: spec
+          when: The gate or requester returned 'revise' with feedback. Keep revising.
+
+    implement:
+      worker: task-worker
+      inputs: Triage context and approved spec document, if one was produced.
+      outputs: Pull request URL and test verification summary.
+      prompt: Implement the ask, run tests and linters, and open a pull request.
+      to: handoff
+
+    handoff:
+      worker: foreman
+      prompt: Respond with the result and link any pull requests or artifacts.
+      to: end

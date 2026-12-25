@@ -1,0 +1,2 @@
+runner/missing-platform.yaml:1:1: error[schema.missing-key]: missing required key "platform"
+  hint: a Linux runner (the default when platform.os is omitted) needs platform.linux.dockerImage and no platform.mac block

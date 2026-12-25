@@ -1,0 +1,2 @@
+fctl: pulling image acme/runner: no matching manifest for linux/arm64/v8 in the manifest list entries
+fctl: hint: The image has no build for linux/arm64. Use an image published for linux/arm64 (a multi-arch image), or build one. See docs/troubleshooting.md#platform-mismatch.

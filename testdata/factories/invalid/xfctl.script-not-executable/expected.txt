@@ -1,0 +1,2 @@
+factory.yaml:20:24: error[xfctl.script-not-executable]: the script file "scripts/lint.sh" of stage "lint" is not executable; fctl runs it directly
+  hint: run chmod +x scripts/lint.sh and commit the change (git keeps the executable bit), and start the file with a #! line

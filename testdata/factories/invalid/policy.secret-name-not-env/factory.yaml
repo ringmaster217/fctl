@@ -1,0 +1,13 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+secrets:
+  - NPM_TOKEN
+  - sentry-dsn
+  - claude.token
+workerDefaults:
+  model: claude-sonnet-4-5
+  secrets:
+    - NPM_TOKEN

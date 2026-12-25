@@ -1,0 +1,60 @@
+name: E2E
+
+# End-to-end acceptance (make e2e, testdata/e2e/README.md): real runs against
+# the target repository with Claude Code and Docker. Each pass costs about a
+# dozen agent runs plus router calls, so it runs on pull requests, on pushes
+# to main and on demand, and a pull request that only changes docs or
+# Markdown skips it.
+#
+# Pull requests from forks are skipped: GitHub withholds secrets from them, so
+# the pass could not run. The pass uses the secrets below with the pull
+# request's own code, so only people with write access to this repository can
+# trigger it with new code; this is why the trigger is pull_request, never
+# pull_request_target.
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "A release tag (such as v1.0.0-rc.1) to install and run the M1 pass with (TestReleaseEndToEnd); empty skips it"
+        required: false
+        default: ""
+
+permissions:
+  contents: read # also lets gh download this repository's release archives
+  attestations: read # gh attestation verify in the release pass
+
+# One pass at a time. Never cancel a pass midway: its cleanup (closing the
+# pull requests and deleting their branches on the target repository) runs at
+# the end of each test.
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    # Forks get no secrets (see the comment at the top).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 280 # above make e2e's 270m go test timeout
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # fctl commits as the host's git identity.
+      - run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - run: make e2e
+        env:
+          FCTL_E2E_CLAUDE_TOKEN: ${{ secrets.FCTL_E2E_CLAUDE_TOKEN }}
+          FCTL_E2E_GITHUB_TOKEN: ${{ secrets.FCTL_E2E_GITHUB_TOKEN }}
+          # The release pass downloads and verifies the archive with gh.
+          FCTL_E2E_RELEASE: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}

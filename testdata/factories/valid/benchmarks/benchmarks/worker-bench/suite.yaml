@@ -1,0 +1,21 @@
+name: Worker bench
+description: Compares builder models on small fixes.
+worker: builder
+configurations:
+  - name: baseline
+  - name: opus
+    workers:
+      - worker: builder
+        harness:
+          type: claude-code
+          model: claude-opus-4-1
+          auth:
+            source: secret
+            secretName: CLAUDE_TOKEN
+  - name: sonnet
+    workers:
+      - worker: builder
+        model: claude-sonnet-4-5
+tasks:
+  - fix-retry
+  - add-flag

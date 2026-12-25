@@ -1,0 +1,31 @@
+Run 0abcdefghjkmnpqr (succeeded)
+Task:      Fix the failing test (argument)
+Factory:   widget factory in /src/widget-factory at 3dcf3b2a91c0 (dirty)
+Worker:    foreman
+Delivery:  draft-pr (from default)
+Outcome:   opened
+           https://github.com/acme/widget/pull/7
+Started:   2026-12-21 10:00:00, took 1m23s
+Usage:     11k tokens (1.2k in, 340 out, 9.0k cache read, 0 cache write), $0.0412, 3 turns
+Session:   5d1c0a8e-2f4b-4c1e-9a77-0e6b1f2d3c4a
+Result:    from result.json
+
+Repositories:
+  acme/widget  main@9f8e7d6  -> fctl/0abcdef
+
+Phases:
+  preflight  3s
+  clone      3s   1 repository
+  setup      6s   1 command
+  agent      18s
+  commit     3s   1 of 1 repository changed
+  deliver    6s   opened
+
+Setup output (last 2 lines):
+  $ npm ci
+  added 12 packages
+
+Summary:
+  Updated the stale fixture.
+
+Artifacts: setup.log, transcript.jsonl

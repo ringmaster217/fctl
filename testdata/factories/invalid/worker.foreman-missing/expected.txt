@@ -1,0 +1,2 @@
+error[worker.foreman-missing]: no worker declares workerRole: foreman; the factory needs exactly one foreman
+  hint: set workerRole: foreman in the frontmatter of the worker that coordinates the others

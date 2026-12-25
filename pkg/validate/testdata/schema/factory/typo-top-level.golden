@@ -1,0 +1,2 @@
+factory/typo-top-level.yaml:6:1: error[schema.unknown-key]: unknown key "workerDefault"
+  hint: did you mean "workerDefaults"?

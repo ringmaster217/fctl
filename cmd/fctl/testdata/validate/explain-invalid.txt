@@ -1,0 +1,5 @@
+workers/builder/worker.md:2:1: error[schema.unknown-key]: unknown key "workerRoel"
+  hint: did you mean "workerRole"?
+
+invalid: 1 error, 0 warnings in 3 files
+explain: skipped because validation failed

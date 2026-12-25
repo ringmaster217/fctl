@@ -1,0 +1,2 @@
+factory/stage-prompt-file-typo.yaml:18:9: error[schema.unknown-key]: unknown key "fil" in blueprint.stages.triage.prompt
+  hint: did you mean "file"?

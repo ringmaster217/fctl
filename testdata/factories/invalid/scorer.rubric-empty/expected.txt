@@ -1,0 +1,2 @@
+scorers/quality/scorer.md:10:1: error[scorer.rubric-empty]: the rubric is empty: scorer.md needs an evaluation rubric after the frontmatter
+  hint: write the rubric below the closing ---

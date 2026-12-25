@@ -1,0 +1,2 @@
+factory.yaml:18:9: error[xfctl.script-not-leaf]: stage "build" is a nested scope, so it cannot be a script stage; only a leaf stage (one with a prompt) can
+  hint: to run the script after the scope finishes, put it on a gate of "build": gates: {<name>: {prompt: ..., outputs: ..., x-fctl: {script: ...}}}

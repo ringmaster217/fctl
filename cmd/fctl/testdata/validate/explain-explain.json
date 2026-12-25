@@ -1,0 +1,574 @@
+{
+  "summary": {
+    "valid": true,
+    "strict": false,
+    "errors": 0,
+    "warnings": 0,
+    "files": 6
+  },
+  "diagnostics": [],
+  "explain": {
+    "workers": [
+      {
+        "name": "builder",
+        "path": "workers/builder/worker.md",
+        "role": "implement",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 13,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/type"
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 4,
+                "column": 3,
+                "pointer": "/harness/model"
+              }
+            },
+            "reasoningLevel": {
+              "state": "set",
+              "value": "high",
+              "source": {
+                "level": "workerDefaults",
+                "file": "factory.yaml",
+                "line": 15,
+                "column": 5,
+                "pointer": "/workerDefaults/harness/reasoningLevel"
+              }
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 16,
+              "column": 3,
+              "pointer": "/workerDefaults/runner"
+            }
+          },
+          "secrets": {
+            "state": "cleared",
+            "source": {
+              "level": "worker",
+              "file": "workers/builder/worker.md",
+              "line": 5,
+              "column": 1,
+              "pointer": "/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [
+            {
+              "owner": "acme",
+              "name": "docs",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/worker.md",
+                "line": 7,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            }
+          ],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            },
+            {
+              "owner": "acme",
+              "name": "docs",
+              "deferred": true,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 6,
+                "column": 5,
+                "pointer": "/repositories/1"
+              },
+              "requiredBy": [
+                {
+                  "level": "worker",
+                  "file": "workers/builder/worker.md",
+                  "line": 7,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                }
+              ]
+            }
+          ],
+          "skills": [
+            {
+              "name": "lint",
+              "source": {
+                "level": "factory",
+                "file": "skills/lint/SKILL.md"
+              }
+            },
+            {
+              "name": "review",
+              "source": {
+                "level": "worker",
+                "file": "workers/builder/skills/review/SKILL.md"
+              },
+              "shadows": [
+                {
+                  "level": "factory",
+                  "file": "skills/review/SKILL.md"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "foreman",
+        "path": "workers/foreman/worker.md",
+        "role": "foreman",
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 3,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-opus-4-1",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 3,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "reasoningLevel": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 3,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 16,
+              "column": 3,
+              "pointer": "/workerDefaults/runner"
+            }
+          },
+          "secrets": {
+            "state": "set",
+            "value": [
+              "NPM_TOKEN"
+            ],
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 17,
+              "column": 3,
+              "pointer": "/workerDefaults/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [
+            {
+              "owner": "acme",
+              "name": "docs",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 5,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            }
+          ],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            },
+            {
+              "owner": "acme",
+              "name": "docs",
+              "deferred": true,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 6,
+                "column": 5,
+                "pointer": "/repositories/1"
+              },
+              "requiredBy": [
+                {
+                  "level": "worker",
+                  "file": "workers/foreman/worker.md",
+                  "line": 5,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                }
+              ]
+            }
+          ],
+          "skills": [
+            {
+              "name": "lint",
+              "source": {
+                "level": "factory",
+                "file": "skills/lint/SKILL.md"
+              }
+            },
+            {
+              "name": "review",
+              "source": {
+                "level": "factory",
+                "file": "skills/review/SKILL.md"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "automations": [
+      {
+        "name": "triage",
+        "path": "automations/triage/automation.md",
+        "enabled": false,
+        "target": {
+          "kind": "worker",
+          "name": "foreman",
+          "source": {
+            "level": "default",
+            "file": "workers/foreman/worker.md",
+            "line": 2,
+            "column": 1,
+            "pointer": "/workerRole"
+          }
+        },
+        "config": {
+          "harness": {
+            "type": {
+              "state": "set",
+              "value": "claude-code",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 3,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "model": {
+              "state": "set",
+              "value": "claude-opus-4-1",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 3,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "reasoningLevel": {
+              "state": "cleared",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 3,
+                "column": 1,
+                "pointer": "/model",
+                "shorthand": true
+              }
+            },
+            "auth": {
+              "state": "unset"
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 16,
+              "column": 3,
+              "pointer": "/workerDefaults/runner"
+            }
+          },
+          "secrets": {
+            "state": "set",
+            "value": [
+              "NPM_TOKEN"
+            ],
+            "source": {
+              "level": "workerDefaults",
+              "file": "factory.yaml",
+              "line": 17,
+              "column": 3,
+              "pointer": "/workerDefaults/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "unset"
+          },
+          "networkPolicy": {
+            "state": "unset"
+          },
+          "hooks": {
+            "state": "unset"
+          },
+          "factoryHooks": {
+            "state": "unset"
+          },
+          "requiredRepos": [
+            {
+              "owner": "acme",
+              "name": "docs",
+              "source": {
+                "level": "worker",
+                "file": "workers/foreman/worker.md",
+                "line": 5,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            },
+            {
+              "owner": "acme",
+              "name": "docs",
+              "source": {
+                "level": "automation",
+                "file": "automations/triage/automation.md",
+                "line": 4,
+                "column": 5,
+                "pointer": "/requiredRepos/0"
+              }
+            }
+          ],
+          "repositories": [
+            {
+              "owner": "acme",
+              "name": "app",
+              "deferred": false,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 4,
+                "column": 5,
+                "pointer": "/repositories/0"
+              }
+            },
+            {
+              "owner": "acme",
+              "name": "docs",
+              "deferred": true,
+              "declared": {
+                "level": "factory",
+                "file": "factory.yaml",
+                "line": 6,
+                "column": 5,
+                "pointer": "/repositories/1"
+              },
+              "requiredBy": [
+                {
+                  "level": "worker",
+                  "file": "workers/foreman/worker.md",
+                  "line": 5,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                },
+                {
+                  "level": "automation",
+                  "file": "automations/triage/automation.md",
+                  "line": 4,
+                  "column": 5,
+                  "pointer": "/requiredRepos/0"
+                }
+              ]
+            }
+          ],
+          "skills": [
+            {
+              "name": "lint",
+              "source": {
+                "level": "factory",
+                "file": "skills/lint/SKILL.md"
+              }
+            },
+            {
+              "name": "review",
+              "source": {
+                "level": "factory",
+                "file": "skills/review/SKILL.md"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "scorers": [
+      {
+        "slug": "review",
+        "name": "Implementation quality",
+        "path": "scorers/review/scorer.md",
+        "config": {
+          "model": {
+            "state": "set",
+            "value": "claude-haiku-4-5",
+            "source": {
+              "level": "scorerDefaults",
+              "file": "factory.yaml",
+              "line": 20,
+              "column": 3,
+              "pointer": "/scorerDefaults/model"
+            }
+          },
+          "runner": {
+            "state": "set",
+            "value": "linux",
+            "source": {
+              "level": "scorerDefaults",
+              "file": "factory.yaml",
+              "line": 21,
+              "column": 3,
+              "pointer": "/scorerDefaults/runner"
+            }
+          },
+          "secrets": {
+            "state": "set",
+            "value": [
+              "SENTRY_TOKEN"
+            ],
+            "source": {
+              "level": "scorer",
+              "file": "scorers/review/scorer.md",
+              "line": 17,
+              "column": 1,
+              "pointer": "/secrets"
+            }
+          },
+          "mcpServers": {
+            "state": "cleared",
+            "source": {
+              "level": "scorer",
+              "file": "scorers/review/scorer.md",
+              "line": 18,
+              "column": 1,
+              "pointer": "/mcpServers"
+            }
+          }
+        }
+      }
+    ],
+    "egress": {
+      "builder": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      },
+      "foreman": {
+        "full": true,
+        "policy": {
+          "level": ""
+        }
+      }
+    },
+    "judges": [
+      {
+        "scorer": "review",
+        "targets": "workers builder",
+        "judge": "sandboxed",
+        "model": "claude-haiku-4-5",
+        "modelSource": "scorerDefaults",
+        "runner": "linux",
+        "runnerSource": "scorerDefaults",
+        "samplingRate": 50,
+        "samplingSource": "scorers/review/scorer.md:16:15 (scorer)",
+        "egress": {
+          "full": true,
+          "policy": {
+            "level": ""
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        subgraph cluster_s1_checks {
+            label="checks, parallel, driven by builder (child run)";
+            s1_checks_start [label="start", shape=oval];
+            s2_review [label="review\nchild run: reviewer\nread-only", shape=box, peripheries=2];
+            s2_review_gate1 [label="gate 1: approve\nalways opens", shape=note];
+            s3_fix [label="fix\nchild run: builder", shape=box, peripheries=2];
+            s1_checks_end [label="end", shape=oval];
+        }
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_checks_start;
+    s1_checks_end -> root_end;
+    s1_checks_start -> s2_review;
+    s1_checks_start -> s3_fix;
+    s2_review -> s1_checks_end;
+    s3_fix -> s1_checks_end;
+    s2_review -> s2_review_gate1 [style=dotted, arrowhead=none];
+}

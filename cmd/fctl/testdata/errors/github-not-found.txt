@@ -1,0 +1,2 @@
+fctl: GitHub could not read acme/widget (404): it does not exist, or the token cannot see it
+fctl: hint: Check that acme/widget is spelled right in the factory. If it is, the token cannot see it: give the token Contents: read on it (a fine-grained token must list the repository). See docs/troubleshooting.md#github-not-found.

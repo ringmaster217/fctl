@@ -1,0 +1,2 @@
+# The enabled webhook warns that it will not receive deliveries in v1.
+policy.webhook-will-not-fire

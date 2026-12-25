@@ -1,0 +1,2 @@
+factory.yaml:11:19: error[xfctl.invalid-value]: x-fctl.maxStageVisits must be at least 1, not 0
+  hint: maxStageVisits is how many times one stage may start in a single run (default 5); use a whole number of 1 or more

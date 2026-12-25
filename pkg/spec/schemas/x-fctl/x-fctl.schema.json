@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fctl x-fctl extension",
+  "description": "Settings fctl reads from the x-fctl extension key. fctl owns this file; it is not one of the vendored Open Factory Spec schemas and is edited by hand. Each $defs entry named after a level is compiled on its own for one place x-fctl may appear: factory (top of factory.yaml), worker (top of worker.md frontmatter), stage (any blueprint stage, at any depth), gate (any gate of a stage), edge (a conditional edge item of a stage's to) and task (top of a benchmark task file). The other $defs entries (deliveryMode, script, timeout) are shared definitions. Some value rules are checked in Go, not here: delivery modes against spec.DeliveryModes (update-pr is a mode that may not be configured), a script object without file, timeout durations and timeout without script, and exitCode strings other than any. Keep this schema free of required, oneOf, anyOf, if, not, propertyNames and enum: pkg/validate maps its errors assuming none of them occur.",
+  "$defs": {
+    "deliveryMode": {
+      "type": "string",
+      "description": "A delivery mode: report, local, draft-pr or pr. update-pr is only accepted as a run flag."
+    },
+    "script": {
+      "type": [
+        "string",
+        "object"
+      ],
+      "pattern": "\\S",
+      "description": "A deterministic check: a shell command run with sh -c, or {file: path} relative to the factory root, run directly. A {file} object must have file; Go checks that.",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "Path to an executable file relative to the factory root."
+        }
+      }
+    },
+    "timeout": {
+      "type": "string",
+      "default": "30m",
+      "description": "How long the script may run, as a Go duration such as 90s, 20m or 1h. Only valid next to script. Go parses it and requires it to be positive."
+    },
+    "factory": {
+      "type": "object",
+      "description": "x-fctl at the top of factory.yaml.",
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "type": "object",
+          "description": "Delivery settings for the whole factory.",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/deliveryMode",
+              "description": "The mode used when no run flag, stage or worker sets one. When omitted, fctl uses draft-pr."
+            }
+          }
+        },
+        "maxStageVisits": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 5,
+          "description": "How many times one blueprint stage may start within a single run before fctl stops the run. Guards against runaway loops."
+        }
+      }
+    },
+    "worker": {
+      "type": "object",
+      "description": "x-fctl at the top of a worker's frontmatter.",
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "$ref": "#/$defs/deliveryMode",
+          "description": "The mode for tasks this worker runs, unless a stage or a run flag sets one."
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "description": "x-fctl on a blueprint stage: a leaf, an inline nested scope or an imported scope, at any depth.",
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "$ref": "#/$defs/deliveryMode",
+          "description": "The mode for this stage, unless a run flag sets one."
+        },
+        "parallel": {
+          "type": "boolean",
+          "description": "Run every direct child of this nested scope at the same time. Only valid on a nested-scope stage."
+        },
+        "readOnly": {
+          "type": "boolean",
+          "description": "Discard the code changes this stage makes (every stage inside, on a nested scope)."
+        },
+        "script": {
+          "$ref": "#/$defs/script",
+          "description": "Make this leaf stage a script stage: the script runs instead of an agent, and the stage's edges route on its exit code."
+        },
+        "timeout": {
+          "$ref": "#/$defs/timeout"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "description": "x-fctl on a gate of a blueprint stage.",
+      "additionalProperties": false,
+      "properties": {
+        "script": {
+          "$ref": "#/$defs/script",
+          "description": "Make this a script gate: the script runs instead of asking a person, and the stage's edges route on its exit code."
+        },
+        "timeout": {
+          "$ref": "#/$defs/timeout"
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "description": "x-fctl at the top of a benchmark task file (benchmarks/<suite>/tasks/<slug>.yaml).",
+      "additionalProperties": false,
+      "properties": {
+        "gateAnswers": {
+          "type": "object",
+          "description": "Answers to the blueprint's gates, by gate name, given to a benchmark trial instead of asking a person. A trial that reaches a gate with no answer here ends as incomplete. Go checks that each name is a gate of the blueprint.",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "The answer, as a person would type it at the gate."
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "description": "x-fctl on a conditional edge of a blueprint stage (an item of the stage's to list).",
+      "additionalProperties": false,
+      "properties": {
+        "exitCode": {
+          "type": [
+            "integer",
+            "array",
+            "string"
+          ],
+          "minimum": 0,
+          "maximum": 255,
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "description": "The exit codes of the stage's script this edge takes: one code, a list of codes, or any. Codes are 0 to 255."
+        }
+      }
+    }
+  }
+}

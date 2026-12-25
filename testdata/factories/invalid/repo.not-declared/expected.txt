@@ -1,0 +1,2 @@
+workers/builder/worker.md:3:5: error[repo.not-declared]: requiredRepos entry "acme/api" matches no repository in factory.yaml
+  hint: did you mean "acme/app"?

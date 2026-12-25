@@ -1,0 +1,2 @@
+scorers/quality/scorer.md:3:1: error[scorer.no-blueprint]: scorer targets stages, but factory.yaml defines no blueprint
+  hint: add a blueprint to factory.yaml, or target workers or scopeMode: task instead

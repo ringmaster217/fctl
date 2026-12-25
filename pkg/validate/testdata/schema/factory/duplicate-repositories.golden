@@ -1,0 +1,1 @@
+factory/duplicate-repositories.yaml:6:5: error[schema.invalid-value]: repositories[1] repeats repositories[0]; entries in repositories must be unique

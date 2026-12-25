@@ -1,0 +1,2 @@
+worker/harness-empty.md:2:1: error[schema.missing-key]: harness needs at least one of "type", "model", "reasoningLevel" or "auth"
+  hint: a harness override must set at least one of type, model, reasoningLevel or auth; a null type or model does not count

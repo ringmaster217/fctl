@@ -1,0 +1,2 @@
+benchmarks/fixes/suite.yaml:6:17: error[benchmark.configuration-worker-not-found]: configuration "opus" overrides worker "biulder", which does not exist
+  hint: did you mean "builder"?

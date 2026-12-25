@@ -267,3 +267,54 @@ func TestDenyLoader(t *testing.T) {
 		t.Fatalf("Compile with dangling ref: err = %v, want deny-loader error", err)
 	}
 }
+
+func TestLookupRoots(t *testing.T) {
+	set, err := Load("0.2.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range Kinds() {
+		root := set.Schema(k)
+		rel := set.Relative(root.Location)
+		if want := string(k) + ".schema.json#"; rel != want {
+			t.Errorf("Relative(%s root) = %q, want %q", k, rel, want)
+		}
+		if got, ok := set.Lookup(rel); !ok || got != root {
+			t.Errorf("Lookup(%q) = %p, %v; want the root %p", rel, got, ok, root)
+		}
+	}
+}
+
+func TestLookupSubschemas(t *testing.T) {
+	set, err := Load("0.2.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sch, ok := set.Lookup("common.schema.json#/$defs/modelXorHarnessRequired")
+	if !ok || len(sch.OneOf) != 2 {
+		t.Fatalf("modelXorHarnessRequired: found=%v schema=%+v", ok, sch)
+	}
+	sch, ok = set.Lookup("factory.schema.json#/properties/workerDefaults")
+	if !ok || sch.Properties["harness"] == nil {
+		t.Fatalf("workerDefaults: found=%v", ok)
+	}
+	if _, ok := set.Lookup("factory.schema.json#/properties/nope"); ok {
+		t.Error("Lookup found a schema that does not exist")
+	}
+}
+
+func TestRelative(t *testing.T) {
+	set, err := Load("0.2.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := baseURL + "0.2.0/common.schema.json#/$defs/mcpServerEntry/patternProperties/%5Ex-"
+	if got, want := set.Relative(in), "common.schema.json#/$defs/mcpServerEntry/patternProperties/^x-"; got != want {
+		t.Errorf("Relative = %q, want %q", got, want)
+	}
+	for _, foreign := range []string{"https://example.com/a.json#/x", "other.json"} {
+		if got := set.Relative(foreign); got != foreign {
+			t.Errorf("Relative(%q) = %q, want it unchanged", foreign, got)
+		}
+	}
+}

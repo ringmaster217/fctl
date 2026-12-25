@@ -1,0 +1,32 @@
+Run 1test00000000000 (succeeded)
+Task:      Fix the failing test (argument)
+Factory:   test factory in /src/widget-factory
+Worker:    foreman
+Delivery:  draft-pr (from default)
+Outcome:   pushed
+           https://github.com/acme/widget/pull/1
+Branches:  acme/widget:fctl/1test00-fix-the-failing-test
+Started:   2026-12-21 11:00:00, took 2m4s
+Usage:     58k tokens (16k in, 1.8k out, 40k cache read, 0 cache write), $0.0750, 6 turns
+Result:    from result.json
+
+Repositories:
+  acme/widget  main@7e34d25  -> fctl/1test00-fix-the-failing-test
+
+Path:
+    1  implement  finished · inline, foreman · 29k tokens, $0.0375
+         Started on it.
+         delivered (draft-pr): opened https://github.com/acme/widget/pull/1
+    2  test       finished · script, foreman
+         script exited 1
+         → implement (the script exited 1)
+    3  implement  finished · inline, foreman, visit 2 · 29k tokens, $0.0375
+         session: resumed s-wip.txt
+         Fixed it.
+         delivered (draft-pr): pushed https://github.com/acme/widget/pull/1
+    4  test       finished · script, foreman, visit 2
+         script exited 0
+         → end (the script exited 0)
+
+Phases:
+  preflight  2s

@@ -1,0 +1,1 @@
+scorer/passing-score-too-high.md:9:15: error[schema.invalid-value]: passingScore must be at most 1, not 1.5

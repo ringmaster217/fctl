@@ -1,0 +1,6 @@
+workers/foreman/worker.md:4:18: error[network.host-invalid]: networkPolicy.allowedHosts entry "*.npmjs.org": wildcards are not supported: list each host
+  hint: write a literal hostname or IP address, such as registry.npmjs.org; any port matches; see fctl docs/network.md#host-matching
+workers/foreman/worker.md:4:33: error[network.host-invalid]: networkPolicy.allowedHosts entry "https://pypi.org": write the host without a scheme (registry.npmjs.org, not https://registry.npmjs.org)
+  hint: write a literal hostname or IP address, such as registry.npmjs.org; any port matches; see fctl docs/network.md#host-matching
+workers/foreman/worker.md:4:53: error[network.host-invalid]: networkPolicy.allowedHosts entry "proxy.golang.org:443": write the host without a port (any port matches)
+  hint: write a literal hostname or IP address, such as registry.npmjs.org; any port matches; see fctl docs/network.md#host-matching

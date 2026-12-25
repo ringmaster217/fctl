@@ -1,0 +1,2 @@
+factory.yaml:18:15: error[blueprint.prompt-path-absolute]: prompt file "/etc/factory/triage.md" is an absolute path; prompt files are given relative to the factory root
+  hint: move the file into the factory and give its path from the root, such as "stages/triage.md"

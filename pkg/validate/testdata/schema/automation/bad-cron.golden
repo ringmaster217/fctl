@@ -1,0 +1,2 @@
+automation/bad-cron.md:6:13: error[schema.invalid-value]: triggers[0].schedule.cron has an invalid format: "every day"
+  hint: Five-field UTC cron expression or standard descriptor (@daily, @hourly, @every 1h).

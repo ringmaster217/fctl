@@ -1,0 +1,7 @@
+name: Fixes
+worker: builder
+configurations:
+  - name: opus
+    workers:
+      - worker: biulder
+        model: claude-opus-4-1

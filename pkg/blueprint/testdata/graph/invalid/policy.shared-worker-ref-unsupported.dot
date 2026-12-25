@@ -1,0 +1,11 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_review [label="review\nchild run: warp/core/task-worker@^1", shape=box, peripheries=2];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_review;
+    s1_review -> root_end;
+}

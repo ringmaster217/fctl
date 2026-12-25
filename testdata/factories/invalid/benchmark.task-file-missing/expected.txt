@@ -1,0 +1,2 @@
+benchmarks/fixes/suite.yaml:3:16: error[benchmark.task-file-missing]: task "second" has no file benchmarks/fixes/tasks/second.yaml
+  hint: add benchmarks/fixes/tasks/second.yaml, or remove "second" from tasks

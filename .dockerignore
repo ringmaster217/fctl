@@ -1,0 +1,7 @@
+# Only images/egress builds from this context; keep it small.
+*
+!go.mod
+!go.sum
+!cmd/fctl-egress
+!internal/egress
+!pkg/netpol

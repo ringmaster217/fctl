@@ -1,0 +1,12 @@
+digraph blueprint {
+    rankdir=TB;
+    subgraph cluster_root {
+        label="blueprint, driven by foreman";
+        root_start [label="start", shape=oval];
+        s1_triage [label="triage\ninline: foreman", shape=box, style=rounded];
+        root_end [label="end", shape=oval];
+    }
+    root_start -> s1_triage [label="(1) The issue needs work."];
+    root_start -> root_end [label="(2) The issue is a duplicate."];
+    s1_triage -> root_end;
+}

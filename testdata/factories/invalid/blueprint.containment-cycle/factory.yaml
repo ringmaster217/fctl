@@ -1,0 +1,36 @@
+schemaVersion: "0.2.0"
+name: fixture
+repositories:
+  - owner: acme
+    name: app
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-4-5
+blueprint:
+  worker: foreman
+  start:
+    to: build
+  stages:
+    build:
+      worker: builder
+      start:
+        to: review
+      stages:
+        review:
+          worker: reviewer
+          start:
+            to: fix
+          stages:
+            fix:
+              worker: builder
+              start:
+                to: patch
+              stages:
+                patch:
+                  worker: builder
+                  prompt: Patch the code.
+                  to: end
+              to: end
+          to: end
+      to: end

@@ -1,0 +1,2 @@
+factory.yaml:20:24: error[xfctl.script-path-absolute]: the script file "/usr/local/bin/lint" of stage "lint" is an absolute path; script files are given relative to the factory root
+  hint: move the script into the factory and give its path from the root, such as "scripts/check.sh"

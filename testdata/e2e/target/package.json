@@ -1,0 +1,10 @@
+{
+  "name": "fctl-e2e-target",
+  "version": "1.0.0",
+  "description": "A small project with one failing test, for fctl's end-to-end run.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

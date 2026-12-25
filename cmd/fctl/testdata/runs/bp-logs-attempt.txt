@@ -1,0 +1,19 @@
+11:00:32  stage spec started (child run, worker task-worker)
+11:00:34  [spec] clone: started
+11:00:36  [spec] clone: done (1 repository)
+11:00:38  [spec] setup: started
+11:00:40  [spec] setup 1 | installing
+11:00:42  [spec] setup: done (1 command)
+11:00:44  [spec] agent: started
+11:00:46  [spec] result (result.json): Spec v1: nullable column.
+11:00:48  [spec] agent: done
+11:00:50  [spec] commit: started
+11:00:52  [spec] commit: done (1 of 1 repository changed)
+11:00:54  stage spec finished: Spec v1: nullable column. [code changed]
+11:00:56  [spec] deliver: started
+11:00:58  [spec] delivery: opened https://github.com/acme/widget/pull/1
+11:01:00  [spec] deliver: done (opened)
+11:01:02  gate schema_signoff of spec opens: scripted
+11:01:04  gate schema_signoff of spec waits for an answer: Review the spec and confirm whether the schema or API change is approved.
+11:01:06  gate schema_signoff of spec answered (terminal): revise: make created_by non-null
+11:01:08  route spec → spec: scripted

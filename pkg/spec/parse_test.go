@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ringmaster217/fctl/internal/golden"
 	"github.com/ringmaster217/fctl/pkg/diag"
 )
 
@@ -500,7 +499,6 @@ func TestParseInvalidCorpus(t *testing.T) {
 					t.Errorf("unexpected code %s: %s", d.Code, d.Message)
 				}
 			}
-			golden.Assert(t, dir+"/expected.txt", renderDiags(t, ds))
 		})
 	}
 	if n != 7 {

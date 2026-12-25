@@ -1,0 +1,2 @@
+automation/missing-triggers.md:2:1: error[schema.missing-key]: missing required key "triggers"
+  hint: One or more event or schedule triggers that invoke this automation.

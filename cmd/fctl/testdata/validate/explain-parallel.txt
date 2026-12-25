@@ -1,0 +1,126 @@
+worker builder (workers/builder/worker.md)
+  role                    implement
+  harness.type            claude-code        factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5  factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app           factory.yaml:4:5 (factory)
+  skills                  (none)
+
+worker foreman (workers/foreman/worker.md)
+  role                    foreman
+  harness.type            claude-code        factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5  factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app           factory.yaml:4:5 (factory)
+  skills                  (none)
+
+worker reviewer (workers/reviewer/worker.md)
+  role                    review
+  harness.type            claude-code        factory.yaml:8:5 (workerDefaults)
+  harness.model           claude-sonnet-4-5  factory.yaml:9:5 (workerDefaults)
+  harness.reasoningLevel  (unset)
+  harness.auth            (unset)
+  runner                  (unset)
+  secrets                 (unset)
+  mcpServers              (unset)
+  networkPolicy           (unset)
+  egress                  full (no networkPolicy applies)
+  hooks                   (unset)
+  factoryHooks            (unset)
+  repositories            acme/app           factory.yaml:4:5 (factory)
+  skills                  (none)
+
+blueprint
+  maxStageVisits          5                  (default)
+
+stage triage
+  runs                    inline
+  worker                  foreman            factory.yaml:16:15 (stage)
+  delivery                draft-pr           (default)
+
+stage checks
+  runs                    parallel scope
+  worker                  builder            factory.yaml:21:15 (stage)
+  delivery                draft-pr           (default)
+
+stage checks/fix
+  runs                    child, parallel job
+  worker                  builder            factory.yaml:27:19 (stage)
+  delivery                draft-pr           (default)
+
+stage checks/lint
+  runs                    child, parallel job
+  worker                  reviewer           factory.yaml:31:19 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage checks/security
+  runs                    scope, parallel job
+  worker                  reviewer           factory.yaml:36:19 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage checks/security/scan
+  runs                    inline
+  worker                  reviewer           factory.yaml:42:23 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage checks/security/audit
+  runs                    child
+  worker                  builder            factory.yaml:46:23 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage checks/probes
+  runs                    parallel scope, parallel job
+  worker                  reviewer           factory.yaml:51:19 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage checks/probes/load
+  runs                    child, parallel job
+  worker                  builder            factory.yaml:57:23 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage checks/probes/smoke
+  runs                    child, parallel job
+  worker                  builder            factory.yaml:61:23 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage survey
+  runs                    parallel scope
+  worker                  reviewer           factory.yaml:75:15 (stage)
+  delivery                draft-pr           (default)
+
+stage survey/docs
+  runs                    child, parallel job
+  worker                  reviewer           factory.yaml:81:19 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+stage survey/tests
+  runs                    child, parallel job
+  worker                  builder            factory.yaml:86:19 (stage)
+  delivery                draft-pr           (default)
+  readOnly                true
+
+valid: 0 errors, 0 warnings in 4 files

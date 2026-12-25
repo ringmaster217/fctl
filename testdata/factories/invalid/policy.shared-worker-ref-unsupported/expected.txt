@@ -1,0 +1,2 @@
+factory.yaml:16:15: error[policy.shared-worker-ref-unsupported]: stage "review" is staffed by shared worker "warp/core/task-worker@^1"; shared workers are valid Open Factory Spec but not supported by fctl v1
+  hint: staff it with a local worker, a directory under workers/; see fctl docs/v1-support.md#shared-workers

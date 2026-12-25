@@ -1,0 +1,34 @@
+name: Harness conformance
+
+# The harnesstest suite against the real Claude Code adapter
+# (docs/harnesses.md): live sessions in Docker, signed in with the e2e
+# setup-token, with the platform-only scenario behind an egress proxy built
+# from images/egress. It costs a dozen short sessions, so it runs nightly and
+# on demand; the fake adapter runs the same suite in every CI run.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance
+  cancel-in-progress: false
+
+jobs:
+  claude-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build the egress image
+        run: echo "FCTL_EGRESS_IMAGE=$(make -s egress-image)" >> "$GITHUB_ENV"
+      - name: Conformance suite
+        run: go test -tags live,docker -timeout 50m -v -run 'TestLiveConformance' ./pkg/harness/claudecode
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.FCTL_E2E_CLAUDE_TOKEN }}

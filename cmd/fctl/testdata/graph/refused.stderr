@@ -1,0 +1,5 @@
+factory.yaml:19:18: error[blueprint.edge-target-unknown]: stage "triage" targets "implemnet", which is not a stage in the root scope
+  hint: did you mean "implement"?
+
+invalid: 1 error, 0 warnings in 3 files
+fctl: the factory has errors; fix them (fctl validate lists them) or pass --force to draw the blueprint anyway

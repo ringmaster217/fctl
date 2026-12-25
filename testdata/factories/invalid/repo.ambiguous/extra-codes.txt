@@ -1,0 +1,2 @@
+# The tree needs a second code forge, and fctl v1 supports only github (T10).
+policy.code-forge-unsupported

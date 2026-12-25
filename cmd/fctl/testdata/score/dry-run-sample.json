@@ -1,0 +1,55 @@
+{
+  "judge": [
+    {
+      "scorer": "Worker care",
+      "target": "stage triage, attempt 1",
+      "judge": "classification",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer"
+    },
+    {
+      "scorer": "Worker care",
+      "target": "stage spec, attempt 2",
+      "judge": "classification",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer"
+    },
+    {
+      "scorer": "Worker care",
+      "target": "stage spec, attempt 3",
+      "judge": "classification",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer"
+    },
+    {
+      "scorer": "Worker care",
+      "target": "stage implement, attempt 4",
+      "judge": "classification",
+      "model": "claude-opus-5-5",
+      "modelSource": "scorer"
+    },
+    {
+      "scorer": "Outcome",
+      "target": "the whole run",
+      "judge": "sandboxed",
+      "model": "claude-sonnet-5-5",
+      "modelSource": "foreman",
+      "runner": "linux"
+    },
+    {
+      "scorer": "Spec quality",
+      "target": "stage spec, attempt 3",
+      "judge": "classification",
+      "model": "claude-sonnet-5-5",
+      "modelSource": "foreman"
+    }
+  ],
+  "leftOut": [
+    {
+      "scorer": "Spec quality",
+      "target": "stage spec, attempt 2",
+      "skip": "sampled out"
+    }
+  ],
+  "run": "1readme000000000"
+}

@@ -1,0 +1,2 @@
+factory.yaml:3:14: error[policy.code-forge-unsupported]: code forge "gitlab" is valid Open Factory Spec but not supported by fctl v1, which works only with "github"
+  hint: remove "gitlab" from codeForges; see fctl docs/v1-support.md#code-forges

@@ -1,0 +1,1022 @@
+{
+  "run": {
+    "id": "1test00000000000",
+    "factory": "test factory",
+    "factoryDir": "/src/widget-factory",
+    "factoryDirty": false,
+    "task": "Fix the failing test",
+    "taskSource": "argument",
+    "worker": "foreman",
+    "mode": "draft-pr",
+    "modeSource": "default",
+    "status": "succeeded",
+    "phase": "setup",
+    "startedAt": "2026-12-21T11:00:00Z",
+    "endedAt": "2026-12-21T11:02:04Z",
+    "usage": {
+      "inputTokens": 16000,
+      "outputTokens": 1800,
+      "cacheReadTokens": 40000,
+      "cacheWriteTokens": 0,
+      "costUsd": 0.075
+    },
+    "turns": 3,
+    "sessionId": "s-fixed.txt",
+    "resultSource": "result.json",
+    "bases": [
+      {
+        "repo": "acme/widget",
+        "dir": "widget",
+        "branch": "main",
+        "sha": "7e34d255ac973e391c627ce7fad5b455d4201353",
+        "work": "fctl/1test00-fix-the-failing-test"
+      }
+    ],
+    "delivery": {
+      "outcome": "pushed",
+      "prs": [
+        "https://github.com/acme/widget/pull/1"
+      ],
+      "branches": [
+        "acme/widget:fctl/1test00-fix-the-failing-test"
+      ],
+      "changed": true
+    },
+    "blueprint": true,
+    "stage": "test",
+    "factoryHash": "0cbf9d7538aa883f16b6f24a94b8078c864879d8a5dd75329c8b66e0b2f6c68f",
+    "stages": [
+      {
+        "attempt": 1,
+        "stage": "implement",
+        "usage": {
+          "inputTokens": 8000,
+          "outputTokens": 900,
+          "cacheReadTokens": 20000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0375
+        }
+      },
+      {
+        "attempt": 2,
+        "stage": "test",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      },
+      {
+        "attempt": 3,
+        "stage": "implement",
+        "usage": {
+          "inputTokens": 8000,
+          "outputTokens": 900,
+          "cacheReadTokens": 20000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0375
+        }
+      },
+      {
+        "attempt": 4,
+        "stage": "test",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        }
+      }
+    ],
+    "deliveries": [
+      {
+        "stage": "implement",
+        "attempt": 1,
+        "mode": "draft-pr",
+        "delivery": {
+          "outcome": "opened",
+          "prs": [
+            "https://github.com/acme/widget/pull/1"
+          ],
+          "branches": [
+            "acme/widget:fctl/1test00-fix-the-failing-test"
+          ],
+          "changed": true
+        }
+      },
+      {
+        "stage": "implement",
+        "attempt": 3,
+        "mode": "draft-pr",
+        "delivery": {
+          "outcome": "pushed",
+          "prs": [
+            "https://github.com/acme/widget/pull/1"
+          ],
+          "branches": [
+            "acme/widget:fctl/1test00-fix-the-failing-test"
+          ],
+          "changed": true
+        }
+      }
+    ],
+    "request": {
+      "timeoutMs": 7200000
+    }
+  },
+  "events": [
+    {
+      "v": 1,
+      "type": "run.started",
+      "run": "1test00000000000",
+      "seq": 1,
+      "time": "2026-12-21T11:00:00Z",
+      "data": {
+        "factory": "test factory",
+        "worker": "foreman",
+        "mode": "draft-pr",
+        "modeSource": "default",
+        "task": "Fix the failing test",
+        "blueprint": true
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 2,
+      "time": "2026-12-21T11:00:02Z",
+      "data": {
+        "phase": "preflight"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 3,
+      "time": "2026-12-21T11:00:04Z",
+      "data": {
+        "phase": "preflight"
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.started",
+      "run": "1test00000000000",
+      "seq": 4,
+      "time": "2026-12-21T11:00:06Z",
+      "data": {
+        "stage": "implement",
+        "scope": "",
+        "attempt": 1,
+        "visit": 1,
+        "worker": "foreman",
+        "kind": "inline"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 5,
+      "time": "2026-12-21T11:00:08Z",
+      "data": {
+        "phase": "clone",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 6,
+      "time": "2026-12-21T11:00:10Z",
+      "data": {
+        "phase": "clone",
+        "note": "1 repository",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 7,
+      "time": "2026-12-21T11:00:12Z",
+      "data": {
+        "phase": "setup",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "setup.output",
+      "run": "1test00000000000",
+      "seq": 8,
+      "time": "2026-12-21T11:00:14Z",
+      "data": {
+        "index": 0,
+        "command": "echo installing",
+        "stream": "stdout",
+        "line": "installing",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 9,
+      "time": "2026-12-21T11:00:16Z",
+      "data": {
+        "phase": "setup",
+        "note": "1 command",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 10,
+      "time": "2026-12-21T11:00:18Z",
+      "data": {
+        "phase": "agent",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "result.collected",
+      "run": "1test00000000000",
+      "seq": 11,
+      "time": "2026-12-21T11:00:20Z",
+      "data": {
+        "summary": "Started on it.",
+        "source": "result.json",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 12,
+      "time": "2026-12-21T11:00:22Z",
+      "data": {
+        "phase": "agent",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 13,
+      "time": "2026-12-21T11:00:24Z",
+      "data": {
+        "phase": "commit",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 14,
+      "time": "2026-12-21T11:00:26Z",
+      "data": {
+        "phase": "commit",
+        "note": "1 of 1 repository changed",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.finished",
+      "run": "1test00000000000",
+      "seq": 15,
+      "time": "2026-12-21T11:00:28Z",
+      "data": {
+        "stage": "implement",
+        "scope": "",
+        "attempt": 1,
+        "result": {
+          "summary": "Started on it."
+        },
+        "source": "result.json",
+        "changed": true,
+        "bundle": "001-implement.bundle",
+        "heads": {
+          "widget": "5fd4f6912df1eeeac6db4dc471e6fdf16f7b6e90"
+        },
+        "sessionId": "s-wip.txt",
+        "usage": {
+          "inputTokens": 8000,
+          "outputTokens": 900,
+          "cacheReadTokens": 20000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0375
+        },
+        "turns": 3,
+        "durationMs": 60000
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 16,
+      "time": "2026-12-21T11:00:30Z",
+      "data": {
+        "phase": "deliver",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "delivery.done",
+      "run": "1test00000000000",
+      "seq": 17,
+      "time": "2026-12-21T11:00:32Z",
+      "data": {
+        "mode": "draft-pr",
+        "outcome": "opened",
+        "prs": [
+          "https://github.com/acme/widget/pull/1"
+        ],
+        "branches": [
+          "acme/widget:fctl/1test00-fix-the-failing-test"
+        ],
+        "stage": "implement",
+        "attempt": 1,
+        "modeSource": "default"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 18,
+      "time": "2026-12-21T11:00:34Z",
+      "data": {
+        "phase": "deliver",
+        "note": "opened",
+        "attempt": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.started",
+      "run": "1test00000000000",
+      "seq": 19,
+      "time": "2026-12-21T11:00:36Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "visit": 1,
+        "worker": "foreman",
+        "kind": "script",
+        "from": "001-implement.bundle"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 20,
+      "time": "2026-12-21T11:00:38Z",
+      "data": {
+        "phase": "clone",
+        "attempt": 2
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 21,
+      "time": "2026-12-21T11:00:40Z",
+      "data": {
+        "phase": "clone",
+        "note": "1 repository",
+        "attempt": 2
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 22,
+      "time": "2026-12-21T11:00:42Z",
+      "data": {
+        "phase": "setup",
+        "attempt": 2
+      }
+    },
+    {
+      "v": 1,
+      "type": "setup.output",
+      "run": "1test00000000000",
+      "seq": 23,
+      "time": "2026-12-21T11:00:44Z",
+      "data": {
+        "index": 0,
+        "command": "echo installing",
+        "stream": "stdout",
+        "line": "installing",
+        "attempt": 2
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 24,
+      "time": "2026-12-21T11:00:46Z",
+      "data": {
+        "phase": "setup",
+        "note": "1 command",
+        "attempt": 2
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 25,
+      "time": "2026-12-21T11:00:48Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "stream": "stdout",
+        "line": "README.md"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 26,
+      "time": "2026-12-21T11:00:50Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "stream": "stdout",
+        "line": "test.sh"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 27,
+      "time": "2026-12-21T11:00:52Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "stream": "stdout",
+        "line": "wip.txt"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 28,
+      "time": "2026-12-21T11:00:54Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "stream": "stdout",
+        "line": "checking"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.finished",
+      "run": "1test00000000000",
+      "seq": 29,
+      "time": "2026-12-21T11:00:56Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "exitCode": 1,
+        "tail": "README.md\ntest.sh\nwip.txt\nchecking",
+        "durationMs": 2000,
+        "log": "002-test.script.log"
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.finished",
+      "run": "1test00000000000",
+      "seq": 30,
+      "time": "2026-12-21T11:00:58Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "result": {
+          "summary": "The script exited 1."
+        },
+        "source": "script",
+        "changed": false,
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "durationMs": 60000
+      }
+    },
+    {
+      "v": 1,
+      "type": "route.decided",
+      "run": "1test00000000000",
+      "seq": 31,
+      "time": "2026-12-21T11:01:00Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 2,
+        "candidates": [
+          "end",
+          "implement"
+        ],
+        "target": "implement",
+        "reason": "the script exited 1",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "exitCode": 1
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.started",
+      "run": "1test00000000000",
+      "seq": 32,
+      "time": "2026-12-21T11:01:02Z",
+      "data": {
+        "stage": "implement",
+        "scope": "",
+        "attempt": 3,
+        "visit": 2,
+        "worker": "foreman",
+        "kind": "inline",
+        "from": "001-implement.bundle"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 33,
+      "time": "2026-12-21T11:01:04Z",
+      "data": {
+        "phase": "clone",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 34,
+      "time": "2026-12-21T11:01:06Z",
+      "data": {
+        "phase": "clone",
+        "note": "1 repository",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 35,
+      "time": "2026-12-21T11:01:08Z",
+      "data": {
+        "phase": "setup",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "setup.output",
+      "run": "1test00000000000",
+      "seq": 36,
+      "time": "2026-12-21T11:01:10Z",
+      "data": {
+        "index": 0,
+        "command": "echo installing",
+        "stream": "stdout",
+        "line": "installing",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 37,
+      "time": "2026-12-21T11:01:12Z",
+      "data": {
+        "phase": "setup",
+        "note": "1 command",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 38,
+      "time": "2026-12-21T11:01:14Z",
+      "data": {
+        "phase": "agent",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "session.resumed",
+      "run": "1test00000000000",
+      "seq": 39,
+      "time": "2026-12-21T11:01:16Z",
+      "data": {
+        "stage": "implement",
+        "scope": "",
+        "attempt": 3,
+        "sessionId": "s-wip.txt"
+      }
+    },
+    {
+      "v": 1,
+      "type": "result.collected",
+      "run": "1test00000000000",
+      "seq": 40,
+      "time": "2026-12-21T11:01:18Z",
+      "data": {
+        "summary": "Fixed it.",
+        "source": "result.json",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 41,
+      "time": "2026-12-21T11:01:20Z",
+      "data": {
+        "phase": "agent",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 42,
+      "time": "2026-12-21T11:01:22Z",
+      "data": {
+        "phase": "commit",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 43,
+      "time": "2026-12-21T11:01:24Z",
+      "data": {
+        "phase": "commit",
+        "note": "1 of 1 repository changed",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.finished",
+      "run": "1test00000000000",
+      "seq": 44,
+      "time": "2026-12-21T11:01:26Z",
+      "data": {
+        "stage": "implement",
+        "scope": "",
+        "attempt": 3,
+        "result": {
+          "summary": "Fixed it."
+        },
+        "source": "result.json",
+        "changed": true,
+        "bundle": "003-implement.bundle",
+        "heads": {
+          "widget": "f7f8a74aa39719199418da6bde60d1c9c6969d77"
+        },
+        "sessionId": "s-fixed.txt",
+        "usage": {
+          "inputTokens": 8000,
+          "outputTokens": 900,
+          "cacheReadTokens": 20000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.0375
+        },
+        "turns": 3,
+        "durationMs": 60000
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 45,
+      "time": "2026-12-21T11:01:28Z",
+      "data": {
+        "phase": "deliver",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "delivery.done",
+      "run": "1test00000000000",
+      "seq": 46,
+      "time": "2026-12-21T11:01:30Z",
+      "data": {
+        "mode": "draft-pr",
+        "outcome": "pushed",
+        "prs": [
+          "https://github.com/acme/widget/pull/1"
+        ],
+        "branches": [
+          "acme/widget:fctl/1test00-fix-the-failing-test"
+        ],
+        "stage": "implement",
+        "attempt": 3,
+        "modeSource": "default"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 47,
+      "time": "2026-12-21T11:01:32Z",
+      "data": {
+        "phase": "deliver",
+        "note": "pushed",
+        "attempt": 3
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.started",
+      "run": "1test00000000000",
+      "seq": 48,
+      "time": "2026-12-21T11:01:34Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "visit": 2,
+        "worker": "foreman",
+        "kind": "script",
+        "from": "003-implement.bundle"
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 49,
+      "time": "2026-12-21T11:01:36Z",
+      "data": {
+        "phase": "clone",
+        "attempt": 4
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 50,
+      "time": "2026-12-21T11:01:38Z",
+      "data": {
+        "phase": "clone",
+        "note": "1 repository",
+        "attempt": 4
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.started",
+      "run": "1test00000000000",
+      "seq": 51,
+      "time": "2026-12-21T11:01:40Z",
+      "data": {
+        "phase": "setup",
+        "attempt": 4
+      }
+    },
+    {
+      "v": 1,
+      "type": "setup.output",
+      "run": "1test00000000000",
+      "seq": 52,
+      "time": "2026-12-21T11:01:42Z",
+      "data": {
+        "index": 0,
+        "command": "echo installing",
+        "stream": "stdout",
+        "line": "installing",
+        "attempt": 4
+      }
+    },
+    {
+      "v": 1,
+      "type": "phase.finished",
+      "run": "1test00000000000",
+      "seq": 53,
+      "time": "2026-12-21T11:01:44Z",
+      "data": {
+        "phase": "setup",
+        "note": "1 command",
+        "attempt": 4
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 54,
+      "time": "2026-12-21T11:01:46Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "stream": "stdout",
+        "line": "README.md"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 55,
+      "time": "2026-12-21T11:01:48Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "stream": "stdout",
+        "line": "fixed.txt"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 56,
+      "time": "2026-12-21T11:01:50Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "stream": "stdout",
+        "line": "test.sh"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 57,
+      "time": "2026-12-21T11:01:52Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "stream": "stdout",
+        "line": "wip.txt"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.output",
+      "run": "1test00000000000",
+      "seq": 58,
+      "time": "2026-12-21T11:01:54Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "stream": "stdout",
+        "line": "checking"
+      }
+    },
+    {
+      "v": 1,
+      "type": "script.finished",
+      "run": "1test00000000000",
+      "seq": 59,
+      "time": "2026-12-21T11:01:56Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "exitCode": 0,
+        "tail": "README.md\nfixed.txt\ntest.sh\nwip.txt\nchecking",
+        "durationMs": 2000,
+        "log": "004-test.script.log"
+      }
+    },
+    {
+      "v": 1,
+      "type": "stage.finished",
+      "run": "1test00000000000",
+      "seq": 60,
+      "time": "2026-12-21T11:01:58Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "result": {
+          "summary": "The script exited 0."
+        },
+        "source": "script",
+        "changed": false,
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "durationMs": 60000
+      }
+    },
+    {
+      "v": 1,
+      "type": "route.decided",
+      "run": "1test00000000000",
+      "seq": 61,
+      "time": "2026-12-21T11:02:00Z",
+      "data": {
+        "stage": "test",
+        "scope": "",
+        "attempt": 4,
+        "candidates": [
+          "end",
+          "implement"
+        ],
+        "target": "end",
+        "reason": "the script exited 0",
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "costUsd": 0
+        },
+        "exitCode": 0
+      }
+    },
+    {
+      "v": 1,
+      "type": "run.finished",
+      "run": "1test00000000000",
+      "seq": 62,
+      "time": "2026-12-21T11:02:02Z",
+      "data": {
+        "status": "succeeded",
+        "usage": {
+          "inputTokens": 16000,
+          "outputTokens": 1800,
+          "cacheReadTokens": 40000,
+          "cacheWriteTokens": 0,
+          "costUsd": 0.075
+        }
+      }
+    }
+  ]
+}

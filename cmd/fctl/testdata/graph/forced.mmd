@@ -1,0 +1,12 @@
+flowchart TD
+    subgraph root["blueprint, driven by foreman"]
+        root_start(["start"])
+        s1_triage("triage<br/>inline: foreman")
+        s2_implement[["implement<br/>child run: builder"]]
+        root_missing1["not in this scope: implemnet"]
+        root_end(["end"])
+    end
+    root_start --> s1_triage
+    s1_triage -->|"(1) Work is needed."| root_missing1
+    s1_triage -->|"(2) Nothing to do."| root_end
+    s2_implement --> root_end

@@ -1,0 +1,12 @@
+title: 'Fix the retry loop: the client retries forever on a 400.'
+prompt: |-
+  Fix the retry loop: the client retries forever on a 400.
+
+  Stop retrying on 4xx responses but keep retrying 503s.
+# drafted by fctl from run 01jzz00000aaaaaa: review before committing
+successCriteria: |-
+  - A 400 response is not retried.
+  - 503 responses are still retried.
+startingRepoRefs:
+  - github.com:acme/widget@4b825dc642cb6eb9a060e54bf8d69288fbee4904
+  - github.com:acme/docs@1111111111111111111111111111111111111111

@@ -1,0 +1,4 @@
+authMode: signature
+signatureScheme: standard-webhooks
+secretName: SIGNING_SECRET
+deliveryIdHeader: webhook-id

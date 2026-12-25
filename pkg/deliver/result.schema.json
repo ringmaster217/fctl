@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fctl stage result",
+  "description": "What an agent writes to /factory/out/result.json when it finishes.",
+  "type": "object",
+  "required": ["summary"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What was done or found, in a few sentences, or the full answer for a question."
+    },
+    "artifacts": {
+      "type": "object",
+      "description": "Named outputs the task asked for: a short value, or a path under /workspace.",
+      "additionalProperties": { "type": "string" }
+    },
+    "pr": {
+      "type": "object",
+      "description": "The pull request title and body, when the code changed.",
+      "required": ["title"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "body": { "type": "string" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

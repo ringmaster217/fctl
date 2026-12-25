@@ -1,0 +1,21 @@
+{"v":1,"type":"run.started","run":"0abcdefghjkmnpqr","seq":1,"time":"2026-12-21T10:00:00Z","data":{"factory":"widget factory","worker":"foreman","mode":"draft-pr","modeSource":"default","task":"Fix the failing test"}}
+{"v":1,"type":"phase.started","run":"0abcdefghjkmnpqr","seq":2,"time":"2026-12-21T10:00:03Z","data":{"phase":"preflight"}}
+{"v":1,"type":"phase.finished","run":"0abcdefghjkmnpqr","seq":3,"time":"2026-12-21T10:00:06Z","data":{"phase":"preflight"}}
+{"v":1,"type":"phase.started","run":"0abcdefghjkmnpqr","seq":4,"time":"2026-12-21T10:00:09Z","data":{"phase":"clone"}}
+{"v":1,"type":"phase.finished","run":"0abcdefghjkmnpqr","seq":5,"time":"2026-12-21T10:00:12Z","data":{"phase":"clone","note":"1 repository"}}
+{"v":1,"type":"phase.started","run":"0abcdefghjkmnpqr","seq":6,"time":"2026-12-21T10:00:15Z","data":{"phase":"setup"}}
+{"v":1,"type":"setup.output","run":"0abcdefghjkmnpqr","seq":7,"time":"2026-12-21T10:00:18Z","data":{"index":0,"command":"npm ci","stream":"stdout","line":"added 12 packages"}}
+{"v":1,"type":"phase.finished","run":"0abcdefghjkmnpqr","seq":8,"time":"2026-12-21T10:00:21Z","data":{"phase":"setup","note":"1 command"}}
+{"v":1,"type":"phase.started","run":"0abcdefghjkmnpqr","seq":9,"time":"2026-12-21T10:00:24Z","data":{"phase":"agent"}}
+{"v":1,"type":"harness.tool.started","run":"0abcdefghjkmnpqr","seq":10,"time":"2026-12-21T10:00:27Z","data":{"id":"t1","name":"Bash","input":"npm test"}}
+{"v":1,"type":"harness.tool.finished","run":"0abcdefghjkmnpqr","seq":11,"time":"2026-12-21T10:00:30Z","data":{"id":"t1","name":"Bash","output":"1 failing","isError":true}}
+{"v":1,"type":"harness.usage","run":"0abcdefghjkmnpqr","seq":12,"time":"2026-12-21T10:00:33Z","data":{"usage":{"inputTokens":1200,"outputTokens":340,"cacheReadTokens":9000,"cacheWriteTokens":0,"costUsd":0.0412},"turns":3}}
+{"v":1,"type":"harness.message","run":"0abcdefghjkmnpqr","seq":13,"time":"2026-12-21T10:00:36Z","data":{"role":"assistant","text":"The test compared against a stale fixture.\nI updated it."}}
+{"v":1,"type":"result.collected","run":"0abcdefghjkmnpqr","seq":14,"time":"2026-12-21T10:00:39Z","data":{"summary":"Updated the stale fixture.","source":"result.json"}}
+{"v":1,"type":"phase.finished","run":"0abcdefghjkmnpqr","seq":15,"time":"2026-12-21T10:00:42Z","data":{"phase":"agent"}}
+{"v":1,"type":"phase.started","run":"0abcdefghjkmnpqr","seq":16,"time":"2026-12-21T10:00:45Z","data":{"phase":"commit"}}
+{"v":1,"type":"phase.finished","run":"0abcdefghjkmnpqr","seq":17,"time":"2026-12-21T10:00:48Z","data":{"phase":"commit","note":"1 of 1 repository changed"}}
+{"v":1,"type":"phase.started","run":"0abcdefghjkmnpqr","seq":18,"time":"2026-12-21T10:00:51Z","data":{"phase":"deliver"}}
+{"v":1,"type":"delivery.done","run":"0abcdefghjkmnpqr","seq":19,"time":"2026-12-21T10:00:54Z","data":{"mode":"draft-pr","outcome":"opened","prs":["https://github.com/acme/widget/pull/7"]}}
+{"v":1,"type":"phase.finished","run":"0abcdefghjkmnpqr","seq":20,"time":"2026-12-21T10:00:57Z","data":{"phase":"deliver","note":"opened"}}
+{"v":1,"type":"run.finished","run":"0abcdefghjkmnpqr","seq":21,"time":"2026-12-21T10:01:00Z","data":{"status":"succeeded","usage":{"inputTokens":1200,"outputTokens":340,"cacheReadTokens":9000,"cacheWriteTokens":0,"costUsd":0.0412}}}

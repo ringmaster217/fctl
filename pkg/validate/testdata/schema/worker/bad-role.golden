@@ -1,0 +1,2 @@
+worker/bad-role.md:2:13: error[schema.invalid-value]: workerRole must be one of "foreman", "triage", "spec", "implement", "review", "verify", "custom" or null, not "formean"
+  hint: did you mean "foreman"?

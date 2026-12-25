@@ -1,0 +1,5 @@
+Would remove 1 run that ended before 2026-12-21 10:30:
+  0abcdef  succeeded  2026-12-21 10:01  1 volume, record and artifacts
+Would remove 1 orphaned resource (their run has no record here):
+  volume  fctl-0orphan000000000-workspace  run 0orphan000000000
+Would remove 1 run (1 volume; records) and 1 orphaned resource.

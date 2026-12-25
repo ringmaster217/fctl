@@ -1,0 +1,9 @@
+setupCommands:
+  - export PAGER=cat
+  - null
+  - make deps
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: "node:22-bookworm"
