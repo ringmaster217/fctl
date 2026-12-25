@@ -23,8 +23,10 @@ prunes old ones. A factory's scorers judge each finished run, and fctl score
 judges a saved run again; fctl bench runs a benchmark suite against several
 configurations and compares them. fctl doctor checks the machine and the
 factory when something does not work, and fctl version prints what to put in
-a bug report. The docs directory in the fctl repository covers each command
-(docs/README.md), starting with docs/getting-started.md.
+a bug report.
+
+fctl docs prints the guides, starting with fctl docs getting-started. To write
+or change a factory's files, read fctl docs authoring and fctl schema.
 
 Exit codes: 0 success; 1 a failed check: an invalid factory, a failed run or
 preflight, nothing graph can draw, files in init's way; 2 usage or internal
@@ -36,12 +38,14 @@ interrupted with Ctrl-C.
 
 - [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
 - [`fctl bench`](fctl_bench.md): Run and compare benchmark suites, and grow them from real runs
+- [`fctl docs`](fctl_docs.md): Print fctl's guides
 - [`fctl doctor`](fctl_doctor.md): Check the host and the factory for problems
 - [`fctl graph`](fctl_graph.md): Print the blueprint as a Mermaid or Graphviz diagram
 - [`fctl init`](fctl_init.md): Create a starter factory
 - [`fctl run`](fctl_run.md): Run a task with the factory's foreman (or --worker) in a sandbox
 - [`fctl runner`](fctl_runner.md): Work with the factory's runners
 - [`fctl runs`](fctl_runs.md): List, show, resume, cancel and prune runs
+- [`fctl schema`](fctl_schema.md): Print the JSON Schema of a factory file
 - [`fctl score`](fctl_score.md): Score a saved run with the factory's scorers as they are now
 - [`fctl secrets`](fctl_secrets.md): Store the secrets workers use
 - [`fctl validate`](fctl_validate.md): Check a factory against the Open Factory Spec

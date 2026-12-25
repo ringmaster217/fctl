@@ -22,7 +22,7 @@ Values come from two providers. An environment variable FCTL_SECRET_<NAME>
 (the name in upper case, other characters as underscores) wins over the file
 <state-dir>/secrets.yaml, which must have mode 0600. Names must be valid
 environment variable names. Values are masked in every log and transcript fctl
-writes. See docs/secrets.md.`,
+writes. See fctl docs secrets.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}

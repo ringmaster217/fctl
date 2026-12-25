@@ -12,22 +12,22 @@ fctl validate [flags]
 validate reads the factory tree and reports every problem it finds, each with
 a file, line and column, then a summary such as "invalid: 3 errors, 2 warnings
 in 14 files". Stages run in order: discover, parse, schema, cross-file
-invariants, fctl v1 limits (docs/v1-support.md) and fctl's own x-fctl settings
-(docs/x-fctl.md). A file that fails parsing or its schema is left out of the
+invariants, fctl v1 limits (fctl docs v1-support) and fctl's own x-fctl settings
+(fctl docs x-fctl). A file that fails parsing or its schema is left out of the
 later checks, so one mistake gives one diagnostic.
 
 Errors fail validation. Warnings (automations and webhooks, which v1 does not
 run) do not, unless you pass --strict.
 
 --explain prints each worker's, automation's and scorer's effective
-configuration and where every value came from (rules: docs/resolution.md),
+configuration and where every value came from (rules: fctl docs resolution),
 then how fctl runs each blueprint stage: inline or as a child run, its
 worker, delivery mode, script and timeout, and the visit limit
-(docs/blueprints.md). It only runs when validation passes.
+(fctl docs blueprints). It only runs when validation passes.
 
 --output json prints one object with summary, diagnostics and, with --explain,
 explain. Exit codes: 0 valid, 1 invalid (or warnings with --strict), 2 usage or
-internal error. See docs/validate.md.
+internal error. See fctl docs validate.
 ```
 
 ## Flags

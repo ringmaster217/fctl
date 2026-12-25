@@ -2,7 +2,9 @@ Initialized a factory in $DIR:
   created factory.yaml
   created workers/foreman/worker.md
   created runners/linux.yaml
+  created AGENTS.md
+  created CLAUDE.md
 
 valid: 0 errors, 0 warnings in 3 files
 
-Next: edit the foreman's prompt in workers/foreman/worker.md, then check the factory with fctl validate.
+Next: edit the foreman's prompt in workers/foreman/worker.md, then check the factory with fctl validate. A coding agent started here can change the factory for you; AGENTS.md tells it how.

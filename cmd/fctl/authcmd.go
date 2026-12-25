@@ -38,7 +38,7 @@ func newAuthCmd(gf *globalFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "auth",
 		Short: "Store and check the Claude Code and GitHub tokens",
-		Long: `auth manages the two tokens a run uses (docs/auth.md):
+		Long: `auth manages the two tokens a run uses (fctl docs auth):
 
   login   store a Claude Code setup-token (from claude setup-token)
   github  store a GitHub token, after checking it can read the factory's repositories

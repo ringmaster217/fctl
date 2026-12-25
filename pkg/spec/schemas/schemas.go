@@ -94,6 +94,12 @@ var (
 	cache   = map[string]func() loaded{}
 )
 
+// Source returns the raw schema file of a spec version. name is a Kind, or
+// "common" for the shared definitions.
+func Source(version, name string) ([]byte, error) {
+	return files.ReadFile(version + "/" + name + ".schema.json")
+}
+
 // Load returns the compiled schemas for a spec version. Each version is
 // compiled once; later calls, from any goroutine, return the same *Set.
 func Load(version string) (*Set, error) {

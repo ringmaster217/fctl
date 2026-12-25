@@ -110,7 +110,7 @@ func TestRenderInitGolden(t *testing.T) {
 		paths = append(paths, f.Path)
 		golden.Assert(t, filepath.Join(initGoldenTree, filepath.FromSlash(f.Path)), f.Content)
 	}
-	want := []string{"factory.yaml", "workers/foreman/worker.md", "runners/linux.yaml"}
+	want := []string{"factory.yaml", "workers/foreman/worker.md", "runners/linux.yaml", "AGENTS.md", "CLAUDE.md"}
 	if !slices.Equal(paths, want) {
 		t.Errorf("paths = %v, want %v", paths, want)
 	}

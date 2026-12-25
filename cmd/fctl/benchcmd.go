@@ -27,7 +27,7 @@ func newBenchCmd(gf *globalFlags) *cobra.Command {
 		Use:   "bench",
 		Short: "Run and compare benchmark suites, and grow them from real runs",
 		Long: `bench works with the factory's benchmark suites (benchmarks/<suite>/). See
-docs/benchmarks.md.`,
+fctl docs benchmarks.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}

@@ -49,7 +49,7 @@ and model, and what is left out, without calling a model.
 
 A scorer without a runner is judged by one model call on a dossier of the
 target (its task, prompt, result, transcript and diff); a scorer with a runner
-by an agent session in a sandbox on that runner. See docs/scoring.md.
+by an agent session in a sandbox on that runner. See fctl docs scoring.
 
 Exit codes: 0 every judge answered, 1 a judge errored (or the factory is
 invalid), 2 usage or internal error, 130 interrupted.`,

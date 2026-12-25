@@ -9,7 +9,7 @@ fctl auth [flags]
 ```
 
 ```text
-auth manages the two tokens a run uses (docs/auth.md):
+auth manages the two tokens a run uses (fctl docs auth):
 
   login   store a Claude Code setup-token (from claude setup-token)
   github  store a GitHub token, after checking it can read the factory's repositories
