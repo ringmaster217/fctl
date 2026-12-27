@@ -62,6 +62,10 @@ const (
 	ExitCodeAny          = "any"
 )
 
+// BacklogLabelDefault is the label that marks a ready issue when
+// x-fctl.backlog.label is not set.
+const BacklogLabelDefault = "fctl"
+
 var deliveryModes = []DeliveryMode{DeliveryReport, DeliveryLocal, DeliveryDraftPR, DeliveryPR, DeliveryUpdatePR}
 
 // DeliveryModes returns every mode, in documentation order.
@@ -103,10 +107,14 @@ type FactoryXFctl struct {
 	Pos             diag.Pos            // the x-fctl value; zero when the key is absent
 	DeliveryDefault Field[DeliveryMode] // x-fctl.delivery.default
 	MaxStageVisits  Field[int]          // x-fctl.maxStageVisits
+	BacklogLabel    Field[string]       // x-fctl.backlog.label
 }
 
 // Delivery returns the factory's default mode, or DefaultDeliveryMode.
 func (x FactoryXFctl) Delivery() DeliveryMode { return x.DeliveryDefault.Or(DefaultDeliveryMode) }
+
+// Label returns the backlog's label, or BacklogLabelDefault.
+func (x FactoryXFctl) Label() string { return x.BacklogLabel.Or(BacklogLabelDefault) }
 
 // StageVisitLimit returns maxStageVisits, or MaxStageVisitsDefault.
 func (x FactoryXFctl) StageVisitLimit() int { return x.MaxStageVisits.Or(MaxStageVisitsDefault) }
@@ -207,7 +215,7 @@ func (f *Factory) XFctl() FactoryXFctl {
 	if !ok {
 		return FactoryXFctl{}
 	}
-	return FactoryXFctl{Pos: b.pos, DeliveryDefault: b.mode("delivery", "default"), MaxStageVisits: b.visits()}
+	return FactoryXFctl{Pos: b.pos, DeliveryDefault: b.mode("delivery", "default"), MaxStageVisits: b.visits(), BacklogLabel: b.backlogLabel()}
 }
 
 // WorkerXFctl returns w's x-fctl. w must come from f.
@@ -538,6 +546,16 @@ func (b xfctlBlock) exitCode() Field[ExitCodes] {
 		return Field[ExitCodes]{}
 	}
 	return fieldAt(b, e, "exitCode")
+}
+
+// backlogLabel reads backlog.label: a non-empty string.
+func (b xfctlBlock) backlogLabel() Field[string] {
+	v, _ := walk(b.val, []string{"backlog", "label"})
+	s, isStr := v.(string)
+	if !isStr || strings.TrimSpace(s) == "" {
+		return Field[string]{}
+	}
+	return fieldAt(b, s, "backlog", "label")
 }
 
 // visits reads maxStageVisits: a whole number of at least MaxStageVisitsMin.

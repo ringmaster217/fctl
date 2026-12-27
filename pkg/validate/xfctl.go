@@ -253,6 +253,9 @@ func xfctlHint(doc *spec.Document, base []string, level schemas.XFctlLevel, d di
 			return h
 		}
 	case diag.XFctlInvalidValue:
+		if rel == "/backlog/label" {
+			return "a label is up to 40 letters, digits, spaces, dots, slashes, dashes or underscores, starting with a letter or digit and not ending in a space"
+		}
 		if rel == "/maxStageVisits" {
 			return fmt.Sprintf("maxStageVisits is how many times one stage may start in a single run (default %d); use a whole number of %d or more",
 				spec.MaxStageVisitsDefault, spec.MaxStageVisitsMin)

@@ -65,6 +65,7 @@ type NewPR struct {
 
 // Forge is the code forge API fctl uses.
 type Forge interface {
+	Issues
 	// Repo returns the repository, its default branch, visibility and the
 	// token's permissions.
 	Repo(ctx context.Context, owner, name string) (Repo, error)

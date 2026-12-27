@@ -29,6 +29,9 @@ type Forge struct {
 	Comments []Comment
 	// CommentErr, when set, fails CommentOnPullRequest.
 	CommentErr error
+	// IssueErr, when set, fails the issue methods.
+	IssueErr error
+	is       issues
 	// BaseURL is used to build pull request URLs; "https://github.com" when empty.
 	BaseURL string
 }
