@@ -82,8 +82,8 @@ The agent receives the worker's prompt and the task, marked as task text, plus
 a short note about the delivery mode and this instruction:
 
 > When you are done, write a JSON object to `/factory/out/result.json` (create
-> the directory if needed) with these keys: `summary` (required), `artifacts`
-> (optional) and `pr` (optional). Commit your changes on the current branch;
+> the directory if needed) with these keys: `summary` (required), `artifacts`,
+> `questions` and `pr` (all optional). Commit your changes on the current branch;
 > anything left uncommitted is committed for you. Do not push and do not open
 > pull requests: fctl delivers your work after you finish.
 
@@ -93,7 +93,8 @@ most 1 MB:
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `summary` | string, required, not empty | what was done or found; the full answer for a question |
-| `artifacts` | object of strings | named outputs the task asked for: a short value, or a path under `/workspace`. fctl keeps the string only, not the file it names ([blueprints.md](blueprints.md#inline-stages-and-child-runs)) |
+| `artifacts` | object of strings | named outputs the task asked for: a short value, or a path under `/workspace`. fctl keeps the string only, not the file it names ([blueprints.md](blueprints.md#inline-stages-and-child-runs)), except at a gate ([below](#what-a-gate-shows)) |
+| `questions` | list | decisions a person must make: `question` (required), `context`, `options` (strings) and `recommendation` |
 | `pr.title` | string, 1–256 characters | the pull request title |
 | `pr.body` | string | the pull request body, in Markdown |
 
@@ -102,6 +103,16 @@ Other top-level keys are allowed and ignored.
 If the file is missing or invalid, the run does not fail. fctl uses the agent's
 final message as the summary and records why (`fctl runs show` prints it under
 Result). The stored file is kept as the `result.json` artifact.
+
+### What a gate shows
+
+A person answering a gate may not see the run's workspace, so a gate shows the
+stage's `questions`, numbered, and the files its `artifacts` name. After a
+stage that has gates, fctl keeps a masked copy of each of those files with the
+run: text files under `/workspace`, up to 256 KB each and 8 per stage. A
+relative path starts at the agent's working directory. The terminal prints
+where each copy is; an issue comment includes it, collapsed
+([backlog.md](backlog.md#gates)).
 
 ## Delivery modes
 

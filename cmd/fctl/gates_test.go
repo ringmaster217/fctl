@@ -55,3 +55,16 @@ func TestGatePromptNoAnswer(t *testing.T) {
 		t.Fatalf("%+v %v", a, err)
 	}
 }
+
+func TestGatePromptShowsQuestionsAndFiles(t *testing.T) {
+	q := gateQuestion()
+	q.Questions = []events.Question{{Question: "Which?", Recommendation: "a"}}
+	q.Files = []engine.GateFile{{Name: "plan", Value: "plan.md", Artifact: "002-spec.file-1.md"}, {Name: "note", Value: "v"}}
+	var out strings.Builder
+	writeGateQuestion(&out, "/state/runs", q)
+	for _, want := range []string{"plan: " + filepath.Join("/state/runs", q.RunID, "002-spec.file-1.md"), "note: v", "1. Which?", "Recommendation: a"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("lacks %q:\n%s", want, out.String())
+		}
+	}
+}

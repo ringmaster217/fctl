@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/engine"
@@ -23,6 +24,9 @@ type termGates struct {
 	// hold, when set, stops the live view's redraws while the question is
 	// on screen; it returns the function that restarts them.
 	hold func() func()
+	// runsDir is where runs keep their artifacts, so the question can say
+	// where to read the files a stage named.
+	runsDir string
 
 	lines chan string // read from in by one goroutine, for the whole run
 	eof   chan struct{}
@@ -47,10 +51,23 @@ func (g *termGates) start() {
 }
 
 // writeGateQuestion prints a gate question.
-func writeGateQuestion(w io.Writer, q engine.GateQuestion) {
+func writeGateQuestion(w io.Writer, runsDir string, q engine.GateQuestion) {
 	_, _ = fmt.Fprintf(w, "\nGate %s is open after stage %s.\n\n", q.Gate, q.Stage)
 	if s := strings.TrimSpace(q.Summary); s != "" {
 		_, _ = fmt.Fprintf(w, "The stage reported:\n%s\n\n", indent(s))
+	}
+	for _, f := range q.Files {
+		where := f.Value
+		if f.Artifact != "" {
+			where = filepath.Join(runsDir, q.RunID, f.Artifact)
+		}
+		_, _ = fmt.Fprintf(w, "%s: %s\n", f.Name, where)
+	}
+	if len(q.Files) > 0 {
+		_, _ = fmt.Fprintln(w)
+	}
+	if len(q.Questions) > 0 {
+		_, _ = fmt.Fprintf(w, "%s\n", events.FormatQuestions(q.Questions))
 	}
 	if s := strings.TrimSpace(q.Prompt); s != "" {
 		_, _ = fmt.Fprintf(w, "%s\n", s)
@@ -71,7 +88,7 @@ func (g *termGates) Ask(ctx context.Context, q engine.GateQuestion) (engine.Answ
 		defer g.hold()()
 	}
 	g.start()
-	writeGateQuestion(g.out, q)
+	writeGateQuestion(g.out, g.runsDir, q)
 	var lines []string
 	for {
 		_, _ = fmt.Fprint(g.out, "> ")

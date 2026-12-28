@@ -167,7 +167,8 @@ func (r *run) start(ctx context.Context, a walk.Action) error {
 	} else {
 		r.live = out.ws
 	}
-	sum := events.StageResult{Summary: out.col.Result.Summary, Artifacts: out.col.Result.Artifacts}
+	sum := events.StageResult{Summary: out.col.Result.Summary, Artifacts: out.col.Result.Artifacts,
+		Questions: out.col.Result.Questions}
 	if pr := out.col.Result.PR; pr != nil {
 		sum.PRTitle, sum.PRBody = pr.Title, pr.Body
 	}

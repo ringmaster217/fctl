@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -279,6 +280,11 @@ func driveRun(cmd *cobra.Command, gf *globalFlags, askGates bool, start func(ctx
 	_, inTTY := terminalFd(cmd.InOrStdin())
 	if _, errTTY := terminalFd(stderr); askGates && inTTY && errTTY && gf.output != outputJSON {
 		tg = newTermGates(cmd.InOrStdin(), stderr)
+		dir, err := stateDir(gf)
+		if err != nil {
+			return nil, nil, err
+		}
+		tg.runsDir = filepath.Join(dir, "runs")
 		gates = tg
 	}
 	bus := events.NewBus()

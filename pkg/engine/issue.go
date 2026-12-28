@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/backlog"
+	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/store"
 )
@@ -82,18 +83,24 @@ func (r *run) reportIssue(ctx context.Context) {
 	case store.StatusAwaitingGate:
 		r.mu.Lock()
 		open, ok := r.w.OpenGate()
-		var summary string
+		var latest walk.Result
 		if ok {
-			latest, _ := r.w.Latest(open.Stage)
-			summary = latest.Result.Summary
+			latest, _ = r.w.Latest(open.Stage)
 		}
 		r.mu.Unlock()
 		if !ok {
 			return
 		}
 		g, _ := r.gateSpec(open.Stage, open.Gate)
+		// Masked before the comment is cut to size, so a cut cannot leave
+		// part of a secret behind.
+		var files []backlog.File
+		for _, f := range r.gateFiles(context.WithoutCancel(ctx), latest) {
+			files = append(files, backlog.File{Name: f.Name, Value: f.Value, Artifact: f.Artifact, Text: f.Text})
+		}
 		r.markIssue(ctx, backlog.Waiting, backlog.GateComment(backlog.Gate{Source: r.source(open.Stage), Name: open.Gate,
-			Attempt: open.Attempt, Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: summary, PRs: prURLs(rec)}))
+			Attempt: open.Attempt, Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: r.masker.String(latest.Result.Summary),
+			Questions: events.MaskQuestions(latest.Result.Questions, r.masker.String), Files: files, PRs: prURLs(rec)}))
 	default:
 		r.markIssue(ctx, backlog.Failed, backlog.FailedComment(r.source(rec.Stage), rec.Issue.Label, rec.Reason, rec.Error, rec.Hint))
 	}

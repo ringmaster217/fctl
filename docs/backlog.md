@@ -69,7 +69,19 @@ fails is recorded in the run's log (`fctl runs logs`) and changes nothing else.
 ## Gates
 
 `fctl backlog run` never asks a gate on the terminal. It posts the question on
-the issue, with any pull request the run has opened so far, and moves on. To answer, someone with write access comments:
+the issue and moves on. The comment holds, in order:
+
+- the gate's prompt;
+- the stage's questions, numbered, with their context, options and
+  recommendation;
+- how to answer;
+- the stage's summary;
+- the files the stage named in its artifacts, collapsed
+  ([run.md](run.md#what-a-gate-shows)). A file that does not fit in the comment
+  is cut, and the comment says what it is stored as;
+- any pull request the run has opened so far.
+
+To answer, someone with write access comments:
 
 ```text
 /fctl approved, but keep the old flag as an alias

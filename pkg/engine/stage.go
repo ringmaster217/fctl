@@ -495,6 +495,7 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 	r.mu.Unlock()
 	r.emit(ctx, events.ResultCollected, events.ResultData{Summary: col.Result.Summary, Source: col.Source, Note: col.Note, Attempt: n})
 	r.phaseDone(ctx, events.PhaseAgent, n, "")
+	r.keepGateFiles(ctx, sb, workDir, n, stage, col.Result.Artifacts)
 	removeAgent()
 
 	// Commit.

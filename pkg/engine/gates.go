@@ -33,6 +33,10 @@ type GateQuestion struct {
 	Prompt  string // the gate's prompt
 	Outputs string // what the answer is expected to say
 	Summary string // the stage's result summary
+	// Questions are the stage's questions for the person, and Files the
+	// artifacts it named.
+	Questions []events.Question
+	Files     []GateFile
 }
 
 // Answer is a person's answer to a gate.
@@ -140,7 +144,8 @@ func (r *run) askGate(ctx context.Context, a walk.Action) error {
 		var err error
 		r.askMu.Lock()
 		ans, err = r.e.Gates.Ask(ctx, GateQuestion{RunID: r.rec.ID, Gate: a.Gate, Stage: a.Stage, Attempt: a.Attempt,
-			Prompt: r.masker.String(g.Prompt.Value()), Outputs: r.masker.String(g.Outputs.Value()), Summary: r.masker.String(latest.Result.Summary)})
+			Prompt: r.masker.String(g.Prompt.Value()), Outputs: r.masker.String(g.Outputs.Value()), Summary: r.masker.String(latest.Result.Summary),
+			Questions: events.MaskQuestions(latest.Result.Questions, r.masker.String), Files: r.gateFiles(ctx, latest)})
 		r.askMu.Unlock()
 		if err != nil && !errors.Is(err, ErrNoAnswer) && !errors.Is(err, context.Canceled) {
 			return err

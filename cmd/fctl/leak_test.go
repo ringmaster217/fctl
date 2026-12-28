@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -175,9 +176,10 @@ func leakScript(cs []leaktest.Canary, all string) hfake.Script {
 			{Kind: harness.EventMessage, Role: "assistant", Text: "I found " + all},
 			{Kind: harness.EventUsage, Usage: events.Usage{InputTokens: 10, OutputTokens: 5}, Turns: 1},
 		},
-		Commands:   []string{`echo "work done" > work.txt`},
+		// The notes are outside the repository, so they are not delivered.
+		Commands:   []string{`echo "work done" > work.txt`, "printf '%s' '" + all + "' > /workspace/notes.md"},
 		Transcript: transcriptLines(cs),
-		ResultJSON: resultJSON("Done; key " + all),
+		ResultJSON: resultJSON("Done; key "+all, cs[1].Value, all),
 		Result:     harness.Result{FinalMessage: "Done " + all, SessionID: "sess-leak", Turns: 1},
 	}
 }
@@ -191,8 +193,12 @@ func transcriptLines(cs []leaktest.Canary) []string {
 	return out
 }
 
-func resultJSON(summary string) string {
-	b, _ := json.Marshal(map[string]any{"summary": summary, "pr": map[string]string{"title": "Fix " + summary, "body": "Body: " + summary}})
+// resultJSON keeps the title to one canary: a title over the schema's limit
+// makes fctl reject the whole file.
+func resultJSON(summary, title, all string) string {
+	b, _ := json.Marshal(map[string]any{"summary": summary, "pr": map[string]string{"title": "Fix " + title, "body": "Body: " + summary},
+		"questions": []map[string]any{{"question": "Use " + all, "context": all, "options": []string{all}, "recommendation": all}},
+		"artifacts": map[string]string{"notes": "/workspace/notes.md", "value": all}})
 	return string(b)
 }
 
@@ -403,7 +409,16 @@ func TestRedactionAudit(t *testing.T) {
 		leaktest.Scan(t, fmt.Sprintf("pull request %d", i+1), []byte(pr.Title+"\n"+pr.Body), cs)
 	}
 	for i, q := range gates.got {
-		leaktest.Scan(t, fmt.Sprintf("gate question %d", i+1), []byte(q.Prompt+"\n"+q.Outputs+"\n"+q.Summary), cs)
+		text := q.Prompt + "\n" + q.Outputs + "\n" + q.Summary + "\n" + events.FormatQuestions(q.Questions)
+		for _, f := range q.Files {
+			text += "\n" + f.Name + " " + f.Value + "\n" + f.Text
+		}
+		leaktest.Scan(t, fmt.Sprintf("gate question %d", i+1), []byte(text), cs)
+	}
+	if !slices.ContainsFunc(gates.got, func(q engine.GateQuestion) bool {
+		return len(q.Questions) > 0 && slices.ContainsFunc(q.Files, func(f engine.GateFile) bool { return f.Text != "" })
+	}) {
+		t.Errorf("no gate showed a question and a file, so neither was scanned: %+v", gates.got)
 	}
 	if len(gates.got) == 0 || len(fg.Created) == 0 {
 		t.Errorf("the blueprint run asked %d gates and opened %d PRs", len(gates.got), len(fg.Created))
