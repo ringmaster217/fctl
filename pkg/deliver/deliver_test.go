@@ -524,3 +524,12 @@ func advance(t *testing.T, r *gittest.Remote, branch string) {
 	gittest.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "someone else")
 	gittest.Git(t, dir, "push", "-q", "origin", branch)
 }
+
+func TestIssueLine(t *testing.T) {
+	req := Request{RunID: "r", Issue: &store.IssueRef{Owner: "acme", Name: "widget", Number: 4}}
+	for name, want := range map[string]string{"widget": "\n\nCloses acme/widget#4\n", "api": "\n\nRefs acme/widget#4\n"} {
+		if got := renderBody(req, forge.Repo{Owner: "Acme", Name: name}, "body", nil); !strings.Contains(got, want) {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}

@@ -43,7 +43,10 @@ type Request struct {
 	Changes []workspace.Change // from the commit step
 	Result  Result
 
-	Task          string
+	Task string
+	// Issue is the GitHub issue the run works: its repository's pull
+	// request closes it, and the others refer to it.
+	Issue         *store.IssueRef
 	Factory       string
 	FactoryCommit string
 	FactoryDirty  bool
@@ -357,12 +360,19 @@ type opened struct {
 	body string
 }
 
-func renderBody(req Request, body string, related []string) string {
+func renderBody(req Request, repo forge.Repo, body string, related []string) string {
 	var b strings.Builder
 	if len(body) > maxBody {
 		body = body[:maxBody] + "\n\n…(truncated)"
 	}
 	b.WriteString(body)
+	if i := req.Issue; i != nil {
+		verb := "Refs"
+		if strings.EqualFold(repo.Owner, i.Owner) && strings.EqualFold(repo.Name, i.Name) {
+			verb = "Closes"
+		}
+		b.WriteString("\n\n" + verb + " " + i.String())
+	}
 	if len(related) > 0 {
 		b.WriteString("\n\nThis run also opened:\n")
 		for _, r := range related {
@@ -422,7 +432,7 @@ func (d *Deliverer) openPRs(ctx context.Context, req Request, del store.Delivery
 		}
 		pr, err := d.Forge.CreatePullRequest(ctx, forge.NewPR{
 			Owner: repo.Owner, Name: repo.Name, Head: branch, Base: baseBranch,
-			Title: title, Body: renderBody(req, body, nil), Draft: req.Mode == spec.DeliveryDraftPR,
+			Title: title, Body: renderBody(req, repo, body, nil), Draft: req.Mode == spec.DeliveryDraftPR,
 		})
 		if err != nil {
 			return d.partial(del, done), fmt.Errorf("pushed %s to %s, but opening the pull request failed: %w; open it by hand at https://github.com/%s/compare/%s...%s?expand=1",
@@ -439,7 +449,7 @@ func (d *Deliverer) openPRs(ctx context.Context, req Request, del store.Delivery
 					related = append(related, ref(p.repo, p.pr))
 				}
 			}
-			if err := d.Forge.EditPullRequestBody(ctx, o.repo.Owner, o.repo.Name, o.pr.Number, renderBody(req, o.body, related)); err != nil {
+			if err := d.Forge.EditPullRequestBody(ctx, o.repo.Owner, o.repo.Name, o.pr.Number, renderBody(req, o.repo, o.body, related)); err != nil {
 				// The pull requests are open; a missing cross-link is not
 				// worth failing the run over.
 				del.Note = appendNote(del.Note, fmt.Sprintf("could not link %s to the run's other pull requests: %v", ref(o.repo, o.pr), err))

@@ -68,7 +68,7 @@ func (r *run) deliver(ctx context.Context, a walk.Action) error {
 		RunID: r.rec.ID, Mode: m.Mode, Repos: r.p.repos, Bases: r.bases(),
 		Task: r.req.Task, Factory: r.rec.Factory, FactoryCommit: r.rec.FactoryCommit, FactoryDirty: r.rec.FactoryDirty,
 		OutDir: r.req.OutDir, PR: m.PR, Token: r.e.GitHubToken, Image: r.e.HelperImage, Mask: r.masker.String,
-		Stage: a.Stage, FindSecrets: r.masker.Find,
+		Stage: a.Stage, FindSecrets: r.masker.Find, Issue: r.rec.Issue,
 	}
 	for _, d := range earlier {
 		req.Earlier = append(req.Earlier, deliver.EarlierPRs(d.PRs, d.Branches)...)

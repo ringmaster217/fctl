@@ -51,6 +51,9 @@ func TestIssueRun(t *testing.T) {
 	if !strings.Contains(comments, "started run") || len(rec.Delivery.PRs) != 1 || !strings.Contains(comments, rec.Delivery.PRs[0]) {
 		t.Errorf("comments:\n%s", comments)
 	}
+	if len(e.forge.Created) != 1 || !strings.Contains(e.forge.Created[0].Body, "Closes acme/widget#1") {
+		t.Errorf("pull requests %+v", e.forge.Created)
+	}
 	if !slices.Contains(types(evs), "issue.updated") {
 		t.Error("no issue.updated event")
 	}
