@@ -201,6 +201,7 @@ const (
 	ChanJSONOutput    = "--output json"
 	ChanStateDir      = "state directory"
 	ChanJudgeArtifact = "judge transcripts"
+	ChanIssueComment  = "issue comments"
 )
 
 // Channels is the inventory: every channel docs/security.md lists.
@@ -208,7 +209,7 @@ var Channels = []string{
 	ChanAgentMessage, ChanToolInput, ChanToolOutput, ChanTranscript, ChanResultJSON, ChanPR,
 	ChanSetupOutput, ChanScriptOutput, ChanGatePrompt, ChanGateAnswer, ChanRouterReason, ChanJudgeReason,
 	ChanPhaseError, ChanTask, ChanPrompt, ChanBenchAdd, ChanBenchReport, ChanProxyLog,
-	ChanLiveOutput, ChanJSONOutput, ChanStateDir, ChanJudgeArtifact,
+	ChanLiveOutput, ChanJSONOutput, ChanStateDir, ChanJudgeArtifact, ChanIssueComment,
 }
 
 // Coverage records which channels a test pushed canaries through.

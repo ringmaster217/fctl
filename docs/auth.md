@@ -54,7 +54,9 @@ Use a **fine-grained personal access token** limited to the factory's
 repositories, with:
 
 - **Contents:** read and write;
-- **Pull requests:** read and write.
+- **Pull requests:** read and write;
+- **Issues:** read and write, only for [the issue backlog](backlog.md)
+  (`fctl run --issue` and `fctl backlog`).
 
 Read-only access is enough for `report` and `local` runs, which never push.
 

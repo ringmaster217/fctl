@@ -74,7 +74,7 @@ func (g *GitHub) IssueComments(ctx context.Context, owner, name string, number i
 			slices.SortStableFunc(out, func(a, b IssueComment) int { return a.CreatedAt.Compare(b.CreatedAt) })
 			return out, nil
 		}
-		opts.ListOptions.Page = resp.NextPage
+		opts.Page = resp.NextPage
 	}
 }
 

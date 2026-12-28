@@ -27,8 +27,11 @@ The task comes from the argument, the contents of `--file`, or standard input
 when stdin is not a terminal (or when the argument is `-`). Leading and trailing
 whitespace is trimmed, and an empty task is a usage error. Pass one source only.
 
-The run's record says where the task came from (`argument`, `file <path>` or
-`stdin`).
+`--issue` takes the task from a GitHub issue instead, and fctl reports back on
+the issue ([backlog.md](backlog.md)).
+
+The run's record says where the task came from (`argument`, `file <path>`,
+`stdin` or `issue owner/name#42`).
 
 ## Which worker runs it
 

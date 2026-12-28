@@ -97,6 +97,7 @@ and `TestSecurityDocListsChannels` fails when this table leaves one out.
 | egress proxy log | `egress.jsonl` artifacts, `egress.denied` events | the artifact writer; the event's host field |
 | fctl stdout and stderr | the terminal | the bus carries masked events; the returned record and error are masked |
 | --output json | the terminal | the same |
+| issue comments | GitHub, on the issue a run works | the run's masker on each comment |
 | state directory | `~/.fctl` | everything above |
 
 ## File permissions

@@ -1,6 +1,6 @@
 package events
 
-// IssueUpdated: fctl wrote a run's state back to the GitHub issue it works
+// IssueUpdated means fctl wrote a run's state back to the GitHub issue it works
 // (docs/backlog.md). Additive: walk.Apply ignores it.
 const IssueUpdated Type = "issue.updated"
 
