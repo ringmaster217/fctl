@@ -25,16 +25,36 @@ func comment(marker, text string) string {
 	return markerPrefix + marker + " -->\n" + truncate(strings.TrimSpace(text), maxComment)
 }
 
+// Source is what a comment speaks for: the run, and the stage and worker
+// (agent) it comes from. Stage is empty for a run without a blueprint and
+// before the first stage starts.
+type Source struct {
+	RunID  string
+	Stage  string
+	Worker string
+}
+
+// header is the visible first line of every comment.
+func (s Source) header() string {
+	out := "**fctl**"
+	if s.Stage != "" {
+		out += " · stage `" + s.Stage + "`"
+	}
+	if s.Worker != "" {
+		out += " · worker `" + s.Worker + "`"
+	}
+	return out + " · run `" + s.RunID + "`\n\n"
+}
+
 // StartedComment says a run claimed the issue.
-func StartedComment(runID string) string {
-	return comment("started run="+runID, fmt.Sprintf("fctl started run `%s` on this issue.", runID))
+func StartedComment(src Source) string {
+	return comment("started run="+src.RunID, src.header()+"Started work on this issue.")
 }
 
 // Gate is an open gate's question.
 type Gate struct {
-	RunID   string
+	Source  Source
 	Name    string
-	Stage   string
 	Attempt int
 	Prompt  string
 	Outputs string
@@ -49,7 +69,8 @@ func gateMarker(runID, gate string, attempt int) string {
 // GateComment asks a gate's question.
 func GateComment(g Gate) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Run `%s` is waiting at gate `%s` of stage `%s`.\n\n%s\n", g.RunID, g.Name, g.Stage, strings.TrimSpace(g.Prompt))
+	b.WriteString(g.Source.header())
+	fmt.Fprintf(&b, "Waiting at gate `%s`.\n\n%s\n", g.Name, strings.TrimSpace(g.Prompt))
 	if s := strings.TrimSpace(g.Outputs); s != "" {
 		fmt.Fprintf(&b, "\nExpected answer: %s\n", s)
 	}
@@ -60,14 +81,15 @@ func GateComment(g Gate) string {
 		fmt.Fprintf(&b, "\nPull request so far: %s\n", pr)
 	}
 	fmt.Fprintf(&b, "\nTo answer, someone with write access comments `%s <answer>`. The next `fctl backlog run` picks it up.", ReplyCommand)
-	return comment(gateMarker(g.RunID, g.Name, g.Attempt), b.String())
+	return comment(gateMarker(g.Source.RunID, g.Name, g.Attempt), b.String())
 }
 
 // DoneComment reports a run that succeeded: its pull requests, or else its
 // report.
-func DoneComment(runID string, prs []string, report, note string) string {
+func DoneComment(src Source, prs []string, report, note string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "fctl run `%s` succeeded.\n", runID)
+	b.WriteString(src.header())
+	b.WriteString("The run succeeded.\n")
 	for _, pr := range prs {
 		b.WriteString("\n- " + pr)
 	}
@@ -77,13 +99,14 @@ func DoneComment(runID string, prs []string, report, note string) string {
 	if note != "" {
 		b.WriteString("\n\n" + note)
 	}
-	return comment("done run="+runID, b.String())
+	return comment("done run="+src.RunID, b.String())
 }
 
 // FailedComment reports a run that failed or was cancelled.
-func FailedComment(runID, label, reason, errText, hint string) string {
+func FailedComment(src Source, label, reason, errText, hint string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "fctl run `%s` did not succeed", runID)
+	b.WriteString(src.header())
+	b.WriteString("The run did not succeed")
 	if reason != "" {
 		fmt.Fprintf(&b, " (%s)", reason)
 	}
@@ -95,7 +118,7 @@ func FailedComment(runID, label, reason, errText, hint string) string {
 		b.WriteString("\n" + hint + "\n")
 	}
 	fmt.Fprintf(&b, "\nRemove the `%s` label to queue the issue again.", StatusLabel(label, Failed))
-	return comment("failed run="+runID, b.String())
+	return comment("failed run="+src.RunID, b.String())
 }
 
 // Reply returns the answer to a run's open gate: the first comment after the

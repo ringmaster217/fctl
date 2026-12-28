@@ -210,7 +210,7 @@ func TestBacklogEndToEnd(t *testing.T) {
 	if got := gh.issueLabels(t, owner, name, issue.Number); !slices.Equal(got, status("waiting")) {
 		t.Fatalf("labels %v, want %v", got, status("waiting"))
 	}
-	if cs := strings.Join(gh.comments(t, owner, name, issue.Number), "\n"); !strings.Contains(cs, "gate=signoff") || !strings.Contains(cs, prURL) {
+	if cs := strings.Join(gh.comments(t, owner, name, issue.Number), "\n"); !strings.Contains(cs, "gate=signoff") || !strings.Contains(cs, "stage `implement` · worker `foreman`") || !strings.Contains(cs, prURL) {
 		t.Errorf("no gate question linking %s:\n%s", prURL, cs)
 	}
 	if out, code := e.fctl(t, "", "run", "--issue", ref); code != 1 || !strings.Contains(out, "is waiting") {

@@ -19,6 +19,31 @@ func issueRef(i *store.IssueRef) backlog.Ref {
 	return backlog.Ref{Owner: i.Owner, Name: i.Name, Number: i.Number}
 }
 
+// source names what an issue comment about stage speaks for: the stage and
+// its worker. With no stage, or without a blueprint, it is the run's worker.
+func (r *run) source(stage string) backlog.Source {
+	src := backlog.Source{RunID: r.rec.ID, Worker: r.rec.Worker}
+	if stage == "" || r.p.single {
+		return src
+	}
+	src.Stage = stage
+	if s, _ := r.p.g.StageByName(stage); s != nil {
+		if w, ok := r.p.g.Worker(s); ok {
+			src.Worker = w
+		}
+	}
+	return src
+}
+
+// recordSource is source for a run known only by its record, which does not
+// say which worker a blueprint stage ran on.
+func recordSource(rec *store.Run) backlog.Source {
+	if rec.Blueprint && rec.Stage != "" {
+		return backlog.Source{RunID: rec.ID, Stage: rec.Stage}
+	}
+	return backlog.Source{RunID: rec.ID, Worker: rec.Worker}
+}
+
 // claimIssue marks the run's issue as running before the run is recorded,
 // so a token that cannot write to issues stops it with nothing started.
 func (r *run) claimIssue(ctx context.Context) error {
@@ -27,7 +52,7 @@ func (r *run) claimIssue(ctx context.Context) error {
 		return fmt.Errorf("claiming issue %s: %w", i, err)
 	}
 	r.emit(ctx, events.IssueUpdated, events.IssueData{Issue: i.String(), Status: string(backlog.Running)})
-	if err := r.e.Forge.CreateIssueComment(ctx, i.Owner, i.Name, i.Number, r.masker.String(backlog.StartedComment(r.rec.ID))); err != nil {
+	if err := r.e.Forge.CreateIssueComment(ctx, i.Owner, i.Name, i.Number, r.masker.String(backlog.StartedComment(r.source("")))); err != nil {
 		r.emit(ctx, events.IssueUpdated, events.IssueData{Issue: i.String(), Status: string(backlog.Running), Error: err.Error()})
 	}
 	return nil
@@ -37,7 +62,7 @@ func (r *run) claimIssue(ctx context.Context) error {
 // recorded.
 func (r *run) abandonIssue(ctx context.Context, cause error) {
 	if i := r.rec.Issue; i != nil {
-		r.markIssue(ctx, backlog.Failed, backlog.FailedComment(r.rec.ID, i.Label, "", cause.Error(), ""))
+		r.markIssue(ctx, backlog.Failed, backlog.FailedComment(r.source(""), i.Label, "", cause.Error(), ""))
 	}
 }
 
@@ -50,7 +75,7 @@ func (r *run) reportIssue(ctx context.Context) {
 	}
 	switch rec.Status {
 	case store.StatusSucceeded:
-		r.markIssue(ctx, backlog.Done, backlog.DoneComment(rec.ID, prURLs(rec), rec.Delivery.Report, rec.Delivery.Note))
+		r.markIssue(ctx, backlog.Done, backlog.DoneComment(r.source(rec.Stage), prURLs(rec), rec.Delivery.Report, rec.Delivery.Note))
 	case store.StatusAwaitingGate:
 		r.mu.Lock()
 		open, ok := r.w.OpenGate()
@@ -64,10 +89,10 @@ func (r *run) reportIssue(ctx context.Context) {
 			return
 		}
 		g, _ := r.gateSpec(open.Stage, open.Gate)
-		r.markIssue(ctx, backlog.Waiting, backlog.GateComment(backlog.Gate{RunID: rec.ID, Name: open.Gate, Stage: open.Stage,
+		r.markIssue(ctx, backlog.Waiting, backlog.GateComment(backlog.Gate{Source: r.source(open.Stage), Name: open.Gate,
 			Attempt: open.Attempt, Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: summary, PRs: prURLs(rec)}))
 	default:
-		r.markIssue(ctx, backlog.Failed, backlog.FailedComment(rec.ID, rec.Issue.Label, rec.Reason, rec.Error, rec.Hint))
+		r.markIssue(ctx, backlog.Failed, backlog.FailedComment(r.source(rec.Stage), rec.Issue.Label, rec.Reason, rec.Error, rec.Hint))
 	}
 }
 
@@ -104,7 +129,7 @@ func (e *Engine) cancelIssue(ctx context.Context, rec *store.Run, comment bool) 
 	if err == nil && comment {
 		// rec.Error was masked when the store saved it.
 		err = e.Forge.CreateIssueComment(ctx, i.Owner, i.Name, i.Number,
-			backlog.FailedComment(rec.ID, i.Label, rec.Reason, rec.Error, rec.Hint))
+			backlog.FailedComment(recordSource(rec), i.Label, rec.Reason, rec.Error, rec.Hint))
 	}
 	d := events.IssueData{Issue: i.String(), Status: string(backlog.Failed)}
 	if err != nil {

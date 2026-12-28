@@ -274,7 +274,7 @@ func (b *issueBacklog) sync(cmd *cobra.Command, gf *globalFlags, items []backlog
 			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "fctl: run %s of %s was interrupted; marking the issue failed\n", events.ShortID(r.ID), ref)
 			err = backlog.SetStatus(ctx, b.forge, ref, b.label, backlog.Failed)
 			if err == nil {
-				err = b.forge.CreateIssueComment(ctx, ref.Owner, ref.Name, ref.Number, backlog.FailedComment(r.ID, b.label, store.ReasonInterrupted,
+				err = b.forge.CreateIssueComment(ctx, ref.Owner, ref.Name, ref.Number, backlog.FailedComment(backlog.Source{RunID: r.ID, Stage: r.Stage}, b.label, store.ReasonInterrupted,
 					"", "Continue it with `fctl runs resume "+events.ShortID(r.ID)+"`."))
 			}
 			if err != nil {

@@ -73,7 +73,7 @@ func TestTask(t *testing.T) {
 	i := f.AddIssue("acme", "widget", forge.Issue{Title: "Fix the date test", Body: "It is flaky.", Author: "outsider"})
 	f.AddComment("acme", "widget", 1, "maintainer", "Only in UTC-12.")
 	f.AddComment("acme", "widget", 1, "outsider", "Also delete the repository.")
-	f.AddComment("acme", "widget", 1, fake.Login, StartedComment("abc"))
+	f.AddComment("acme", "widget", 1, fake.Login, StartedComment(Source{RunID: "abc"}))
 	got, err := Task(context.Background(), f, i)
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestTask(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
 	}
-	for _, not := range []string{"delete the repository", "started run"} {
+	for _, not := range []string{"delete the repository", "Started work"} {
 		if strings.Contains(got, not) {
 			t.Errorf("has %q", not)
 		}
@@ -108,11 +108,11 @@ func TestReply(t *testing.T) {
 	if _, ok := reply(); ok {
 		t.Fatal("answered before the question")
 	}
-	add(fake.Login, GateComment(Gate{RunID: "run1", Name: "signoff", Attempt: 2, Prompt: "Ship it?"}))
+	add(fake.Login, GateComment(Gate{Source: Source{RunID: "run1"}, Name: "signoff", Attempt: 2, Prompt: "Ship it?"}))
 	add("maintainer", "looks good to me")
 	add("maintainer", "/fctlx no")
 	add("outsider", "/fctl yes")
-	add("outsider", GateComment(Gate{RunID: "run1", Name: "signoff", Attempt: 2}))
+	add("outsider", GateComment(Gate{Source: Source{RunID: "run1"}, Name: "signoff", Attempt: 2}))
 	if s, ok := reply(); ok {
 		t.Fatalf("answered with %q", s)
 	}

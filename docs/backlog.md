@@ -46,6 +46,11 @@ deferred. An issue run cannot use `update-pr`.
 
 ## What fctl writes to the issue
 
+Every comment starts by saying where it comes from: the blueprint stage, the
+worker (the agent) and the run, such as
+**fctl** · stage `implement` · worker `builder` · run `0abc…`. The first
+comment, written before any stage starts, names the run's worker.
+
 - A comment when a run starts.
 - The pull request's body says `Closes owner/name#42` in the issue's
   repository, so merging it closes the issue. Pull requests in other
