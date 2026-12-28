@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/ringmaster217/fctl/pkg/backlog"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/harness"
@@ -131,7 +132,7 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 	q := rec.Request
 	req := TaskRequest{FactoryDir: rec.FactoryDir, Task: rec.Task, TaskSource: rec.TaskSource, Worker: q.Worker, Deliver: q.Deliver, PR: q.PR,
 		OutDir: q.OutDir, Stage: q.Stage, StartAt: q.StartAt, Skip: q.Skip, Timeout: total, KeepSandbox: opts.KeepSandbox || rec.KeepSandbox, RunID: rec.ID,
-		Overrides: rec.Overrides, NoScore: opts.NoScore}
+		Overrides: rec.Overrides, NoScore: opts.NoScore, Issue: rec.Issue}
 	r := &run{e: e, req: req, rec: rec, stored: true, resume: st, answer: opts.Answer, usageDone: rec.Usage,
 		prepared: map[string]harness.Install{}, pulled: map[string]bool{}, homes: map[string]bool{}}
 	defer r.closeModel(ctx)
@@ -149,6 +150,7 @@ func (e *Engine) Resume(ctx context.Context, runID string, opts ResumeOptions) (
 	rec.Status, rec.Reason, rec.Error, rec.EndedAt = store.StatusRunning, "", "", time.Time{}
 	rec.Hint, rec.Docs = "", ""
 	r.save(ctx)
+	r.markIssue(ctx, backlog.Running, "")
 	return r.execute(parent, ctx)
 }
 

@@ -201,12 +201,24 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 	if repos, err = pinnedRepos(f, repos, req.Pins); err != nil {
 		return nil, err
 	}
+	if i := req.Issue; i != nil {
+		if e.Forge == nil {
+			return nil, fault.New(fault.GitHubTokenMissing, forge.TokenMissingHint, fmt.Errorf("working issue %s needs a GitHub token", i))
+		}
+		var ok bool
+		if repos, ok = withDeclared(f, repos, i.Owner, i.Name); !ok {
+			return nil, fmt.Errorf("%w: issue %s is in a repository the factory does not declare", ErrUsage, i)
+		}
+	}
 	mode, err := deliver.ResolveMode(deliver.ModeInput{Flag: req.Deliver, PR: req.PR, Worker: f.WorkerXFctl(p.root.sw), Factory: f.XFctl()})
 	if err != nil {
 		return nil, err
 	}
 	if r.benchReport {
 		mode.Source = deliver.SourceBench
+	}
+	if req.Issue != nil && mode.Mode == spec.DeliveryUpdatePR {
+		return nil, fmt.Errorf("%w: a run for an issue opens its own pull request; it cannot use update-pr", ErrUsage)
 	}
 	p.mode = mode
 	p.opts = walk.Options{VisitLimit: f.XFctl().StageVisitLimit(), Stage: req.Stage, StartAt: req.StartAt, Skip: req.Skip, Delivers: func(stage string) bool {
@@ -338,26 +350,29 @@ func pinnedRepos(f *spec.Factory, repos []resolve.Repository, pins map[string]st
 		if !ok {
 			return nil, fmt.Errorf("%w: pin %q does not name a repository as owner/name", ErrUsage, name)
 		}
-		if slices.ContainsFunc(repos, func(x resolve.Repository) bool {
-			return strings.EqualFold(x.Owner, owner) && strings.EqualFold(x.Name, repo)
-		}) {
-			continue
-		}
-		var found *spec.Repository
-		for _, d := range f.Manifest().Repositories.Value() {
-			if strings.EqualFold(d.Owner.Value(), owner) && strings.EqualFold(d.Name.Value(), repo) {
-				found = &d
-				break
-			}
-		}
-		if found == nil {
+		if repos, ok = withDeclared(f, repos, owner, repo); !ok {
 			return nil, fmt.Errorf("%w: the benchmark pins %s, which the factory does not declare", ErrUsage, name)
 		}
-		// Not deferred for this run: the trial clones it.
-		repos = append(repos, resolve.Repository{Owner: found.Owner.Value(), Name: found.Name.Value(), CodeForge: found.CodeForge.Value(),
-			Declared: resolve.Source{Level: resolve.LevelFactory, Pos: found.Pos}})
 	}
 	return repos, nil
+}
+
+// withDeclared adds the declared repository owner/repo to repos, unless it
+// is there already. It reports false when the factory does not declare it.
+func withDeclared(f *spec.Factory, repos []resolve.Repository, owner, repo string) ([]resolve.Repository, bool) {
+	if slices.ContainsFunc(repos, func(x resolve.Repository) bool {
+		return strings.EqualFold(x.Owner, owner) && strings.EqualFold(x.Name, repo)
+	}) {
+		return repos, true
+	}
+	for _, d := range f.Manifest().Repositories.Value() {
+		if strings.EqualFold(d.Owner.Value(), owner) && strings.EqualFold(d.Name.Value(), repo) {
+			// Not deferred for this run: it clones it.
+			return append(repos, resolve.Repository{Owner: d.Owner.Value(), Name: d.Name.Value(), CodeForge: d.CodeForge.Value(),
+				Declared: resolve.Source{Level: resolve.LevelFactory, Pos: d.Pos}}), true
+		}
+	}
+	return repos, false
 }
 
 // cutRepo splits "owner/name" at its last slash (owners may contain one).

@@ -199,6 +199,7 @@ const (
 	AnswerFlag     = "flag"
 	AnswerFile     = "file"
 	AnswerBench    = "bench" // a benchmark task's x-fctl.gateAnswers
+	AnswerIssue    = "issue" // a /fctl comment on the run's issue
 )
 
 // ScriptOutputData is the payload of ScriptOutput: one line a script
