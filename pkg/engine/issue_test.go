@@ -123,7 +123,8 @@ func TestIssueGateAndCancel(t *testing.T) {
 	if !slices.Equal(labels, []string{"fctl", "fctl:waiting"}) || !strings.Contains(comments, "gate run="+rec.ID+" gate=schema") {
 		t.Fatalf("labels %v\n%s", labels, comments)
 	}
-	for _, want := range []string{"**fctl** · worker `foreman` · run `" + rec.ID, "**fctl** · stage `spec` · worker `foreman` · run `" + rec.ID} {
+	for _, want := range []string{"**fctl** · worker `foreman` (`claude-sonnet-5-5`) · run `" + rec.ID,
+		"**fctl** · stage `spec` · worker `foreman` (`claude-sonnet-5-5`) · run `" + rec.ID} {
 		if !strings.Contains(comments, want) {
 			t.Errorf("no header %q:\n%s", want, comments)
 		}

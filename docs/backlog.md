@@ -47,9 +47,10 @@ deferred. An issue run cannot use `update-pr`.
 ## What fctl writes to the issue
 
 Every comment starts by saying where it comes from: the blueprint stage, the
-worker (the agent) and the run, such as
-**fctl** · stage `implement` · worker `builder` · run `0abc…`. The first
-comment, written before any stage starts, names the run's worker.
+worker (the agent) with its model, and the run, such as
+**fctl** · stage `implement` · worker `builder` (`claude-sonnet-5-5`) · run
+`0abc…`. The first comment, written before any stage starts, names the run's
+worker. A comment about a cancelled or interrupted run has no model.
 
 - A comment when a run starts.
 - The pull request's body says `Closes owner/name#42` in the issue's

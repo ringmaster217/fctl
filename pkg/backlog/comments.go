@@ -26,12 +26,14 @@ func comment(marker, text string) string {
 }
 
 // Source is what a comment speaks for: the run, and the stage and worker
-// (agent) it comes from. Stage is empty for a run without a blueprint and
-// before the first stage starts.
+// (agent) it comes from, with the worker's model. Stage is empty for a run
+// without a blueprint and before the first stage starts; Model is empty when
+// the factory names none.
 type Source struct {
 	RunID  string
 	Stage  string
 	Worker string
+	Model  string
 }
 
 // header is the visible first line of every comment.
@@ -42,6 +44,9 @@ func (s Source) header() string {
 	}
 	if s.Worker != "" {
 		out += " · worker `" + s.Worker + "`"
+		if s.Model != "" {
+			out += " (`" + s.Model + "`)"
+		}
 	}
 	return out + " · run `" + s.RunID + "`\n\n"
 }

@@ -19,24 +19,27 @@ func issueRef(i *store.IssueRef) backlog.Ref {
 	return backlog.Ref{Owner: i.Owner, Name: i.Name, Number: i.Number}
 }
 
-// source names what an issue comment about stage speaks for: the stage and
-// its worker. With no stage, or without a blueprint, it is the run's worker.
+// source names what an issue comment about stage speaks for: the stage, its
+// worker and the worker's model. With no stage, or without a blueprint, it is
+// the run's worker.
 func (r *run) source(stage string) backlog.Source {
 	src := backlog.Source{RunID: r.rec.ID, Worker: r.rec.Worker}
-	if stage == "" || r.p.single {
-		return src
-	}
-	src.Stage = stage
-	if s, _ := r.p.g.StageByName(stage); s != nil {
-		if w, ok := r.p.g.Worker(s); ok {
-			src.Worker = w
+	if stage != "" && !r.p.single {
+		src.Stage = stage
+		if s, _ := r.p.g.StageByName(stage); s != nil {
+			if w, ok := r.p.g.Worker(s); ok {
+				src.Worker = w
+			}
 		}
+	}
+	if wp := r.p.workers[src.Worker]; wp != nil {
+		src.Model = wp.w.Config.Harness.Model.Value
 	}
 	return src
 }
 
-// recordSource is source for a run known only by its record, which does not
-// say which worker a blueprint stage ran on.
+// recordSource is source for a run known only by its record, which names no
+// model, nor the worker a blueprint stage ran on.
 func recordSource(rec *store.Run) backlog.Source {
 	if rec.Blueprint && rec.Stage != "" {
 		return backlog.Source{RunID: rec.ID, Stage: rec.Stage}
