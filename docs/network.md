@@ -152,7 +152,10 @@ when you configure mirrors, private registries or other sources.
 | Maven Central | `repo.maven.apache.org`, `repo1.maven.org` |
 | GitHub release downloads | `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` |
 | Raw GitHub files | `raw.githubusercontent.com` |
-| Debian packages (`apt-get`) | `deb.debian.org` |
+
+System package managers (`apt-get`, `apk`) are not listed: sandboxes do not
+run as root, so they fail with or without a policy. Build system packages into
+the runner's image ([sandbox.md](sandbox.md#system-packages)).
 
 Proxy support in common tools, checked in fctl's e2e runner image
 ([sandbox.md](sandbox.md#egress-under-a-network-policy)): curl, git over

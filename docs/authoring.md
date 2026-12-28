@@ -54,15 +54,24 @@ blueprint:
     implement:
       worker: builder
       prompt: Make the change the task asks for, with tests.
+      x-fctl: { delivery: report }
       to: review
     review:
       worker: reviewer
       prompt: {file: stages/review.md}
+      x-fctl: { readOnly: true }
       to:
         - stage: implement
           when: the review asks for changes
-        - stage: end
+        - stage: publish
           when: the review passes
+    publish:
+      worker: builder
+      prompt: >-
+        Change nothing. Write the pull request title and body for the commits
+        on this branch, and return them as pr.title and pr.body.
+      x-fctl: { delivery: draft-pr }
+      to: end
 ```
 
 The blueprint is optional. Without one, `fctl run` gives the task to the
@@ -75,7 +84,30 @@ foreman. With one:
 - Stage names are unique in the whole blueprint, and cannot be `start`, `end`
   or `foreman`.
 
-Gates, parallel stages and scripts are in [blueprints.md](blueprints.md) and
+### What to know before designing stages
+
+- **Delivery.** A stage with no delivery setting uses the worker's, then the
+  factory's, then `draft-pr`, and fctl delivers right after that stage. So set
+  `delivery: report` on every stage that runs before the work is reviewed, and
+  a PR mode on one stage after the review, as `publish` does above. A PR mode
+  on the factory alone is not enough: changes still undelivered when the walk
+  ends are only reported.
+- **PR title and body** come from `pr.title` and `pr.body` in the
+  `result.json` of the stage that delivers (`publish` above), not of an earlier
+  stage.
+- **Files do not carry over.** Each stage gets a fresh clone plus the run's
+  commits. A later stage sees an earlier stage's committed files, its summary
+  and its artifact strings, and nothing else. An artifact that is a path gives
+  the next stage the path, not the file. To hand over a long plan or report,
+  have the stage write it in the repository and commit it.
+- **Results are cut at 8 KB** per earlier stage in later prompts (summary,
+  artifacts and proposed PR title together). Ask for short summaries.
+- **Git.** `origin/<default branch>` is available in every stage, so a
+  reviewer can run `git diff origin/main...HEAD`. Do not compare with the local
+  `main`, which may already contain the run's commits. Agents have no GitHub
+  credentials, so they cannot fetch from a private repository or push.
+
+[blueprints.md](blueprints.md) has the details of each. Gates, parallel stages and scripts are in [blueprints.md](blueprints.md) and
 [x-fctl.md](x-fctl.md). Draw the result with `fctl graph`.
 
 ### Workers
@@ -85,6 +117,10 @@ Exactly one worker has `workerRole: foreman`. The other roles are `triage`,
 Markdown after the frontmatter is the worker's prompt. A worker inherits
 `model` or `harness`, `runner` and more from `workerDefaults`
 ([resolution.md](resolution.md)).
+
+`harness.reasoningLevel` sets Claude Code's effort: `low`, `medium`, `high`,
+`xhigh` or `max` (`minimal` and `maximum` are accepted for `low` and `max`).
+Leave it out to use Claude Code's default.
 
 <!-- file: workers/foreman/worker.md -->
 ```markdown
@@ -123,14 +159,18 @@ platform:
     dockerImage: node:24-trixie
 ```
 
-fctl v1 runs Linux containers only. What an image needs is in
-[sandbox.md](sandbox.md).
+fctl v1 runs Linux containers only. `setupCommands` and agents run as an
+unprivileged user (uid 1000), so they cannot install system packages:
+`apt-get`, `apk` and the like fail. Build those into the image. A locally built
+image works by its tag. What an image needs is in
+[sandbox.md](sandbox.md#what-a-runner-image-must-contain).
 
 ### Stage prompts and skills
 
 <!-- file: stages/review.md -->
 ```markdown
-Review the change against the task. List anything that must change.
+Review `git diff origin/main...HEAD` against the task. Change nothing. List
+anything that must change.
 ```
 
 <!-- file: skills/lint/SKILL.md -->

@@ -54,7 +54,8 @@ func newDocsCmd(gf *globalFlags) *cobra.Command {
 binary. With no topic it lists the topics. Start with authoring to write or
 change a factory's files.
 
-A link between guides, such as run.md, is the topic of the same name. For the
+A link between guides, such as run.md, or a path in a message, such as
+docs/run.md, is the topic of the same name. For the
 exact fields of each file, see fctl schema.`,
 		Args: cobra.MaximumNArgs(1),
 		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {

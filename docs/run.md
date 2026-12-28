@@ -93,7 +93,7 @@ most 1 MB:
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `summary` | string, required, not empty | what was done or found; the full answer for a question |
-| `artifacts` | object of strings | named outputs the task asked for: a short value, or a path under `/workspace` |
+| `artifacts` | object of strings | named outputs the task asked for: a short value, or a path under `/workspace`. fctl keeps the string only, not the file it names ([blueprints.md](blueprints.md#inline-stages-and-child-runs)) |
 | `pr.title` | string, 1–256 characters | the pull request title |
 | `pr.body` | string | the pull request body, in Markdown |
 

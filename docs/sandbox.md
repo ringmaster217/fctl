@@ -28,6 +28,35 @@ Before setup, fctl checks the image from inside the container: that `sh` and
 `claude --version` starts. Each failure names the cause and what to change in the
 image.
 
+### System packages
+
+Nothing in a run is root: every container runs as uid 1000 with all
+capabilities dropped and `no-new-privileges`. So `apt-get`, `apk`, `dnf`,
+`sudo` and global installs into system directories (such as `npm install -g`
+in the official Node images) fail, whether they are in `setupCommands` or run
+by the agent. Install system packages when you build the image. Use
+`setupCommands` for what installs into the checkout or `$HOME`.
+
+```dockerfile
+FROM node:24-trixie
+RUN apt-get update && apt-get install -y --no-install-recommends ripgrep
+```
+
+### Local and custom images
+
+fctl looks for `dockerImage` in your local Docker first. If it is there (and
+matches the runner's `platform.arch`, when set), fctl uses it without pulling,
+so a locally built image needs no registry:
+
+```sh
+docker build -t widgets-runner:1 .   # then dockerImage: widgets-runner:1
+```
+
+It otherwise pulls it. A local image is only on the machine that built it, so
+everyone who runs the factory has to build it too, or pull it from a registry.
+Because a present tag is never pulled again, change the tag (or pin a digest)
+when the image changes.
+
 ## Container hardening
 
 Every container fctl starts, whatever its role (clone, setup, agent, commit,

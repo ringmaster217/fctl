@@ -1,0 +1,2 @@
+workers/builder/worker.md:4:19: error[policy.reasoning-level-unsupported]: reasoningLevel "bananas" is valid Open Factory Spec but not supported by fctl v1, which has no such effort level
+  hint: use low, medium, high, xhigh or max, or remove reasoningLevel; see fctl docs/v1-support.md#harnesses

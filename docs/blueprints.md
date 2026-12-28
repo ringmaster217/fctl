@@ -58,6 +58,20 @@ run's latest commits and the runner's `setupCommands`. Code changes carry
 from stage to stage as git commits on the run's branch, whatever the session.
 A `readOnly` stage's commits are dropped; its result still counts.
 
+**What carries over.** Only commits and results do. fctl commits whatever a
+stage leaves uncommitted (except ignored files), so a file written in the
+repository reaches later stages and the pull request. Files elsewhere, such as
+`/workspace` outside a repository, `/tmp` or ignored paths, are gone when the
+stage ends, inline stages included. An artifact in `result.json` is a string:
+if it is a path, later stages get the path, not the file.
+
+**Git state.** Each workspace is a full clone, so `origin/<branch>` exists for
+the repository's branches, and `git diff origin/main...HEAD` shows the run's
+changes (with `--pr`, the pull request's earlier commits too). The local branch
+the run started from may already point at the run's commits, so compare with
+`origin/`. The clone holds no GitHub credentials: a stage cannot push, or fetch
+from a private repository.
+
 ## Sessions and the handoff fallback
 
 An inline stage resumes its scope's session when it can. Each scope instance
@@ -148,11 +162,20 @@ parallel scope and `readOnly` stages never deliver.
 
 **Use `report` on stages that loop.** A stage that runs once per round of an
 implement → review loop would otherwise push and comment every round. Set
-`delivery: report` on the stages inside the loop and a PR mode on the stage
-after it (or on the factory), so the pull request opens once with the
-finished work. Their commits are not lost: later stages continue from them
+`delivery: report` on the stages inside the loop and a PR mode in the
+`x-fctl` of a stage after it, so the pull request opens once with the finished
+work. The later stage is needed: changes still undelivered when the walk
+reaches `end` are only reported, whatever the factory's default is. Their commits are not lost: later stages continue from them
 and the next delivery includes them. When a run ends with changes no stage
-delivered, its record says so.
+delivered, its record says so. `--deliver` on the run overrides every stage's
+mode, `report` included, so a PR mode there opens the pull request as soon as
+the first stage with changes finishes.
+
+**PR title and body.** They come from the `result.json` of the stage fctl is
+delivering after: `pr.title` and `pr.body`, else its summary
+([run.md](run.md#delivery-modes)). What earlier stages proposed is shown to
+later prompts but not used, so ask the delivering stage for them. Later
+deliveries push and comment, and leave the title and body as they are.
 
 ## Parallel jobs
 
