@@ -24,7 +24,7 @@ Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux ru
 | Area | In v1 | Deferred | Rejected in v1 with an error |
 | --- | --- | --- | --- |
 | Spec loading | All resource types parsed and validated | — | `schemaVersion` other than `0.2.0` |
-| Task intake | Task typed, piped or read from a file at the terminal | GitHub issues, Slack, Linear, Jira | — |
+| Task intake | Task typed, piped or read from a file at the terminal; GitHub issues, pulled with `fctl backlog` ([docs/backlog.md](docs/backlog.md)) | Issue triggers, Slack, Linear, Jira | — |
 | Workers | Local workers, `workerRole`, model or harness, per-worker overrides | — | `extends` on shared components (spec requires an error when a reference cannot resolve) |
 | Harnesses | Claude Code | Other harnesses as adapters behind the same interface | Unknown `harness.type` |
 | Runners | Linux via local Docker, `setupCommands`, `instanceShape` as container limits | Kubernetes backend, macOS, Windows, `computerUse` | Non-Linux runners |
@@ -354,6 +354,7 @@ Commands follow a `fctl <noun> <verb>` pattern, with the most common actions at 
 | `fctl secrets set <name>` / `list` / `rm <name>` | Manage secret values in the local secrets file ([docs/secrets.md](docs/secrets.md)) | M1 |
 | `fctl runner shell <runner>` | Start a runner's sandbox with setup done and open a shell, for debugging images ([docs/sandbox.md](docs/sandbox.md)) | M1 |
 | `fctl run "..."` / `--file task.md` / stdin | Start a task on the foreman or walk the blueprint; `--worker`, `--stage`, `--start-at`, `--skip`, `--deliver`, `--pr`, `--timeout`. Exit 3 when the run waits at a gate ([docs/run.md](docs/run.md), [docs/blueprints.md](docs/blueprints.md)) | M1–M2 |
+| `fctl run --issue <ref>`, `fctl backlog list` / `run` | Run one GitHub issue, or work the labelled issues of the factory's repositories one at a time, reporting back on each ([docs/backlog.md](docs/backlog.md)) | After M4 |
 | `fctl runs list` / `show <id>` / `logs <id> [-f]` | Inspect runs, the path taken, routing reasons, transcripts and scores; `list --status awaiting_gate`, `list --bench`/`--all` for benchmark trials, `show --all-passes`, `logs --stage`, `logs --judge` ([docs/run.md](docs/run.md#looking-at-runs)) | M1–M3 |
 | `fctl runs resume <id>` / `cancel <id>` | Continue a stopped run from its last saved step, answering (`--answer`) or re-asking any open gate, or throw one away ([docs/run.md](docs/run.md#resuming-and-cancelling-a-run)) | M2 |
 | `fctl run ... --no-score` | Skip the automatic scoring pass after a run ([docs/scoring.md](docs/scoring.md)) | M3 |

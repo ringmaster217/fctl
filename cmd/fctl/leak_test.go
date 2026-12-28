@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/ringmaster217/fctl/internal/leaktest"
 	"github.com/ringmaster217/fctl/pkg/engine"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/forge"
 	forgefake "github.com/ringmaster217/fctl/pkg/forge/fake"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	hfake "github.com/ringmaster217/fctl/pkg/harness/fake"
@@ -292,6 +294,9 @@ func TestRedactionAudit(t *testing.T) {
 		}
 		return e, func() { _ = st.Close() }, nil
 	}
+	oldForge := newForge
+	t.Cleanup(func() { newForge = oldForge })
+	newForge = func(string) (forge.Forge, error) { return fg, nil }
 	oldJudge := scoreJudge
 	t.Cleanup(func() { scoreJudge = oldJudge })
 	scoreJudge = func(context.Context, *globalFlags, *loadedFactory, store.Store) (score.Judge, func(), error) {
@@ -335,6 +340,25 @@ func TestRedactionAudit(t *testing.T) {
 	}
 	backend.failPull = false
 	cov.Cover(leaktest.ChanPhaseError)
+
+	// Runs for an issue, which report on it: one succeeding with a report,
+	// one failing.
+	for i, w := range []string{"foreman", "crash"} {
+		fg.AddIssue("acme", "widget", forge.Issue{Title: "Fix the build", Body: "It is broken.", Labels: []string{"fctl"}})
+		fctl("", "run", "--issue", strconv.Itoa(i+1), "--worker", w, "--deliver", "report")
+	}
+	comments := 0
+	for n := 1; n <= 2; n++ {
+		posted, _ := fg.IssueComments(context.Background(), "acme", "widget", n)
+		for _, c := range posted {
+			comments++
+			leaktest.Scan(t, fmt.Sprintf("comment on issue %d", n), []byte(c.Body), cs)
+		}
+	}
+	if comments < 4 {
+		t.Errorf("the issue runs wrote %d comments", comments)
+	}
+	cov.Cover(leaktest.ChanIssueComment)
 
 	// What people read afterwards.
 	st, err := sqlite.Open(context.Background(), state)

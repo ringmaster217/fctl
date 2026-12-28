@@ -107,6 +107,7 @@ type runFlags struct {
 	stage       string
 	startAt     string
 	skip        []string
+	issue       string
 }
 
 func newRunCmd(gf *globalFlags) *cobra.Command {
@@ -119,7 +120,9 @@ and runs it in a Docker sandbox: preflight (tokens, permissions, secrets),
 clone, setup, the agent, commit, and delivery. See fctl docs run.
 
 The task is the argument, the contents of --file, or standard input when it is
-not a terminal (or when the argument is -). A factory with a blueprint walks
+not a terminal (or when the argument is -). With --issue it is a GitHub issue
+of one of the factory's repositories instead, and fctl reports back on the
+issue (fctl docs backlog). A factory with a blueprint walks
 it from start to end; --worker runs that one worker alone instead. When a gate
 opens, fctl asks on the terminal; with no terminal the run stops, waiting for
 the answer, and fctl exits 3 (answer with fctl runs resume <id> --answer).
@@ -147,6 +150,7 @@ preflight failed), 2 usage or internal error, 130 interrupted.`,
 	}
 	f := cmd.Flags()
 	f.StringVar(&rf.file, "file", "", "read the task from this file")
+	f.StringVar(&rf.issue, "issue", "", "run this GitHub issue (number, owner/name#123 or URL)")
 	f.StringVar(&rf.worker, "worker", "", "run this worker instead of the foreman")
 	f.StringVar(&rf.deliver, "deliver", "", "delivery mode: report, local, draft-pr, pr or update-pr")
 	f.StringVar(&rf.pr, "pr", "", "the pull request for --deliver update-pr (number, owner/name#123 or URL)")
@@ -198,9 +202,14 @@ func readTask(cmd *cobra.Command, file string, args []string) (string, string, e
 }
 
 func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) error {
-	task, src, err := readTask(cmd, rf.file, args)
-	if err != nil {
-		return err
+	var task, src string
+	var err error
+	if rf.issue == "" {
+		if task, src, err = readTask(cmd, rf.file, args); err != nil {
+			return err
+		}
+	} else if rf.file != "" || len(args) > 0 || rf.pr != "" {
+		return errors.New("--issue is the task: it cannot be used with a task argument, --file or --pr")
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -210,11 +219,21 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 	if err != nil {
 		return err
 	}
+	req := engine.TaskRequest{
+		FactoryDir: dir, Task: task, TaskSource: src, Worker: rf.worker, Deliver: rf.deliver, PR: rf.pr,
+		OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, NoScore: rf.noScore, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
+	}
+	if rf.issue != "" {
+		if err := issueRequest(cmd.Context(), gf, dir, rf.issue, &req); err != nil {
+			var ife *engine.InvalidFactoryError
+			if errors.As(err, &ife) {
+				return runResult(gf, cmd.OutOrStdout(), cmd.ErrOrStderr(), nil, err)
+			}
+			return err
+		}
+	}
 	return drive(cmd, gf, func(ctx context.Context, runner taskRunner) (*store.Run, error) {
-		return runner.Run(ctx, engine.TaskRequest{
-			FactoryDir: dir, Task: task, TaskSource: src, Worker: rf.worker, Deliver: rf.deliver, PR: rf.pr,
-			OutDir: rf.out, Timeout: rf.timeout, KeepSandbox: rf.keepSandbox, NoScore: rf.noScore, Stage: rf.stage, StartAt: rf.startAt, Skip: rf.skip,
-		})
+		return runner.Run(ctx, req)
 	})
 }
 
@@ -223,6 +242,17 @@ func runTask(cmd *cobra.Command, gf *globalFlags, rf runFlags, args []string) er
 // live, line or JSON view shows its events, and the outcome maps to an exit
 // code.
 func drive(cmd *cobra.Command, gf *globalFlags, start func(ctx context.Context, runner taskRunner) (*store.Run, error)) error {
+	rec, runErr, err := driveRun(cmd, gf, true, start)
+	if err != nil {
+		return err
+	}
+	return runResult(gf, cmd.OutOrStdout(), cmd.ErrOrStderr(), rec, runErr)
+}
+
+// driveRun is drive without the outcome: it returns the run record and the
+// run's error for the caller to judge. err is set when no run was tried.
+// Without askGates, a run pauses at its first open gate.
+func driveRun(cmd *cobra.Command, gf *globalFlags, askGates bool, start func(ctx context.Context, runner taskRunner) (*store.Run, error)) (rec *store.Run, runErr, err error) {
 	stdout, stderr := cmd.OutOrStdout(), cmd.ErrOrStderr()
 
 	ctx, cancel := context.WithCancel(cmd.Context())
@@ -247,14 +277,14 @@ func drive(cmd *cobra.Command, gf *globalFlags, start func(ctx context.Context, 
 	var gates engine.GateResponder
 	var tg *termGates
 	_, inTTY := terminalFd(cmd.InOrStdin())
-	if _, errTTY := terminalFd(stderr); inTTY && errTTY && gf.output != outputJSON {
+	if _, errTTY := terminalFd(stderr); askGates && inTTY && errTTY && gf.output != outputJSON {
 		tg = newTermGates(cmd.InOrStdin(), stderr)
 		gates = tg
 	}
 	bus := events.NewBus()
 	runner, cleanup, err := newTaskRunner(ctx, gf, bus, stderr, gates)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	defer cleanup()
 
@@ -280,11 +310,11 @@ func drive(cmd *cobra.Command, gf *globalFlags, start func(ctx context.Context, 
 		}
 	}()
 
-	rec, runErr := start(ctx, runner)
+	rec, runErr = start(ctx, runner)
 	bus.Close()
 	<-viewDone
 	v.done()
-	return runResult(gf, stdout, stderr, rec, runErr)
+	return rec, runErr, nil
 }
 
 // runSummary is the last line of --output json.

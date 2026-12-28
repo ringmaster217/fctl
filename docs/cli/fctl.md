@@ -37,6 +37,7 @@ interrupted with Ctrl-C.
 ## Commands
 
 - [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
+- [`fctl backlog`](fctl_backlog.md): Work GitHub issues of the factory's repositories as a task backlog
 - [`fctl bench`](fctl_bench.md): Run and compare benchmark suites, and grow them from real runs
 - [`fctl docs`](fctl_docs.md): Print fctl's guides
 - [`fctl doctor`](fctl_doctor.md): Check the host and the factory for problems

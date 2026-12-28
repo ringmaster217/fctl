@@ -19,6 +19,8 @@ Every guide is also built into fctl: `fctl docs` lists them.
 - [Validating a factory](validate.md): errors, warnings and `--explain`
 - [Running a task](run.md): delivery modes, output, exit codes, looking at,
   resuming, cancelling and pruning runs
+- [GitHub issues as a backlog](backlog.md): `fctl backlog`, status labels
+  and answering gates from an issue
 - [Blueprints](blueprints.md): how a run walks stages, sessions, gates and
   deliveries
 - [Drawing a blueprint](graph.md): `fctl graph`

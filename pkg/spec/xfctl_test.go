@@ -342,3 +342,9 @@ func TestTaskXFctl(t *testing.T) {
 		t.Errorf("AllTasks = %d", n)
 	}
 }
+
+func TestBacklogLabelDefault(t *testing.T) {
+	if got := (spec.FactoryXFctl{}).Label(); got != spec.BacklogLabelDefault {
+		t.Errorf("Label() = %q", got)
+	}
+}

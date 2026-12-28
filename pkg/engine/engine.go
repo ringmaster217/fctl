@@ -155,6 +155,9 @@ type TaskRequest struct {
 	Pins map[string]string
 	// NoScore skips the automatic scoring pass after the run (--no-score).
 	NoScore bool
+	// Issue is the GitHub issue the task came from. The run clones its
+	// repository, claims it, and reports on it (docs/backlog.md).
+	Issue *store.IssueRef
 }
 
 // ReasonBenchGate is a benchmark trial cancelled at a gate its task does
@@ -349,7 +352,18 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 	rec.Overrides = req.Overrides
 
 	e.Store.RegisterSecrets(runID, r.masker)
+	if req.Issue != nil {
+		ref := *req.Issue
+		ref.Label = p.f.XFctl().Label()
+		rec.Issue = &ref
+		if err := r.claimIssue(ctx); err != nil {
+			e.sweep(ctx, runID, false)
+			_, err = r.redact(nil, err)
+			return nil, err
+		}
+	}
 	if err := e.Store.CreateRun(ctx, rec); err != nil {
+		r.abandonIssue(ctx, err)
 		e.sweep(ctx, runID, false)
 		return nil, err
 	}
@@ -392,6 +406,7 @@ func (r *run) execute(parent, ctx context.Context) (*store.Run, error) {
 	rec := r.rec
 	err := r.loop(ctx)
 	r.e.finish(parent, ctx, r, err)
+	r.reportIssue(ctx)
 	// Score before stop: the classification judge uses the utility
 	// container, which stop sweeps. Ctrl-C (parent) stops the pass; the
 	// run's own timeout does not apply to it.

@@ -1,6 +1,7 @@
 # End-to-end acceptance
 
-`make e2e` is the exit condition of M1 (`TestEndToEnd`), M2
+`make e2e` covers GitHub issues as a backlog (`TestBacklogEndToEnd`) and is the
+exit condition of M1 (`TestEndToEnd`), M2
 (`TestBlueprintEndToEnd`), M3 (`TestBenchEndToEnd`) and, with the another-team
 session in `docs/acceptance/`, M4 (`TestNetworkEndToEnd`, `TestReleaseEndToEnd`). It builds fctl and drives it the way a person
 would, against a real GitHub repository, Claude Code and the local Docker
@@ -14,6 +15,7 @@ factories below.
 | `xfctl/` | a small factory using `x-fctl`: an inline `assess` stage on the foreman with a script gate that runs `npm test` and routes on its exit code, back through a parallel scope with one writer (`fix`) and one `readOnly` reviewer. `TestE2EFactoriesValidate` (in `make test`) checks that both factories pass `fctl validate --strict`. |
 | `bench/` | `fctl init`'s factory, unedited, plus the `stats-bench` suite (`scopeMode: task`; configurations `default`, the foreman on `fctl init`'s model, and `haiku`, the foreman on the current Haiku model; three tasks pinned to the target's first commit: fix `mean`, add `median`, and a question about the failing test) and one scorer, `focus`, that targets the foreman. `TestE2EBenchFactory` (in `make test`) checks that it passes `fctl validate --strict`, that its `fctl init` files are unedited, and the pins and models. |
 | `network/` | `fctl init`'s factory with `networkPolicy: {allowedHosts: [registry.npmjs.org]}` on the foreman, a registry request in `setupCommands` (`npm view is-number@7.0.0 version`, since the target has no dependencies or lockfile for `npm ci`), and a blueprint whose `implement` stage has a script gate that runs `curl https://example.com` and routes on its exit code: `0` to a `reached` script stage (a policy failure), anything else to `end`. `TestE2ENetworkFactory` (in `make test`) checks that it passes `fctl validate --strict` and differs from `fctl init`'s files only by those additions. |
+| `backlog/` | `fctl init`'s factory plus `x-fctl.backlog.label` and a one-stage blueprint whose gate always opens. The test gives each pass its own label. `TestE2EBacklogFactory` (in `make test`) checks that it passes `fctl validate --strict` and differs from `fctl init`'s files only by those additions. |
 | `target/` | the target repository's contents: a small Node.js project whose `mean` divides by the wrong count, so one test fails, and a CI workflow that runs `npm test` |
 | `create-target.sh` | creates the target repository from `target/` with the `gh` CLI |
 
@@ -34,8 +36,9 @@ factories below.
    it expects `main` to keep the failing test.
 
 2. Create a fine-grained GitHub token for the target repository only, with
-   **Contents** and **Pull requests** read and write, and **Actions** read.
-   fctl itself needs only the first two; the test uses Actions read to see
+   **Contents**, **Pull requests** and **Issues** read and write, and
+   **Actions** read. fctl itself needs only the first two, plus Issues for the
+   backlog; the test uses Actions read to see
    the pull request's CI, because fine-grained tokens cannot read the Checks
    API. (A token that can read check runs is used for them directly.)
 
@@ -139,6 +142,23 @@ The test uses a fresh state directory and gives fctl the tokens only through
 6. scans the state directory for either token and checks that no container
    or volume of a trial or a judge is left.
 
+`TestBacklogEndToEnd`, in its own state directory, needs Issues enabled on the
+target repository. It:
+
+1. opens an issue with a label of its own and checks that `fctl backlog list`
+   shows it as ready;
+2. runs `fctl backlog run --limit 1` and checks that the run waits at the gate,
+   with a draft pull request that closes the issue, the `:waiting` label and the
+   question posted on the issue;
+3. comments without `/fctl` and checks that the next backlog run does nothing;
+4. comments `/fctl approved` and checks that the next backlog run succeeds, the
+   issue is `:done`, the last comment links the pull request and its checks
+   pass;
+5. scans the comments and the state directory for either token and the worker
+   secret, closes the issue and the pull request, and deletes the branch and the
+   labels. Closed issues stay on the target repository, since GitHub's REST API
+   cannot delete them.
+
 `TestNetworkEndToEnd` then, in a fresh state directory, with the egress image
 pinned in `pkg/sandbox/egress`, `FCTL_EGRESS_IMAGE`, or one it builds from
 `images/egress`:
@@ -169,7 +189,7 @@ When the router takes another path in step 1 or 2 of `TestBlueprintEndToEnd`, th
 run's path with every route and gate decision and its reason (`fctl runs
 show`), so a wording problem is easy to tell apart from an engine bug.
 
-A full `make e2e` costs about fifteen agent runs on that model and three on
+A full `make e2e` costs about sixteen agent runs on that model and three on
 Haiku, six sandboxed correctness judges and a dozen classification calls, a
 few router calls, and a few one-turn preflight calls on Haiku. It takes up to
 two hours or more, most of it waiting for agents and CI.

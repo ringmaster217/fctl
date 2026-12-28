@@ -26,6 +26,12 @@ The first release candidate. It holds everything from milestones M0 to M4.
 
 ### Runs
 
+- `fctl run --issue` takes its task from a GitHub issue, and `fctl backlog
+  list` and `run` work the labelled issues of the factory's repositories:
+  status labels, comments, `Closes` on the pull request, and gates answered
+  with a `/fctl` comment ([docs/backlog.md](docs/backlog.md)).
+- `x-fctl.backlog.label` names the backlog's label (default `fctl`). The
+  GitHub token needs **Issues: read and write** for these commands.
 - `fctl run` runs a task on the foreman or walks a blueprint stage by stage
   in Docker sandboxes, then delivers a draft pull request, a local bundle or
   a report. It has live, line and JSON views.

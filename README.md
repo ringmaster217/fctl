@@ -11,6 +11,9 @@ bundle or a report.
 - **One command per task.** `fctl run "Fix the flaky date test"` clones the
   repository into a fresh sandbox, runs your setup, lets the agent work,
   commits and opens a draft pull request.
+- **Issues as a backlog.** Label GitHub issues and `fctl backlog run` works
+  them one at a time, opens pull requests that close them and takes gate
+  answers from issue comments.
 - **Blueprints.** Split work into stages with their own workers, gates for a
   person's answer, parallel stages and scripts, and resume a run where it
   stopped.

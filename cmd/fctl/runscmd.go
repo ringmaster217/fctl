@@ -307,6 +307,9 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
 	row := func(k, v string) { _, _ = fmt.Fprintf(tw, "%s\t%s\n", k, v) }
 	row("Task:", oneLine(r.Task, 100)+" ("+r.TaskSource+")")
+	if r.Issue != nil {
+		row("Issue:", r.Issue.String()+" "+r.Issue.URL)
+	}
 	fac := r.Factory
 	if r.FactoryDir != "" {
 		fac += " in " + r.FactoryDir

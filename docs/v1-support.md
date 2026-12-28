@@ -2,7 +2,7 @@
 
 fctl validates factories against Open Factory Spec 0.2.0. Some features the spec allows are beyond what fctl v1 runs. `fctl validate` reports them with `policy.*` codes: errors for features v1 cannot honour (the spec requires a runtime to reject what it cannot enforce or resolve), and warnings for files v1 reads but does not act on.
 
-These are runtime limits, not spec rules, and later fctl versions or the hosted service may lift them. This page is the user-facing version of the Scope table in [plan.md](../plan.md#scope), which lists each area with its In v1, Deferred and Rejected columns. Version 1 covers tasks typed at the terminal, one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Every `policy.*` diagnostic points to its section below.
+These are runtime limits, not spec rules, and later fctl versions or the hosted service may lift them. This page is the user-facing version of the Scope table in [plan.md](../plan.md#scope), which lists each area with its In v1, Deferred and Rejected columns. Version 1 covers tasks typed at the terminal or taken from GitHub issues ([backlog.md](backlog.md)), one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Every `policy.*` diagnostic points to its section below.
 
 ## Hooks
 
@@ -108,10 +108,10 @@ Not in v1: self-improvement loops. Nothing reads scores or benchmark results to 
 
 fctl v1 parses and validates automations and webhooks but does not run them. It has no trigger runtime and no `fctl serve`, so an enabled automation never fires and an enabled webhook never receives a delivery. Both are warnings, and warnings alone do not fail validation unless you pass `--strict`. A file with `enabled: false` is not reported.
 
-Instead: start the work from the terminal. Set `enabled: false` to silence the warning. Event, cron and webhook triggers, and `fctl serve`, are deferred.
+Instead: start the work from the terminal, or queue it as a GitHub issue and run `fctl backlog run` ([backlog.md](backlog.md)). Set `enabled: false` to silence the warning. Event, cron and webhook triggers, and `fctl serve`, are deferred.
 
 ## Blueprint runs
 
 - Codes: none
 
-fctl v1 runs every blueprint that validates, so no `policy.*` code covers blueprints beyond the shared blueprints above. A few limits apply at run time without failing validation. Gates are asked on the terminal running fctl, or answered later with `fctl runs resume <id> --answer`; nothing answers them from a pull request, a webhook or chat. Parallel scopes start every job at once, with no cap on how many sandboxes run side by side. Routing and gate decisions use the foreman's model and system prompt. [blueprints.md](blueprints.md) describes how a run walks a blueprint.
+fctl v1 runs every blueprint that validates, so no `policy.*` code covers blueprints beyond the shared blueprints above. A few limits apply at run time without failing validation. Gates are asked on the terminal running fctl, or answered later with `fctl runs resume <id> --answer`; nothing answers them from a pull request, a webhook or chat. A run for an issue also takes a `/fctl` comment, read by the next `fctl backlog run`. Parallel scopes start every job at once, with no cap on how many sandboxes run side by side. Routing and gate decisions use the foreman's model and system prompt. [blueprints.md](blueprints.md) describes how a run walks a blueprint.

@@ -86,6 +86,8 @@ func sample(t Type) Data {
 			Denied: []string{"x.org"}, Source: "workers/w/worker.md:3:1 (worker)", Platform: []string{"api.anthropic.com"}}
 	case EgressDenied:
 		return EgressDeniedData{StageRef: ref, Gate: "tests", Container: EgressScript, Tag: "t", Host: "example.com", Port: 443, Rule: "not-listed", Count: 2}
+	case IssueUpdated:
+		return IssueData{Issue: "acme/widget#1", Status: "running", Error: "no"}
 	case DeliveryBlocked:
 		return DeliveryBlockedData{StageRef: ref, Mode: "draft-pr", Findings: []SecretFinding{{Secret: "NPM_TOKEN", Repo: "acme/widget", File: ".npmrc", Line: 2}}}
 	case BenchTrialFinished:

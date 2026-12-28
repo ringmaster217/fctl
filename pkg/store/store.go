@@ -80,6 +80,19 @@ type Delivery struct {
 	Changed  bool     `json:"changed"`          // whether any repository's HEAD moved from its base
 }
 
+// IssueRef is the GitHub issue a run works (docs/backlog.md).
+type IssueRef struct {
+	Owner  string `json:"owner"`
+	Name   string `json:"name"`
+	Number int    `json:"number"`
+	URL    string `json:"url"`
+	// Label is the backlog label the run's status labels are named after.
+	Label string `json:"label"`
+}
+
+// String returns "owner/name#n".
+func (i IssueRef) String() string { return fmt.Sprintf("%s/%s#%d", i.Owner, i.Name, i.Number) }
+
 // Run is a run record.
 type Run struct {
 	ID            string       `json:"id"`
@@ -139,6 +152,9 @@ type Run struct {
 	// Overrides are the benchmark configuration's worker overrides the run
 	// resolved with; resume applies them again.
 	Overrides *Overrides `json:"overrides,omitempty"`
+
+	// Issue is the GitHub issue the run works; nil for other runs.
+	Issue *IssueRef `json:"issue,omitempty"`
 }
 
 // StageUsage is one stage attempt's usage and cost, including the router

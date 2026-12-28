@@ -71,7 +71,12 @@ func (e *Engine) Cancel(ctx context.Context, runID string) (*store.Run, error) {
 	if rec.EndedAt.IsZero() {
 		rec.EndedAt = e.now().UTC()
 	}
-	return rec, e.Store.UpdateRun(ctx, rec)
+	if err := e.Store.UpdateRun(ctx, rec); err != nil {
+		return rec, err
+	}
+	// A live process reported its own end; a stopped run is reported here.
+	e.cancelIssue(ctx, rec, pid == 0)
+	return rec, nil
 }
 
 func (e *Engine) signal(pid int) error {

@@ -24,12 +24,15 @@ const (
 	e2eXfctl      = "../../testdata/e2e/xfctl"
 	e2eBench      = "../../testdata/e2e/bench"
 	e2eNetwork    = "../../testdata/e2e/network"
+	e2eBacklog    = "../../testdata/e2e/backlog"
 
 	defaultRepo = "ringmaster217/fctl-e2e-target" // the repository the e2e factories are written for
 
 	// targetPin is the first commit of ringmaster217/fctl-e2e-target, which
 	// the stats-bench tasks start from.
 	targetPin = "f9d39112e8ae313436e03938df8d2653eeb256d4"
+	// backlogLabel is testdata/e2e/backlog's x-fctl.backlog.label.
+	backlogLabel = "fctl-e2e"
 	// haikuModel is the stats-bench configuration that runs the foreman on
 	// the current Haiku model.
 	haikuModel = "claude-haiku-5-5"
@@ -211,6 +214,38 @@ func TestE2ENetworkFactory(t *testing.T) {
 				break
 			}
 			rest = rest[i+len(line):]
+		}
+	}
+}
+
+// TestE2EBacklogFactory keeps testdata/e2e/backlog fctl init's factory with
+// only the backlog pass's additions (a label and a blueprint with one gate),
+// and checks that it passes fctl validate --strict.
+func TestE2EBacklogFactory(t *testing.T) {
+	res, err := validate.Run(e2eBacklog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary.Errors != 0 || res.Summary.Warnings != 0 {
+		t.Errorf("%s: %s: %v", e2eBacklog, res.Summary, res.Diagnostics)
+	}
+	if got := res.Factory.XFctl().Label(); got != backlogLabel {
+		t.Errorf("the backlog label is %q, want %q, which TestBacklogEndToEnd rewrites", got, backlogLabel)
+	}
+	got, want := files(t, e2eBacklog), files(t, initFactory)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("testdata/e2e/backlog has %v, want fctl init's %v", got, want)
+	}
+	for _, f := range want {
+		got, init := readFile(t, filepath.Join(e2eBacklog, f)), readFile(t, filepath.Join(initFactory, f))
+		if f == "factory.yaml" {
+			if !strings.HasPrefix(got, init) {
+				t.Errorf("testdata/e2e/backlog/%s does not start with fctl init's", f)
+			}
+		} else if got != init {
+			t.Errorf("testdata/e2e/backlog/%s is not fctl init's", f)
 		}
 	}
 }

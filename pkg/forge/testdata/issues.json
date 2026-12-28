@@ -1,0 +1,2 @@
+[{"number":3,"html_url":"https://github.com/acme/widget/issues/3","state":"open","title":"Fix the date test","body":"It is flaky.","user":{"login":"octo"},"labels":[{"name":"fctl"}],"created_at":"2026-01-02T03:04:05Z"},
+ {"number":4,"state":"open","title":"A pull request","labels":[{"name":"fctl"}],"pull_request":{"url":"x"}}]

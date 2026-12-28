@@ -49,6 +49,19 @@
           "minimum": 1,
           "default": 5,
           "description": "How many times one blueprint stage may start within a single run before fctl stops the run. Guards against runaway loops."
+        },
+        "backlog": {
+          "type": "object",
+          "description": "The GitHub issues backlog that fctl backlog works.",
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]([A-Za-z0-9 ._/-]{0,38}[A-Za-z0-9._/-])?$",
+              "default": "fctl",
+              "description": "The label that marks an issue as ready. fctl adds <label>:running, :waiting, :done and :failed to the issues it works."
+            }
+          }
         }
       }
     },

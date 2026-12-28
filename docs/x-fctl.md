@@ -12,7 +12,7 @@ them is in [blueprints.md](blueprints.md).
 
 | Place | Keys |
 | --- | --- |
-| Top of `factory.yaml` | `delivery.default`, `maxStageVisits` |
+| Top of `factory.yaml` | `delivery.default`, `maxStageVisits`, `backlog.label` |
 | Top of a worker's frontmatter (`worker.md`) | `delivery` |
 | Any blueprint stage, at any depth (leaf or nested scope) | `delivery`, `parallel`, `readOnly`, `script`, `timeout` |
 | A gate on any stage (`gates.<name>`) | `script`, `timeout` |
@@ -63,6 +63,21 @@ A whole number of at least 1; the default is 5. It is how many times **one
 stage** may start within a single run before fctl stops the run, which guards
 against runaway loops. There is no upper limit. Each job of a parallel scope
 counts as one start of that job's stage.
+
+## `backlog.label`
+
+The label that marks a GitHub issue as ready for [`fctl backlog`](backlog.md);
+the default is `fctl`. It is up to 40 letters, digits, spaces, dots, slashes,
+dashes or underscores, starting with a letter or digit and not ending in a
+space. fctl adds `<label>:running`, `:waiting`, `:done` and `:failed` to the
+issues it works.
+
+```yaml
+# factory.yaml
+x-fctl:
+  backlog:
+    label: agent-ready
+```
 
 ## Example
 

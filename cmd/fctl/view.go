@@ -51,6 +51,11 @@ func describe(ev events.Event) string {
 		}
 	case events.OutputData:
 		return fmt.Sprintf("setup %d | %s", d.Index+1, d.Line)
+	case events.IssueData:
+		if d.Error != "" {
+			return "issue " + d.Issue + ": could not mark it " + d.Status + ": " + oneLine(d.Error, 300)
+		}
+		return "issue " + d.Issue + ": " + d.Status
 	case events.DeliveryBlockedData:
 		var fs []string
 		for _, f := range d.Findings {
