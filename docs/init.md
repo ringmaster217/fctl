@@ -101,7 +101,7 @@ Before you add or change a file, read:
 
 - `fctl docs authoring`: the directory layout and an example of each kind of file.
 - `fctl schema <kind>`: every field a file may have. `fctl schema` lists the kinds.
-- `fctl docs`: the other guides, such as blueprints, x-fctl, scoring and secrets.
+- `fctl docs`: the other guides, such as blueprints, x-fctl, sandbox, scoring and secrets. A message that points to `docs/<name>.md` means `fctl docs <name>`; you do not need fctl's source.
 
 Do not guess keys or file locations. A file in the wrong place can be ignored without an error.
 

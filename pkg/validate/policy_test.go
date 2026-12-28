@@ -53,8 +53,8 @@ func TestPolicyRegistry(t *testing.T) {
 			t.Errorf("invariant %q has the policy domain", ck.code)
 		}
 	}
-	if len(policies) != 15 || len(policyAnchors) != 15 {
-		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 15", len(policies), len(policyAnchors))
+	if len(policies) != 16 || len(policyAnchors) != 16 {
+		t.Errorf("len(policies) = %d, len(policyAnchors) = %d, want 16", len(policies), len(policyAnchors))
 	}
 }
 

@@ -533,3 +533,13 @@ func TestIssueLine(t *testing.T) {
 		}
 	}
 }
+
+func TestParseResultQuestions(t *testing.T) {
+	r, err := ParseResult([]byte(`{"summary":"s","questions":[{"question":"Which?","context":"c","options":["a","b"],"recommendation":"a"}]}`))
+	if err != nil || len(r.Questions) != 1 || r.Questions[0].Recommendation != "a" || len(r.Questions[0].Options) != 2 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := ParseResult([]byte(`{"summary":"s","questions":[{"context":"c"}]}`)); err == nil {
+		t.Error("a question with no text was accepted")
+	}
+}

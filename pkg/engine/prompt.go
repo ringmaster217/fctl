@@ -12,6 +12,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/blueprint"
 	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
 	"github.com/ringmaster217/fctl/pkg/deliver"
+	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/spec"
 )
 
@@ -191,6 +192,9 @@ func writeResult(b *strings.Builder, r walk.Result, artifact func(int, string) s
 	var body strings.Builder
 	body.WriteString(strings.TrimSpace(r.Result.Summary))
 	body.WriteString("\n")
+	if len(r.Result.Questions) > 0 {
+		body.WriteString("Questions for a person:\n" + events.FormatQuestions(r.Result.Questions))
+	}
 	for _, k := range slices.Sorted(maps.Keys(r.Result.Artifacts)) {
 		fmt.Fprintf(&body, "- %s: %s\n", k, r.Result.Artifacts[k])
 	}

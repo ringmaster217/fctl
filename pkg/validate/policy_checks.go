@@ -8,6 +8,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/blueprint"
 	"github.com/ringmaster217/fctl/pkg/diag"
 	"github.com/ringmaster217/fctl/pkg/harness"
+	"github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/spec"
 )
@@ -151,6 +152,36 @@ func checkHarnessPolicy(env *checkEnv, c *diag.Collector) {
 				reportHarness(c, wo.Harness)
 			}
 		}
+	}
+}
+
+func checkReasoningLevelPolicy(env *checkEnv, c *diag.Collector) {
+	report := func(f spec.Field[spec.Harness]) {
+		h, ok := f.Get()
+		if !ok {
+			return
+		}
+		level, ok := h.ReasoningLevel.Get()
+		if !ok {
+			return
+		}
+		// The adapter's own mapping, so validation and runs agree.
+		if _, err := claudecode.Effort(level); err != nil {
+			addPolicy(c, diag.PolicyReasoningLevelUnsupported, h.ReasoningLevel.Pos(),
+				fmt.Sprintf("reasoningLevel %q is %s, which has no such effort level", level, unsupportedV1),
+				"use low, medium, high, xhigh or max, or remove reasoningLevel")
+		}
+	}
+	if env.manifest != nil {
+		if wd, ok := env.manifest.WorkerDefaults.Get(); ok {
+			report(wd.Harness)
+		}
+	}
+	for _, w := range env.f.Workers() {
+		report(w.Harness)
+	}
+	for _, a := range env.f.Automations() {
+		report(a.Harness)
 	}
 }
 

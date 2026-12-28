@@ -229,6 +229,8 @@ var (
 	PolicyComputerUseUnsupported = define("policy.computer-use-unsupported", Error, "computerUse is not supported in fctl v1")
 	// PolicyHarnessUnsupported is reported for a harness type fctl v1 does not know.
 	PolicyHarnessUnsupported = define("policy.harness-unsupported", Error, "harness type is not supported in fctl v1")
+	// PolicyReasoningLevelUnsupported is reported for a harness.reasoningLevel Claude Code has no effort level for.
+	PolicyReasoningLevelUnsupported = define("policy.reasoning-level-unsupported", Error, "reasoningLevel is not a Claude Code effort level")
 	// PolicySecretNameNotEnv is reported for a secret name used by a worker, workerDefaults, an automation, a scorer, scorerDefaults or harness.auth that is not an environment variable name.
 	PolicySecretNameNotEnv = define("policy.secret-name-not-env", Error, "secret name is not an environment variable name")
 	// PolicyCodeForgeUnsupported is reported for a code forge other than github.

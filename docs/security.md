@@ -97,8 +97,12 @@ and `TestSecurityDocListsChannels` fails when this table leaves one out.
 | egress proxy log | `egress.jsonl` artifacts, `egress.denied` events | the artifact writer; the event's host field |
 | fctl stdout and stderr | the terminal | the bus carries masked events; the returned record and error are masked |
 | --output json | the terminal | the same |
-| issue comments | GitHub, on the issue a run works | the run's masker on each comment |
+| issue comments | GitHub, on the issue a run works | the run's masker on each comment, and on a gate's questions and files before they are cut to size |
 | state directory | `~/.fctl` | everything above |
+
+A gate's issue comment also includes the workspace files the stage named in its
+artifacts. Only the run's known secrets are masked in them, and on a public
+repository the whole comment is public.
 
 ## File permissions
 

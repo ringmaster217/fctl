@@ -20,10 +20,12 @@ type StageResult struct {
 	Artifacts map[string]string `json:"artifacts,omitempty"`
 	PRTitle   string            `json:"prTitle,omitempty"`
 	PRBody    string            `json:"prBody,omitempty"`
+	Questions []Question        `json:"questions,omitempty"`
 }
 
 func (r StageResult) mapStrings(f func(string) string) StageResult {
 	r.Summary, r.PRTitle, r.PRBody = f(r.Summary), f(r.PRTitle), f(r.PRBody)
+	r.Questions = mapQuestions(r.Questions, f)
 	if r.Artifacts != nil {
 		a := make(map[string]string, len(r.Artifacts))
 		for k, v := range maps.All(r.Artifacts) {

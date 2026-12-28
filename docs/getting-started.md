@@ -59,7 +59,10 @@ stacks, the best choice is usually the image your CI already builds with.
 Otherwise, the full (not `-slim`) Debian variants of the official language
 images, such as `python:3.13-trixie` or `golang:1.27-trixie`, come with
 `git`. For anything else, write a `Dockerfile` `FROM debian:trixie` that
-installs your toolchain and `git`, build it, and use its tag.
+installs your toolchain and `git`, build it, and use its tag (no registry
+needed, [sandbox.md](sandbox.md#local-and-custom-images)). System packages have
+to be in the image: `setupCommands` do not run as root, so `apt-get` fails
+there.
 
 Put the image and the commands that prepare a checkout in
 `runners/linux.yaml`:
@@ -166,7 +169,8 @@ reason ([run.md](run.md#looking-at-runs)).
 
 A blueprint splits work into stages with different workers: here the foreman
 implements and a reviewer, in its own session, reads the change before it is
-delivered.
+delivered. The stages before the review use `delivery: report`, so the pull
+request opens only in `publish`, after approval.
 
 <!-- docs-test -->
 ```sh
@@ -188,6 +192,7 @@ blueprint:
     implement:
       worker: foreman
       prompt: Do the task, run the tests and commit the change.
+      x-fctl: { delivery: report }
       to: review
     review:
       worker: reviewer
@@ -196,8 +201,13 @@ blueprint:
       to:
         - stage: implement
           when: The reviewer asked for changes.
-        - stage: end
+        - stage: publish
           when: The reviewer approved the change.
+    publish:
+      worker: foreman
+      prompt: Change nothing. Return a pull request title and body as pr.title and pr.body.
+      x-fctl: { delivery: draft-pr }
+      to: end
 EOF
 fctl validate
 fctl graph

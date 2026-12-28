@@ -8,12 +8,26 @@
     "summary": {
       "type": "string",
       "minLength": 1,
-      "description": "What was done or found, in a few sentences, or the full answer for a question."
+      "description": "What was done or found, briefly unless the stage asks for more, or the full answer for a question."
     },
     "artifacts": {
       "type": "object",
       "description": "Named outputs the task asked for: a short value, or a path under /workspace.",
       "additionalProperties": { "type": "string" }
+    },
+    "questions": {
+      "type": "array",
+      "description": "Decisions a person must make, each readable without the workspace.",
+      "items": {
+        "type": "object",
+        "required": ["question"],
+        "properties": {
+          "question": { "type": "string", "minLength": 1 },
+          "context": { "type": "string" },
+          "options": { "type": "array", "items": { "type": "string" } },
+          "recommendation": { "type": "string" }
+        }
+      }
     },
     "pr": {
       "type": "object",

@@ -246,6 +246,9 @@ func writeResult(b *strings.Builder, r walk.Result) {
 	var body strings.Builder
 	body.WriteString(strings.TrimSpace(r.Result.Summary))
 	body.WriteString("\n")
+	if len(r.Result.Questions) > 0 {
+		body.WriteString("Questions for a person:\n" + events.FormatQuestions(r.Result.Questions))
+	}
 	for _, k := range slices.Sorted(maps.Keys(r.Result.Artifacts)) {
 		fmt.Fprintf(&body, "- %s: %s\n", k, r.Result.Artifacts[k])
 	}
