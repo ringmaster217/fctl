@@ -100,6 +100,7 @@ interrupted with Ctrl-C.`,
 	cmd.AddCommand(newAuthCmd(gf))
 	cmd.AddCommand(newRunCmd(gf))
 	cmd.AddCommand(newRunsCmd(gf))
+	cmd.AddCommand(newBacklogCmd(gf))
 	cmd.AddCommand(newBenchCmd(gf))
 	cmd.AddCommand(newScoreCmd(gf))
 	cmd.AddCommand(newDoctorCmd(gf))

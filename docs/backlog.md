@@ -6,7 +6,7 @@ the issue. Nothing runs on its own. fctl reads the backlog when you ask.
 
 ```sh
 fctl run --issue 42                  # one issue; owner/name#42 or its URL too
-fctl backlog list                    # what is ready, waiting, done or failed
+fctl backlog list                    # ready and waiting issues (--all: every status)
 fctl backlog run --limit 3           # work ready issues one at a time, then exit
 ```
 
@@ -63,7 +63,7 @@ fails is recorded in the run's log (`fctl runs logs`) and changes nothing else.
 ## Gates
 
 `fctl backlog run` never asks a gate on the terminal. It posts the question on
-the issue and moves on. To answer, someone with write access comments:
+the issue, with any pull request the run has opened so far, and moves on. To answer, someone with write access comments:
 
 ```text
 /fctl approved, but keep the old flag as an alias

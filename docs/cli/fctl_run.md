@@ -14,7 +14,9 @@ and runs it in a Docker sandbox: preflight (tokens, permissions, secrets),
 clone, setup, the agent, commit, and delivery. See fctl docs run.
 
 The task is the argument, the contents of --file, or standard input when it is
-not a terminal (or when the argument is -). A factory with a blueprint walks
+not a terminal (or when the argument is -). With --issue it is a GitHub issue
+of one of the factory's repositories instead, and fctl reports back on the
+issue (fctl docs backlog). A factory with a blueprint walks
 it from start to end; --worker runs that one worker alone instead. When a gate
 opens, fctl asks on the terminal; with no terminal the run stops, waiting for
 the answer, and fctl exits 3 (answer with fctl runs resume <id> --answer).
@@ -45,6 +47,7 @@ preflight failed), 2 usage or internal error, 130 interrupted.
       --deliver string     delivery mode: report, local, draft-pr, pr or update-pr
       --file string        read the task from this file
   -h, --help               help for run
+      --issue string       run this GitHub issue (number, owner/name#123 or URL)
       --keep-sandbox       keep the run's volumes (containers are always removed)
       --no-score           skip the automatic scoring pass after the run
       --out string         where local delivery writes the bundle and patches (default ./fctl-<run id>/)

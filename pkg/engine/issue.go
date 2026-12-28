@@ -65,7 +65,7 @@ func (r *run) reportIssue(ctx context.Context) {
 		}
 		g, _ := r.gateSpec(open.Stage, open.Gate)
 		r.markIssue(ctx, backlog.Waiting, backlog.GateComment(backlog.Gate{RunID: rec.ID, Name: open.Gate, Stage: open.Stage,
-			Attempt: open.Attempt, Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: summary}))
+			Attempt: open.Attempt, Prompt: g.Prompt.Value(), Outputs: g.Outputs.Value(), Summary: summary, PRs: prURLs(rec)}))
 	default:
 		r.markIssue(ctx, backlog.Failed, backlog.FailedComment(rec.ID, rec.Issue.Label, rec.Reason, rec.Error, rec.Hint))
 	}

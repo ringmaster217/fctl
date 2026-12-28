@@ -38,7 +38,8 @@ type Gate struct {
 	Attempt int
 	Prompt  string
 	Outputs string
-	Summary string // the stage's result summary
+	Summary string   // the stage's result summary
+	PRs     []string // the pull requests opened so far
 }
 
 func gateMarker(runID, gate string, attempt int) string {
@@ -54,6 +55,9 @@ func GateComment(g Gate) string {
 	}
 	if s := strings.TrimSpace(g.Summary); s != "" {
 		fmt.Fprintf(&b, "\n**Stage result**\n\n%s\n", truncate(s, maxComment/2))
+	}
+	for _, pr := range g.PRs {
+		fmt.Fprintf(&b, "\nPull request so far: %s\n", pr)
 	}
 	fmt.Fprintf(&b, "\nTo answer, someone with write access comments `%s <answer>`. The next `fctl backlog run` picks it up.", ReplyCommand)
 	return comment(gateMarker(g.RunID, g.Name, g.Attempt), b.String())
