@@ -129,4 +129,4 @@ When several workers share a token, it is checked once. `fctl auth check` exits
 
 A seat's token covers one person running fctl on their own work. Running agents
 for other people, or in a hosted service, needs API keys or a cloud provider
-instead; see the note in [plan.md](../plan.md).
+instead.

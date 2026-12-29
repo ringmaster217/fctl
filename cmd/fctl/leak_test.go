@@ -324,6 +324,10 @@ func TestRedactionAudit(t *testing.T) {
 		if code, out := fctl("", "--output", format, "run", task); code != 0 {
 			t.Fatalf("run (%s): exit %d\n%s\n%s", format, code, out, outputs[len(outputs)-1])
 		}
+		// A run ID starts with its second, and the branch name with the run
+		// ID. Runs of one task in the same second can get the same branch,
+		// and the oldest run, used below, could be any of them.
+		time.Sleep(time.Second)
 	}
 	cov.Cover(leaktest.ChanAgentMessage, leaktest.ChanToolInput, leaktest.ChanToolOutput, leaktest.ChanTranscript, leaktest.ChanResultJSON,
 		leaktest.ChanPR, leaktest.ChanSetupOutput, leaktest.ChanScriptOutput, leaktest.ChanGatePrompt, leaktest.ChanGateAnswer,

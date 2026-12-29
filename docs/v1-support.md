@@ -2,7 +2,7 @@
 
 fctl validates factories against Open Factory Spec 0.2.0. Some features the spec allows are beyond what fctl v1 runs. `fctl validate` reports them with `policy.*` codes: errors for features v1 cannot honour (the spec requires a runtime to reject what it cannot enforce or resolve), and warnings for files v1 reads but does not act on.
 
-These are runtime limits, not spec rules, and later fctl versions or the hosted service may lift them. This page is the user-facing version of the Scope table in [plan.md](../plan.md#scope), which lists each area with its In v1, Deferred and Rejected columns. Version 1 covers tasks typed at the terminal or taken from GitHub issues ([backlog.md](backlog.md)), one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Every `policy.*` diagnostic points to its section below.
+These are runtime limits, not spec rules, and later fctl versions or the hosted service may lift them. Version 1 covers tasks typed at the terminal or taken from GitHub issues ([backlog.md](backlog.md)), one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Every `policy.*` diagnostic points to its section below.
 
 ## Hooks
 

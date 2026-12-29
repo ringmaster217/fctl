@@ -3,9 +3,8 @@
 M4 ends when an engineer from outside the fctl team installs fctl from a
 release on their own machine, writes a factory for one of their own
 repositories by following [getting-started.md](../getting-started.md), and
-gets a draft pull request from `fctl run`, with nobody helping
-([plan_m4.md](../../plan_m4.md), T88). Each session's friction log is kept
-here as `<date>.md`.
+gets a draft pull request from `fctl run`, with nobody helping. Each session's
+friction log is kept here as `<date>.md`.
 
 No session has been held yet.
 
