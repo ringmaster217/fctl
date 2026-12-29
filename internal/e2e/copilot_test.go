@@ -31,12 +31,18 @@ func draftPR(t *testing.T, e *env, task string) summary {
 			t.Cleanup(func() { gh.deleteBranch(t, owner, name, branch) })
 		}
 	}
-	if s.Run.Delivery.Outcome != "opened" || len(s.Run.Delivery.PRs) != 1 {
+	for _, url := range s.Run.Delivery.PRs {
+		number := prNumber(t, url)
+		t.Cleanup(func() { gh.closePR(t, owner, name, number) })
+	}
+	// A blueprint's last delivery is "pushed" when a later stage added commits
+	// to the pull request an earlier stage opened.
+	outcome := s.Run.Delivery.Outcome
+	if (outcome != "opened" && outcome != "pushed") || len(s.Run.Delivery.PRs) != 1 {
 		t.Fatalf("delivery %+v", s.Run.Delivery)
 	}
 	url := s.Run.Delivery.PRs[0]
 	number := prNumber(t, url)
-	t.Cleanup(func() { gh.closePR(t, owner, name, number) })
 	pr := gh.pull(t, owner, name, number)
 	if !pr.Draft || pr.State != "open" || pr.Base.Ref != gh.defaultBranch(t, owner, name) {
 		t.Fatalf("pull request %s: draft %v, state %s, base %s", url, pr.Draft, pr.State, pr.Base.Ref)

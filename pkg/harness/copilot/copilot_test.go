@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -311,6 +312,9 @@ func TestArgs(t *testing.T) {
 }
 
 func TestPrepareScript(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the prepare script runs in the Linux sandbox")
+	}
 	home := filepath.Join(t.TempDir(), ".copilot")
 	const old, fresh = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
 	write := func(path, data string) {
