@@ -8,8 +8,8 @@ backlog treats the open issues that carry the factory's backlog label (x-fctl.ba
 
 ## Commands
 
-- [`fctl backlog list`](fctl_backlog_list.md): List the backlog's ready and waiting issues, oldest first
-- [`fctl backlog run`](fctl_backlog_run.md): Resume answered runs and work ready issues one at a time, then exit
+- [`fctl backlog list`](fctl_backlog_list.md): List the backlog's ready, blocked and waiting issues, oldest first
+- [`fctl backlog run`](fctl_backlog_run.md): Resume answered runs and work ready issues one at a time
 
 ## Flags
 

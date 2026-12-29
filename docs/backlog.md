@@ -2,12 +2,14 @@
 
 Label an issue in one of the factory's repositories, and fctl works it: it
 runs the task, opens a pull request that closes the issue, and reports back on
-the issue. Nothing runs on its own. fctl reads the backlog when you ask.
+the issue. Nothing runs on its own. fctl reads the backlog when you ask, or
+keeps reading it while [`--watch`](#watch-the-backlog) runs.
 
 ```sh
 fctl run --issue 42                  # one issue; owner/name#42 or its URL too
-fctl backlog list                    # ready and waiting issues (--all: every status)
+fctl backlog list                    # ready, blocked and waiting (--all: every status)
 fctl backlog run --limit 3           # work ready issues one at a time, then exit
+fctl backlog run --watch             # keep checking for ready issues
 ```
 
 The GitHub token needs **Issues: read and write** on the repositories, beside
@@ -17,8 +19,16 @@ what a run already needs ([auth.md](auth.md)).
 
 `fctl backlog` reads every repository `factory.yaml` declares, deferred ones
 too. An issue is ready when it is open, carries the backlog's label (`fctl`, or
-[`x-fctl.backlog.label`](x-fctl.md#backloglabel)) and has no status label.
-Issues are worked oldest first.
+[`x-fctl.backlog.label`](x-fctl.md#backloglabel)), has no status label and
+no open issue blocks it. Issues are worked oldest first.
+
+Blocking is GitHub's issue dependencies: an issue's **Blocked by**
+relationship. Text such as "blocked by #12" in the body does not count. Any
+open blocker counts, whether or not it is in the backlog or in one of the
+factory's repositories. The issue becomes ready once every blocker is closed.
+A run that succeeds does not close its issue: merging the pull request does,
+and in `report` mode you close it yourself. `fctl backlog list` shows a held
+issue as `blocked`.
 
 fctl records where each issue stands in a status label:
 
@@ -32,7 +42,8 @@ fctl records where each issue stands in a status label:
 To queue an issue again, remove its status label.
 
 `fctl run --issue` does not need the backlog's label, since naming the issue is
-your approval. It refuses an issue that is running or waiting.
+your approval. It runs a blocked issue for the same reason, and refuses one
+that is running or waiting.
 
 ## The task
 
@@ -87,7 +98,7 @@ To answer, someone with write access comments:
 /fctl approved, but keep the old flag as an alias
 ```
 
-The next `fctl backlog run` finds the reply and resumes the run. Only a comment
+The next `fctl backlog run`, or the next check of a `--watch`, finds the reply and resumes the run. Only a comment
 that starts with `/fctl` answers, so discussion on the issue is never taken as
 an answer. The first such comment after the question counts.
 
@@ -101,10 +112,34 @@ an answer. The first such comment after the question counts.
 
 `--limit` caps how many runs steps 2 and 3 start. A failed run does not stop
 the loop. A failed preflight, an invalid factory, a rejected token, a rate
-limit or Ctrl-C does.
+limit on a run or Ctrl-C does.
 
 A waiting run whose factory changed since it started is skipped; resume it with
 `fctl runs resume <id> --allow-factory-change`.
+
+## Watch the backlog
+
+```sh
+fctl backlog run --watch                 # check every 5 minutes
+fctl backlog run --watch --interval 1m   # 10s at least
+```
+
+With `--watch`, fctl does the three steps above, waits `--interval` and starts
+over. The wait is counted from the end of the last run. It runs in the
+foreground until:
+
+- you press Ctrl-C or send SIGTERM (exit code 130);
+- it has started `--limit` runs, counted over all checks;
+- something above stops the loop.
+
+If GitHub cannot be read for a reason that may pass, such as a network failure,
+a server error or the API rate limit, fctl prints a warning and tries again at
+the next check. A rejected token, a missing permission or a repository it
+cannot find ends the watch. So does a GitHub failure while a run is starting.
+
+A waiting run that cannot be resumed is reported once and then left alone.
+fctl reads the factory's repositories and backlog label when it starts, so
+restart it after you change them.
 
 ## Limits
 

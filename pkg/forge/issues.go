@@ -20,6 +20,9 @@ type Issue struct {
 	// PullRequest marks a number that is a pull request, which GitHub's
 	// issues API also returns.
 	PullRequest bool `json:"pullRequest,omitempty"`
+	// BlockedBy is how many open issues block this one (GitHub's issue
+	// dependencies). Closed blockers are not counted.
+	BlockedBy int `json:"blockedBy,omitempty"`
 }
 
 // IssueComment is one comment on an issue.

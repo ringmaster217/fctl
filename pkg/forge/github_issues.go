@@ -20,6 +20,7 @@ func toIssue(owner, name string, i *github.Issue) Issue {
 		Owner: owner, Name: name, Number: i.GetNumber(), URL: i.GetHTMLURL(), State: i.GetState(),
 		Title: i.GetTitle(), Body: i.GetBody(), Author: i.GetUser().GetLogin(),
 		CreatedAt: i.GetCreatedAt().Time, PullRequest: i.IsPullRequest(),
+		BlockedBy: i.GetIssueDependenciesSummary().GetBlockedBy(),
 	}
 	for _, l := range i.Labels {
 		out.Labels = append(out.Labels, l.GetName())
