@@ -63,13 +63,14 @@ func (p *plan) hasPolicy() bool {
 	return false
 }
 
-// platformOnly is the egress of the run's utility container: platform hosts
-// only when the run has any policy, else nil (full egress, as before M4).
-func (e *Engine) platformOnly(p *plan) *sandbox.Egress {
+// platformOnly is the egress of a utility container that calls harnessType:
+// its platform hosts only when the run has any policy, else nil (full
+// egress, as before M4).
+func (e *Engine) platformOnly(p *plan, harnessType string) *sandbox.Egress {
 	if !p.hasPolicy() && !factoryHasPolicy(p.f) {
 		return nil
 	}
-	return UtilityEgress(e.Harnesses)
+	return UtilityEgress(e.Harnesses, harnessType)
 }
 
 // factoryHasPolicy reports whether factory.yaml declares a top-level
@@ -79,9 +80,10 @@ func factoryHasPolicy(f *spec.Factory) bool {
 }
 
 // UtilityEgress is the Spec.Egress of a utility container under a factory
-// with any policy: the default harness's platform hosts only.
-func UtilityEgress(reg *harness.Registry) *sandbox.Egress {
-	pol, _ := resolve.PlatformOnly(reg.PlatformHosts(harness.Default)).Netpol()
+// with any policy: the platform hosts of the harness it calls ("" for the
+// default), only.
+func UtilityEgress(reg *harness.Registry, harnessType string) *sandbox.Egress {
+	pol, _ := resolve.PlatformOnly(reg.PlatformHosts(harnessType)).Netpol()
 	return &sandbox.Egress{Policy: pol, Tag: "utility"}
 }
 

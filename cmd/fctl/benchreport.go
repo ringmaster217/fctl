@@ -191,7 +191,7 @@ func writeBenchReport(w io.Writer, r *bench.Report, byTask, md bool) {
 		}
 		row = append(row, fmt.Sprint(c.Incomplete), fmt.Sprint(c.Errored),
 			(time.Duration(c.MedianSeconds * float64(time.Second))).Round(time.Second).String(), tokens(int64(c.MeanTokens)),
-			fmt.Sprintf("$%.2f", c.MeanCostUSD), fmt.Sprintf("$%.2f", c.TotalCostUSD), fmt.Sprintf("$%.2f", c.JudgeCostUSD))
+			dollars(c.MeanCostUSD), dollars(c.TotalCostUSD), dollars(c.JudgeCostUSD))
 		if c.Pending > 0 {
 			row[1] += fmt.Sprintf(" (+%d not run)", c.Pending)
 		}
@@ -227,6 +227,14 @@ func writeBenchReport(w io.Writer, r *bench.Report, byTask, md bool) {
 		rows = append(rows, row)
 	}
 	writeTable(w, head, rows, md)
+}
+
+// dollars is a report's cost; nil is one that was not wholly reported.
+func dollars(usd *float64) string {
+	if usd == nil {
+		return "unknown"
+	}
+	return fmt.Sprintf("$%.2f", *usd)
 }
 
 // writeTable prints rows under head: aligned columns with an upper-case
@@ -297,7 +305,7 @@ func newBenchListCmd(gf *globalFlags) *cobra.Command {
 					dur = s.Duration.Round(time.Second).String()
 				}
 				rows = append(rows, []string{events.ShortID(b.ID), b.Suite, b.Status, b.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), dur,
-					strings.Join(b.Configurations, ", "), fmt.Sprintf("%d/%d", s.Ended, s.Trials), fmt.Sprint(s.Passed), fmt.Sprint(s.Errored), fmt.Sprintf("$%.2f", s.CostUSD)})
+					strings.Join(b.Configurations, ", "), fmt.Sprintf("%d/%d", s.Ended, s.Trials), fmt.Sprint(s.Passed), fmt.Sprint(s.Errored), dollars(s.CostUSD)})
 			}
 			writeTable(out, []string{"id", "suite", "status", "started", "duration", "configurations", "trials", "passed", "errored", "cost"}, rows, false)
 			return nil

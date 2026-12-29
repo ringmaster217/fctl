@@ -65,6 +65,7 @@ func (e *env) dumpStore(name, runID, as string) {
 		e.t.Fatal(err)
 	}
 	b = bytes.ReplaceAll(b, []byte(runID), []byte(as))
+	b = bytes.ReplaceAll(b, []byte(events.NameID(runID)), []byte(events.NameID(as)))
 	b = bytes.ReplaceAll(b, []byte(events.ShortID(runID)), []byte(events.ShortID(as)))
 	b = bytes.ReplaceAll(b, []byte(e.dir), []byte("/src/widget-factory"))
 	path := filepath.Join("..", "..", "cmd", "fctl", "testdata", "stores", name+".json")

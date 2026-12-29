@@ -1,12 +1,14 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/ringmaster217/fctl/pkg/blueprint/walk"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/fault"
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/store"
 )
 
@@ -34,6 +36,20 @@ var reasonHints = map[string]string{
 	walk.ReasonExitCodeUnmatched:  "A script stage exited with a code that none of its edges' x-fctl.exitCode lists. Add an edge for that code, or fix the script.",
 	walk.ReasonUnknownStage:       "The blueprint named a stage that does not exist. Run `fctl validate` on the factory.",
 	walk.ReasonInvalidRouteTarget: "The router chose a stage that is not an edge from the current one. Run `fctl validate`, and check the routing prompt.",
+}
+
+// harnessHint is the hint for the reasons whose fix depends on the harness
+// that failed, or "" for any other reason. reasonHints holds Claude Code's,
+// for a run whose harness is not known.
+func harnessHint(reason string, h harness.Descriptor, runID string) string {
+	login := h.Login()
+	switch reason {
+	case ReasonAuth:
+		return fmt.Sprintf("%s could not sign in. %s, then `fctl runs resume %s`.", h.Name, strings.ToUpper(login[:1])+login[1:], events.ShortID(runID))
+	case ReasonRateLimit:
+		return fmt.Sprintf("Your %s seat hit its usage limit. Wait for it to reset, then continue with `fctl runs resume %s`.", h.Seat, events.ShortID(runID))
+	}
+	return ""
 }
 
 // Reasons returns every run failure reason.
@@ -66,6 +82,12 @@ func RunHint(rec *store.Run, err error) (hint, docs string) {
 	}
 	if rec.Reason == "" {
 		return "", ""
+	}
+	var se *stepError
+	if errors.As(err, &se) && se.harness.Type != "" {
+		if h := harnessHint(rec.Reason, se.harness, rec.ID); h != "" {
+			return h, fault.Docs(rec.Reason)
+		}
 	}
 	return ReasonHint(rec.Reason, rec.ID), fault.Docs(rec.Reason)
 }

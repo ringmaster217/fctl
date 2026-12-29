@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ringmaster217/fctl/pkg/harness/claudecode"
+	"github.com/ringmaster217/fctl/pkg/harness/copilot"
 	"github.com/ringmaster217/fctl/pkg/sandbox/egress"
 	"github.com/ringmaster217/fctl/pkg/spec/schemas"
 	"github.com/ringmaster217/fctl/pkg/workspace"
@@ -32,6 +33,7 @@ type versionInfo struct {
 	Go             string   `json:"go"`
 	Platform       string   `json:"platform"`
 	ClaudeCode     string   `json:"claudeCode"`
+	CopilotCLI     string   `json:"copilotCli"`
 	HelperImage    string   `json:"helperImage"`
 	EgressImage    string   `json:"egressImage"`              // the pinned image; empty until one is published
 	EgressOverride string   `json:"egressOverride,omitempty"` // FCTL_EGRESS_IMAGE, when set
@@ -45,7 +47,7 @@ var readBuildInfo = debug.ReadBuildInfo
 // install, from what the Go toolchain recorded.
 func buildInfo() versionInfo {
 	v := versionInfo{Version: buildVersion(), Commit: commit, Date: date, Go: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH,
-		ClaudeCode: claudecode.Version, HelperImage: workspace.HelperImage, EgressImage: egress.DefaultImage,
+		ClaudeCode: claudecode.Version, CopilotCLI: copilot.Version, HelperImage: workspace.HelperImage, EgressImage: egress.DefaultImage,
 		EgressOverride: strings.TrimSpace(os.Getenv(egress.EnvImage)), Spec: schemas.Versions()}
 	if info, ok := readBuildInfo(); ok {
 		v.Go = info.GoVersion
@@ -72,7 +74,7 @@ func newVersionCmd(gf *globalFlags) *cobra.Command {
 		Use:   "version",
 		Short: "Print fctl's version and the versions it pins",
 		Long: `version prints fctl's version, commit, build date and Go version, the
-Claude Code version it installs in sandboxes, the helper and egress proxy
+Claude Code and Copilot CLI versions it installs in sandboxes, the helper and egress proxy
 images it runs, pinned by digest, and the Open Factory Spec versions it reads.
 Put it in bug reports. --version prints only the first line.`,
 		Args: cobra.NoArgs,
@@ -100,6 +102,7 @@ Put it in bug reports. --version prints only the first line.`,
 				{"built", orUnknown(v.Date)},
 				{"go", v.Go + " " + v.Platform},
 				{"claude code", v.ClaudeCode},
+				{"copilot cli", v.CopilotCLI},
 				{"helper image", v.HelperImage},
 				{"egress image", egressLine},
 			}

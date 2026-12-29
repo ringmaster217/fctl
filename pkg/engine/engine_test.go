@@ -279,7 +279,7 @@ func TestDraftPR(t *testing.T) {
 		t.Fatalf("delivery %+v", rec.Delivery)
 	}
 	branch := rec.Bases[0].Work
-	if !strings.HasPrefix(branch, "fctl/"+events.ShortID(rec.ID)+"-fix-the-failing-test") || e.remote.SHA("refs/heads/"+branch) == "" {
+	if !strings.HasPrefix(branch, "fctl/"+events.NameID(rec.ID)+"-fix-the-failing-test") || e.remote.SHA("refs/heads/"+branch) == "" {
 		t.Fatalf("branch %q not pushed", branch)
 	}
 	pr := e.forge.Created[0]

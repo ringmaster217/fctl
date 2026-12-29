@@ -97,6 +97,7 @@ func doctorGolden(t *testing.T, name, dir, state string, wantCode int) {
 		t.Fatal(err)
 	}
 	t.Chdir(dir)
+	defer t.Chdir(wd)
 	for _, ext := range []string{".txt", ".json"} {
 		args := []string{"--state-dir", state, "doctor"}
 		if ext == ".json" {

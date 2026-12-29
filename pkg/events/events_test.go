@@ -348,6 +348,11 @@ func TestRunIDs(t *testing.T) {
 	if len(ShortID(a)) != ShortIDLen || ShortID("abc") != "abc" {
 		t.Error("ShortID length")
 	}
+	// Two runs of one second can share a short ID; their names must differ.
+	x, y := "0xv5x5jt00000000", "0xv5x5jt11000000"
+	if ShortID(x) != ShortID(y) || NameID(x) == NameID(y) || len(NameID(x)) != NameIDLen || NameID("abc") != "abc" {
+		t.Errorf("NameID = %q, %q", NameID(x), NameID(y))
+	}
 	if x, y := NewRunID(t1), NewRunID(t1); x == y {
 		t.Error("two IDs in the same second are equal")
 	}

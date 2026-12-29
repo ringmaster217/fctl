@@ -2,7 +2,7 @@
 
 fctl validates factories against Open Factory Spec 0.2.0. Some features the spec allows are beyond what fctl v1 runs. `fctl validate` reports them with `policy.*` codes: errors for features v1 cannot honour (the spec requires a runtime to reject what it cannot enforce or resolve), and warnings for files v1 reads but does not act on.
 
-These are runtime limits, not spec rules, and later fctl versions or the hosted service may lift them. This page is the user-facing version of the Scope table in [plan.md](../plan.md#scope), which lists each area with its In v1, Deferred and Rejected columns. Version 1 covers tasks typed at the terminal or taken from GitHub issues ([backlog.md](backlog.md)), one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Every `policy.*` diagnostic points to its section below.
+These are runtime limits, not spec rules, and later fctl versions or the hosted service may lift them. Version 1 covers tasks typed at the terminal or taken from GitHub issues ([backlog.md](backlog.md)), one repository on GitHub, Linux runners on local Docker, and Claude Code as the only agent harness. Every `policy.*` diagnostic points to its section below.
 
 ## Hooks
 
@@ -46,14 +46,17 @@ Network policies are supported since M4, including deny-all `networkPolicy: {}` 
 
 - Codes: `policy.harness-unsupported` (error), `policy.reasoning-level-unsupported` (error)
 
-The spec allows any `harness.type`. fctl v1 supports one, `claude-code`, so any other value is an error wherever a harness appears: `workerDefaults`, workers, automations and benchmark configurations. A `type` of `null` inherits and is accepted.
+The spec allows any `harness.type`. fctl v1 supports `claude-code` and `copilot` (GitHub Copilot CLI), so any other value is an error wherever a harness appears: `workerDefaults`, workers, automations and benchmark configurations. A `type` of `null` inherits and is accepted.
 
-Instead: use `claude-code`, or set `model` instead of `harness`, which means Claude Code running that model. Other harnesses are deferred and will arrive as adapters behind the same interface.
+Instead: use one of the two, or set `model` instead of `harness`, which means Claude Code running that model. Other harnesses are deferred and will arrive as adapters behind the same interface.
 
 The spec also allows any `harness.reasoningLevel`. Claude Code takes `low`,
 `medium`, `high`, `xhigh` and `max`, and fctl also reads `minimal` as `low` and
-`maximum` as `max`, ignoring case. Any other value is an error. `null` or `""`
-clears an inherited level.
+`maximum` as `max`. Copilot CLI takes `none`, `minimal`, `low`, `medium`,
+`high`, `xhigh` and `max`, with `maximum` read as `max`. Case is ignored. Any
+other value is an error. `null` or `""` clears an inherited level.
+
+Copilot CLI workers have no subagents ([harnesses.md](harnesses.md#copilot-cli)).
 
 ## Secret names
 

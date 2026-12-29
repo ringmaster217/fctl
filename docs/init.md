@@ -28,7 +28,8 @@ repositories:
     name: widgets
 workerDefaults:
   harness:
-    # Claude Code is the only harness fctl v1 runs.
+    # claude-code or copilot (GitHub Copilot CLI, with a Copilot model ID such
+    # as claude-sonnet-5.5): see fctl docs harnesses.
     type: claude-code
     # Claude Sonnet 5.5 is the default: it handles the foreman's multi-step
     # coding work well at a lower cost and latency than the largest model.
@@ -152,7 +153,7 @@ After writing, `init` validates the directory like `fctl validate` does. Errors 
 ## Defaults and why
 
 - **Model `claude-sonnet-5-5`** (Claude Sonnet 5.5). The foreman does all the coding work, and Sonnet handles multi-step coding well at a lower cost and latency than the largest model. For harder tasks, or once a blueprint makes the foreman decide routing and gates, where capability matters most, set `claude-opus-5-5` (Claude Opus 5.5). fctl does not check model IDs; a typo fails when Claude Code runs.
-- **Harness `claude-code`**, the only harness fctl v1 runs.
+- **Harness `claude-code`**. For GitHub Copilot CLI, set `type: copilot` and a Copilot model ID ([getting-started.md](getting-started.md#with-a-copilot-seat)).
 - **Docker image `node:24-trixie`**. The full (not slim) Node.js image has git, curl and a C toolchain for most projects' setup, and glibc, which the Claude Code binary fctl brings needs (see [sandbox.md](sandbox.md#what-a-runner-image-must-contain)). Its `node` user has uid 1000, the user fctl runs every container as. The tag pins Node.js 24 (an LTS line) and Debian 13 (trixie). For repeatable runs pin a digest (`node:24-trixie@sha256:...`) or use your project's own image.
 - **Delivery `draft-pr`**, set under `x-fctl.delivery.default`, so a person reviews every change; see [x-fctl.md](x-fctl.md).
 - **`workerDefaults.runner: linux`**, so every worker runs in `runners/linux.yaml`.

@@ -9,8 +9,11 @@ import (
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 )
 
-// ClaudeCode is the Claude Code harness type, matching the schema's example name.
-const ClaudeCode = "claude-code"
+// The harness types. ClaudeCode matches the schema's example name.
+const (
+	ClaudeCode = "claude-code"
+	Copilot    = "copilot" // GitHub Copilot CLI
+)
 
 // Default is the harness that runs a bare model: "model: X" means Default running X (SPEC §4).
 const Default = ClaudeCode

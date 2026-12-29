@@ -18,11 +18,11 @@ import (
 	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	"github.com/ringmaster217/fctl/pkg/harness"
-	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/sandbox/docker"
 	egressimg "github.com/ringmaster217/fctl/pkg/sandbox/egress"
+	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/validate"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
@@ -53,9 +53,34 @@ const (
 	diskFailBytes  = 2 << 30
 )
 
-// The names of the Docker checks, skipped together when the daemon is
-// unreachable.
-var dockerChecks = []string{"Docker version", "resource limits", "helper image", "volumes and containers", "disk space", "Claude Code tools", "egress image"}
+// dockerChecks are the names of the Docker checks, skipped together when
+// the daemon is unreachable.
+func (d *doctor) dockerChecks() []string {
+	names := []string{"Docker version", "resource limits", "helper image", "volumes and containers", "disk space"}
+	for _, h := range d.harnesses() {
+		names = append(names, h.Name+" tools")
+	}
+	return append(names, "egress image")
+}
+
+// harnesses are the harnesses the factory's workers run on; outside one, the
+// default.
+func (d *doctor) harnesses() []harness.Descriptor {
+	var rsl *resolve.Resolution
+	if d.lf != nil {
+		rsl = d.lf.rsl
+	}
+	chain, err := secretsChain(d.gf)
+	if err != nil {
+		chain = secrets.Chain{}
+	}
+	hs, err := usedHarnesses(rsl, chain, true)
+	if err != nil {
+		// tokens reports why the secrets cannot be read.
+		hs, _ = usedHarnesses(rsl, secrets.Chain{}, true)
+	}
+	return hs
+}
 
 func newDoctorCmd(gf *globalFlags) *cobra.Command {
 	return &cobra.Command{
@@ -123,7 +148,7 @@ func (d *doctor) run(ctx context.Context) auth.Report {
 	var r auth.Report
 	r = append(r, d.daemon(ctx))
 	if d.host == nil {
-		for _, n := range dockerChecks {
+		for _, n := range d.dockerChecks() {
 			r = append(r, auth.Check{Name: n, OK: true, Skipped: true, Detail: "skipped: Docker is unreachable"})
 		}
 	} else {
@@ -137,7 +162,10 @@ func (d *doctor) run(ctx context.Context) auth.Report {
 		helper := d.helperImage(ctx)
 		r = append(r, helper)
 		r = append(r, d.containers(ctx, helper.OK)...)
-		r = append(r, d.tools(ctx), d.egress(ctx))
+		for _, h := range d.harnesses() {
+			r = append(r, d.tools(ctx, h))
+		}
+		r = append(r, d.egress(ctx))
 	}
 	r = append(r, d.identity(ctx))
 	r = append(r, d.tokens(ctx)...)
@@ -359,14 +387,14 @@ func humanBytes(n int64) string {
 	return fmt.Sprintf("%d MiB", n>>20)
 }
 
-func (d *doctor) tools(ctx context.Context) auth.Check {
-	c := auth.Check{Name: "Claude Code tools", OK: true}
+func (d *doctor) tools(ctx context.Context, h harness.Descriptor) auth.Check {
+	c := auth.Check{Name: h.Name + " tools", OK: true}
 	plat, _ := sandbox.PlatformFor(d.hostInfo.Arch)
-	vol, err := hcc.ToolsVolumeFor(plat)
+	vol, version, err := harnessTools(h.Type, plat)
 	if err != nil {
 		c.OK = false
 		c.Detail = err.Error()
-		c.Hint = "Claude Code has builds for x86_64 and arm64 only."
+		c.Hint = h.Name + " has builds for x86_64 and arm64 only."
 		return c
 	}
 	ok, err := d.host.VolumeExists(ctx, vol)
@@ -374,9 +402,9 @@ func (d *doctor) tools(ctx context.Context) auth.Check {
 	case err != nil:
 		c.Fail(err)
 	case ok:
-		c.Detail = "Claude Code " + hcc.Version + " is installed"
+		c.Detail = h.Name + " " + version + " is installed"
 	default:
-		c.Detail = "Claude Code " + hcc.Version + " is not installed yet; the first run downloads it"
+		c.Detail = h.Name + " " + version + " is not installed yet; the first run downloads it"
 	}
 	return c
 }
@@ -440,9 +468,19 @@ func (d *doctor) tokens(ctx context.Context) []auth.Check {
 		c.Fail(err)
 		return []auth.Check{c}
 	}
-	tok, tokErr := auth.ClaudeToken(resolve.HarnessAuth{}, chain, os.Getenv)
+	harnesses, err := usedHarnesses(nil, chain, true)
+	if err != nil {
+		c := auth.Check{Name: "secrets"}
+		c.Fail(err)
+		return []auth.Check{c}
+	}
+	var checks []auth.HarnessCheck
+	for _, h := range harnesses {
+		tok, tokErr := auth.HarnessToken(h, resolve.HarnessAuth{}, chain, os.Getenv)
+		checks = append(checks, auth.HarnessCheck{Harness: h, Token: tok, Err: tokErr})
+	}
 	p := &auth.Preflight{Secrets: chain, Now: now, SkipCall: "that needs a factory's runner image"}
-	r := p.Run(ctx, auth.Request{Claude: tok, ClaudeErr: tokErr})
+	r := p.Run(ctx, auth.Request{Harnesses: checks})
 	gh := auth.Check{Name: "GitHub token", OK: true}
 	ghTok, src, err := githubToken(d.gf)
 	switch {

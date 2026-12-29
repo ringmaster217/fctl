@@ -119,8 +119,8 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 			_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tWORKER\tMODE\tSTARTED\tDURATION\tCOST\tSCORES\tOUTCOME")
 			for _, it := range items {
 				r := it.Run
-				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t$%.2f\t%s\t%s\n", events.ShortID(r.ID), r.Status, r.Worker, r.Mode,
-					r.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), duration(r), r.Usage.CostUSD, it.Scores, outcome(r))
+				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", events.ShortID(r.ID), r.Status, r.Worker, r.Mode,
+					r.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), duration(r), r.Usage.CostText(2), it.Scores, outcome(r))
 			}
 			return tw.Flush()
 		},
@@ -360,8 +360,12 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 			turns += sv.Turns
 		}
 	}
-	row("Usage:", fmt.Sprintf("%s tokens (%s in, %s out, %s cache read, %s cache write), $%.4f, %d turns",
-		tokens(u.Total()), tokens(u.InputTokens), tokens(u.OutputTokens), tokens(u.CacheReadTokens), tokens(u.CacheWriteTokens), u.CostUSD, turns))
+	cost := u.CostText(4)
+	if u.CostUnknown {
+		cost = "cost unknown"
+	}
+	row("Usage:", fmt.Sprintf("%s tokens (%s in, %s out, %s cache read, %s cache write), %s, %d turns",
+		tokens(u.Total()), tokens(u.InputTokens), tokens(u.OutputTokens), tokens(u.CacheReadTokens), tokens(u.CacheWriteTokens), cost, turns))
 	if r.SessionID != "" && path == nil {
 		row("Session:", r.SessionID)
 	}
@@ -504,8 +508,8 @@ func newRunsLogsCmd(gf *globalFlags) *cobra.Command {
 		Short: "Show what a run's agent did: messages, tool calls and phases",
 		Long: `logs prints a run's log: its phases, setup output, the agent's messages and
 tool calls, the result and the delivery, one line each. -f follows a running
-run until it ends. --raw prints the harness transcript instead (Claude Code's
-stream-json, with secrets redacted). With --output json each event is a JSON
+run until it ends. --raw prints the harness transcript instead (the harness's
+own JSON lines, with secrets redacted). With --output json each event is a JSON
 line.
 
 In a blueprint run, --stage <name> picks that stage's latest attempt and

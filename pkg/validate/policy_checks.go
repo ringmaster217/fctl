@@ -8,7 +8,6 @@ import (
 	"github.com/ringmaster217/fctl/pkg/blueprint"
 	"github.com/ringmaster217/fctl/pkg/diag"
 	"github.com/ringmaster217/fctl/pkg/harness"
-	"github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/spec"
 )
@@ -155,7 +154,25 @@ func checkHarnessPolicy(env *checkEnv, c *diag.Collector) {
 	}
 }
 
+// checkReasoningLevelPolicy checks each written reasoningLevel against the
+// harness of every worker and automation that ends up with it; a level none of
+// them ends up with is checked against the harness written beside it.
 func checkReasoningLevelPolicy(env *checkEnv, c *diag.Collector) {
+	// The harness types that run with the level written at each key.
+	used := map[diag.Pos][]string{}
+	res := resolve.Resolve(env.f)
+	effective := func(cfg *resolve.Config) {
+		if cfg != nil && cfg.Harness.ReasoningLevel.State == resolve.Set {
+			pos := cfg.Harness.ReasoningLevel.Source.Pos
+			used[pos] = append(used[pos], cfg.Harness.Type.Value)
+		}
+	}
+	for _, w := range res.Workers {
+		effective(&w.Config)
+	}
+	for _, a := range res.Automations {
+		effective(a.Config)
+	}
 	report := func(f spec.Field[spec.Harness]) {
 		h, ok := f.Get()
 		if !ok {
@@ -165,11 +182,20 @@ func checkReasoningLevelPolicy(env *checkEnv, c *diag.Collector) {
 		if !ok {
 			return
 		}
-		// The adapter's own mapping, so validation and runs agree.
-		if _, err := claudecode.Effort(level); err != nil {
-			addPolicy(c, diag.PolicyReasoningLevelUnsupported, h.ReasoningLevel.Pos(),
-				fmt.Sprintf("reasoningLevel %q is %s, which has no such effort level", level, unsupportedV1),
-				"use low, medium, high, xhigh or max, or remove reasoningLevel")
+		types := used[h.ReasoningLevel.KeyPos()]
+		if len(types) == 0 {
+			t, _ := h.Type.Get()
+			types = []string{t}
+		}
+		for _, t := range types {
+			// The descriptor's own mapping, so validation and runs agree.
+			d := harness.Builtin.DescribeOrDefault(t)
+			if _, err := d.Effort(level); err != nil {
+				addPolicy(c, diag.PolicyReasoningLevelUnsupported, h.ReasoningLevel.Pos(),
+					fmt.Sprintf("reasoningLevel %q is %s, which has no such effort level", level, unsupportedV1),
+					"use "+orList(d.Efforts)+", or remove reasoningLevel")
+				return
+			}
 		}
 	}
 	if env.manifest != nil {

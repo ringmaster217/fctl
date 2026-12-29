@@ -21,6 +21,7 @@ import (
 const (
 	InternalPrefix  = "fctl."
 	ClaudeCodeToken = "fctl.claude-code-token" // stored by fctl auth login, with StoredAt
+	CopilotToken    = "fctl.copilot-token"     // stored by fctl auth login --harness copilot
 	GitHubToken     = "fctl.github-token"      // stored by fctl auth github
 )
 

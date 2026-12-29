@@ -329,16 +329,16 @@ func TestBundleRoundTrip(t *testing.T) {
 func TestPreflightImage(t *testing.T) {
 	e := newEnv(t, "0abcdefghjkmnpqa")
 	sb := e.start(t)
-	if err := PreflightImage(ctx, sb, "img", ""); err != nil {
+	if err := PreflightImage(ctx, sb, "img", "", ""); err != nil {
 		t.Errorf("preflight: %v", err)
 	}
-	if err := PreflightImage(ctx, sb, "img", "/nonexistent/claude"); err == nil || !strings.Contains(err.Error(), "glibc") {
+	if err := PreflightImage(ctx, sb, "img", "Claude Code", "/nonexistent/claude"); err == nil || !strings.Contains(err.Error(), "glibc") {
 		t.Errorf("missing claude: %v", err)
 	}
 	e.b.BeforeRun = func(sandbox.Spec, []string, sandbox.Streams) (bool, int, error) {
 		return true, 10, nil
 	}
-	if err := PreflightImage(ctx, sb, "img", ""); err == nil || !strings.Contains(err.Error(), "no git") {
+	if err := PreflightImage(ctx, sb, "img", "", ""); err == nil || !strings.Contains(err.Error(), "no git") {
 		t.Errorf("no git: %v", err)
 	}
 }

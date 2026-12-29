@@ -1,8 +1,8 @@
 name: E2E
 
 # End-to-end acceptance (make e2e, testdata/e2e/README.md): real runs against
-# the target repository with Claude Code and Docker. Each pass costs about a
-# dozen agent runs plus router calls, so it runs on pull requests, on pushes
+# the target repository with Claude Code, Copilot CLI and Docker. Each pass
+# costs about fifteen agent runs plus router calls, so it runs on pull requests, on pushes
 # to main and on demand, and a pull request that only changes docs or
 # Markdown skips it.
 #
@@ -54,6 +54,8 @@ jobs:
       - run: make e2e
         env:
           FCTL_E2E_CLAUDE_TOKEN: ${{ secrets.FCTL_E2E_CLAUDE_TOKEN }}
+          # A fine-grained token with only the Copilot Requests permission.
+          FCTL_E2E_COPILOT_TOKEN: ${{ secrets.FCTL_E2E_COPILOT_TOKEN }}
           FCTL_E2E_GITHUB_TOKEN: ${{ secrets.FCTL_E2E_GITHUB_TOKEN }}
           # The release pass downloads and verifies the archive with gh.
           FCTL_E2E_RELEASE: ${{ inputs.release }}

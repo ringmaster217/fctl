@@ -24,7 +24,7 @@ Every guide is also built into fctl: `fctl docs` lists them.
 - [Blueprints](blueprints.md): how a run walks stages, sessions, gates and
   deliveries
 - [Drawing a blueprint](graph.md): `fctl graph`
-- [Authentication](auth.md): the Claude Code and GitHub tokens
+- [Authentication](auth.md): the Claude Code, Copilot and GitHub tokens
 - [Secrets](secrets.md): the secrets workers use, and where they come from
 - [Network policies](network.md): allowlists, platform hosts, common host
   sets and debugging denials

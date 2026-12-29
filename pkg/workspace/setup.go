@@ -152,21 +152,21 @@ const (
 	preNoGit       = 10
 	preNoWorkspace = 11
 	preNoHome      = 12
-	preNoClaude    = 13
+	preNoHarness   = 13
 )
 
 // PreflightImage checks, from inside the runner container, what every runner
 // image needs: sh, git, write access to /workspace and $HOME for the sandbox
-// user, and (when claudePath is set) that Claude Code starts. Each failure
-// names the cause and a fix.
-func PreflightImage(ctx context.Context, sb sandbox.Sandbox, image, claudePath string) error {
+// user, and (when binary is set) that the harness, named name, starts. Each
+// failure names the cause and a fix.
+func PreflightImage(ctx context.Context, sb sandbox.Sandbox, image, name, binary string) error {
 	script := `command -v git >/dev/null 2>&1 || exit 10
 probe=` + WorkspaceRoot + `/.fctl-write-test
 ( : > "$probe" && rm -f "$probe" ) 2>/dev/null || exit 11
 mkdir -p "$HOME" 2>/dev/null; ( : > "$HOME/.fctl-write-test" && rm -f "$HOME/.fctl-write-test" ) 2>/dev/null || exit 12
 `
-	if claudePath != "" {
-		script += shq(claudePath) + " --version >/dev/null 2>&1 || exit 13\n"
+	if binary != "" {
+		script += shq(binary) + " --version >/dev/null 2>&1 || exit 13\n"
 	}
 	var out bytes.Buffer
 	code, err := sb.Exec(ctx, sandbox.ExecRequest{Cmd: []string{"sh", "-c", script}, Streams: sandbox.Streams{Stdout: &out, Stderr: &out}})
@@ -182,8 +182,8 @@ mkdir -p "$HOME" 2>/dev/null; ( : > "$HOME/.fctl-write-test" && rm -f "$HOME/.fc
 		return fmt.Errorf("in runner image %s, uid %d cannot write to %s: fctl runs every container as %s, so the image must not mount anything read-only there (docs/sandbox.md)", image, sandbox.UID, WorkspaceRoot, sandbox.User)
 	case preNoHome:
 		return fmt.Errorf("in runner image %s, uid %d cannot write to $HOME (%s): check that the image does not override HOME or make it read-only (docs/sandbox.md)", image, sandbox.UID, sandbox.Home)
-	case preNoClaude:
-		return fmt.Errorf("Claude Code does not start in runner image %s: its native binary needs glibc, so Alpine and other musl images do not work; use a Debian- or Ubuntu-based image (docs/sandbox.md)", image) //nolint:staticcheck // product name
+	case preNoHarness:
+		return fmt.Errorf("%s does not start in runner image %s: its native binary needs glibc, so Alpine and other musl images do not work; use a Debian- or Ubuntu-based image (docs/sandbox.md)", name, image)
 	case 126, 127:
 		return fmt.Errorf("runner image %s has no sh: fctl needs /bin/sh to run setup commands (docs/sandbox.md)", image)
 	}

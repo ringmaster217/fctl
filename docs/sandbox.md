@@ -1,8 +1,8 @@
 # Sandboxes
 
 `fctl run` and `fctl runner shell` run every piece of untrusted work in Docker
-containers on your machine. The container is the security boundary: Claude Code
-runs inside it with permission prompts turned off, so the rules below protect the
+containers on your machine. The container is the security boundary: the harness
+(Claude Code or Copilot CLI) runs inside it with permission prompts turned off, so the rules below protect the
 host, your credentials and your repositories from an agent that does something
 unexpected.
 
@@ -11,21 +11,21 @@ unexpected.
 A runner's `platform.linux.dockerImage` needs only:
 
 - **glibc** (Debian, Ubuntu, Fedora and most language images qualify; Alpine
-  and other musl images do not, because Claude Code's native binary is built
-  against glibc);
+  and other musl images do not, because the harnesses' native binaries are
+  built against glibc);
 - **`sh`** at `/bin/sh` or on `PATH`;
 - **`git`** on `PATH`.
 
-It does **not** need Claude Code, Node.js or a particular user. fctl brings
-Claude Code itself (see "The tools volume" below) and runs every container as
+It does **not** need Claude Code, Copilot CLI, Node.js or a particular user.
+fctl brings the harness itself (see "The tools volume" below) and runs every container as
 uid:gid 1000:1000 whatever user the image names.
 
 `fctl init` writes `node:24-trixie`, which meets all of this and whose `node`
 user already has uid 1000.
 
 Before setup, fctl checks the image from inside the container: that `sh` and
-`git` exist, that uid 1000 can write to `/workspace` and to `$HOME`, and that
-`claude --version` starts. Each failure names the cause and what to change in the
+`git` exist, that uid 1000 can write to `/workspace` and to `$HOME`, and that the
+harness starts. Each failure names the cause and what to change in the
 image.
 
 ### System packages
@@ -83,10 +83,11 @@ only in a volume.
 | Volume | Mounted at | Holds |
 | --- | --- | --- |
 | `fctl-<run>-workspace` | `/workspace` | the cloned repositories, one directory each |
-| `fctl-<run>-home` | `/fctl/home` | `$HOME`, and Claude Code's config directory (`/fctl/home/.claude`) with skills and sessions |
+| `fctl-<run>-home` | `/fctl/home` | `$HOME`, and the harness's config directory (`/fctl/home/.claude` or `/fctl/home/.copilot`) with skills and sessions |
 | `fctl-<run>-state` | `/fctl/state` | fctl's markers (`setup-done`) and bundles, outside every git tree |
 | `fctl-<run>-out` | `/factory/out` | `result.json` written by the agent |
 | `fctl-tools-claude-code-<version>-<arch>` | `/opt/fctl/bin` (read-only) | the pinned Claude Code binary, shared by every run |
+| `fctl-tools-copilot-<version>-linux-<arch>` | `/opt/fctl/bin` (read-only) | the pinned Copilot CLI, for Copilot workers |
 
 Each repository is cloned to `/workspace/<name>`, or `/workspace/<owner>-<name>`
 when two repositories share a name. The agent's working directory is the
@@ -113,10 +114,10 @@ out of memory is killed and the step fails.
 | --- | --- | --- |
 | clone | the git helper image | the GitHub token, for its git commands only |
 | tools install | the git helper image | nothing secret; writes the tools volume |
-| setup and agent | the runner's image | the worker's secrets as environment variables; the agent also gets the Claude Code token as `CLAUDE_CODE_OAUTH_TOKEN` and your git name and email |
+| setup and agent | the runner's image | the worker's secrets as environment variables; the agent also gets its harness token (`CLAUDE_CODE_OAUTH_TOKEN` or `COPILOT_GITHUB_TOKEN`) and your git name and email |
 | commit and bundle | the git helper image | your git name and email |
 | push | the git helper image | the GitHub token, for the push only |
-| preflight model check | the runner's image | the Claude Code token, for one call with no tools, in a temporary `$HOME` |
+| preflight and model calls | the runner's image | the harness token, for calls with no tools, in a temporary `$HOME` |
 | egress proxy (under a network policy only) | fctl's pinned egress image | the policy's hosts; runs as uid 65532 with all capabilities dropped, 0.5 vCPU, 128 MB and 256 processes |
 
 A runner's `registryCredentialSecretName` (a secret holding `username:token`)
@@ -159,7 +160,7 @@ out. The container gets these variables, all pointing at the proxy, with
 
 | Variable | Why |
 | --- | --- |
-| `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` | read by curl, git, npm, pip, Go, Python's `urllib` and Claude Code |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` | read by curl, git, npm, pip, Go, Python's `urllib`, Claude Code and Copilot CLI |
 | `https_proxy`, `http_proxy`, `all_proxy` | GNU wget reads only the lowercase names |
 | `NODE_USE_ENV_PROXY=1` | Node.js 24's built-in `fetch` ignores the proxy variables without it |
 
@@ -188,6 +189,11 @@ hosts its sessions need to reach the model.
 | Harness | Platform hosts |
 | --- | --- |
 | `claude-code` 2.1.353 | `api.anthropic.com` |
+| `copilot` 1.0.129 | `api.github.com` and the plan's `api.*.githubcopilot.com` ([network.md](network.md#platform-hosts)) |
+
+The Copilot list was checked behind the egress proxy on a Business seat
+([dependencies.md](dependencies.md#github-copilot-cli-what-the-spike-found));
+the Individual and Enterprise hosts come from GitHub's allowlist reference.
 
 How the Claude Code list was found: the adapter turns off non-essential
 traffic, telemetry, error reporting and the auto-updater
@@ -243,6 +249,10 @@ began, `git format-patch`, cut at 32 KB) instead of resuming when:
 - the worker's harness cannot resume sessions (`harness-no-resume`);
 - the harness reports that it cannot find the session (`resume-failed`).
 
+Copilot CLI has no flag to fork a session, so the adapter copies the saved
+session to a new ID and resumes the copy, with the same effect. It removes
+everything else in `COPILOT_HOME` before each session.
+
 ## The tools volume
 
 fctl installs a pinned Claude Code native binary into a shared, read-only tools
@@ -261,6 +271,11 @@ every agent container.
 - **Bumping it** is a deliberate change: update the version and checksums in
   `pkg/harness/claudecode`, re-record the contract streams under its
   `testdata/`, and update this page.
+
+Copilot CLI installs the same way into its own volume: version **1.0.129**,
+set in `pkg/harness/copilot`, from the release's `.tgz` with its own Node
+runtime, checked against the release's `SHA256SUMS.txt` values compiled into
+fctl.
 
 On Kubernetes this becomes an init container that copies the binary.
 
@@ -320,7 +335,8 @@ model), resume it in a fresh container on the same volumes and again on a new
 workspace volume at the same path (see [Session resume](#session-resume)), and
 check that a bad token is reported as a sign-in failure. `TestLiveConformance`
 runs the harness conformance suite against Claude Code; see
-[harnesses.md](harnesses.md#the-conformance-suite).
+[harnesses.md](harnesses.md#the-conformance-suite), which also has the Copilot
+CLI command.
 
 A cancelled `Exec` kills what it started, children included. Docker has no
 call that stops an exec, so every exec carries a marker variable

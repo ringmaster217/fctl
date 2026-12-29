@@ -132,7 +132,11 @@ func writeScoresText(w io.Writer, rs *runScores) {
 		if errored > 0 {
 			head += fmt.Sprintf(", %d errored", errored)
 		}
-		p("\nScores (%s, $%.4f):\n", head, pass.Usage.CostUSD)
+		cost := pass.Usage.CostText(4)
+		if pass.Usage.CostUnknown {
+			cost = "cost unknown"
+		}
+		p("\nScores (%s, %s):\n", head, cost)
 		if pass.Error != "" {
 			p("  error: %s\n", oneLine(pass.Error, 300))
 		}

@@ -1,0 +1,2 @@
+ID       SUITE  STATUS    STARTED           DURATION  CONFIGURATIONS   TRIALS  PASSED  ERRORED  COST
+0c01000  trio   finished  2026-12-28 09:00  20m0s     claude, copilot  4/4     3       0        unknown

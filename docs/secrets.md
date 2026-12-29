@@ -27,8 +27,10 @@ Two groups of names are reserved:
 - names that start with `fctl.`, which fctl uses for its own tokens and which a
   factory cannot declare;
 - `ANTHROPIC_*`, `CLAUDE_CODE_*` and `CLAUDE_CONFIG_DIR`, which would change how
-  Claude Code signs in or where it keeps its settings. A run that lists one fails
-  at preflight. To pick the agent's token, use `harness.auth` instead
+  Claude Code signs in or where it keeps its settings. For a Copilot CLI
+  worker, `COPILOT_*`, `GH_TOKEN`, `GITHUB_TOKEN` and `GH_HOST` instead. A run
+  that lists one fails at preflight. To pick the agent's token, use
+  `harness.auth` instead
   ([auth.md](auth.md#choosing-the-token-per-worker)).
 
 ## Where values come from
@@ -51,7 +53,8 @@ fctl secrets rm NPM_TOKEN
 ```
 
 `fctl auth login` and `fctl auth github` store their tokens in the same file,
-under the reserved names `fctl.claude-code-token` and `fctl.github-token`.
+under the reserved names `fctl.claude-code-token`, `fctl.copilot-token` and
+`fctl.github-token`.
 
 A run checks that every listed secret has a value before it starts, and names
 the missing ones.

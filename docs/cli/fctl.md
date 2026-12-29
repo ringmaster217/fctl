@@ -14,8 +14,9 @@ fctl loads a factory tree, validates it against the Open Factory Spec
 sandboxes on this machine.
 
 Start with fctl init and fctl validate. Before the first run, store a Claude
-Code token (fctl auth login) and a GitHub token (fctl auth github), and check
-them with fctl auth check. Then fctl run "a task" runs it on the foreman, or
+Code token (fctl auth login) or a Copilot token (fctl auth login --harness
+copilot) and a GitHub token (fctl auth github), and check them with fctl auth
+check. Then fctl run "a task" runs it on the foreman, or
 walks the factory's blueprint stage by stage, and delivers the result as a
 pull request, a local bundle or a report. fctl runs lists past runs, shows
 the path a run took, its logs and scores, resumes or cancels a stopped run, and
@@ -36,7 +37,7 @@ interrupted with Ctrl-C.
 
 ## Commands
 
-- [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
+- [`fctl auth`](fctl_auth.md): Store and check the harness and GitHub tokens
 - [`fctl backlog`](fctl_backlog.md): Work GitHub issues of the factory's repositories as a task backlog
 - [`fctl bench`](fctl_bench.md): Run and compare benchmark suites, and grow them from real runs
 - [`fctl docs`](fctl_docs.md): Print fctl's guides

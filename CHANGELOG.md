@@ -24,6 +24,17 @@ The first release candidate. It holds everything from milestones M0 to M4.
 - The `x-fctl` extension adds parallel scopes, script stages and gates,
   exit-code routing, delivery modes and benchmark-task settings.
 
+### Harnesses
+
+- Two harnesses: `claude-code` (the default) and `copilot`, GitHub Copilot
+  CLI. A factory can use either or both, per worker.
+- Preflight, routing, gates and judges run on the worker's harness, so a
+  Copilot-only factory needs no Claude token.
+- Copilot workers have no subagents, and their network policy must include
+  `api.github.com`.
+- A cost that was not reported shows as `unknown` (`null` in JSON), never
+  `$0.00`.
+
 ### Runs
 
 - `fctl run --issue` takes its task from a GitHub issue, and `fctl backlog
@@ -61,7 +72,7 @@ The first release candidate. It holds everything from milestones M0 to M4.
   redaction audit tests every path. Delivery stops when a diff contains a
   stored secret (`secret-in-diff`).
 - `fctl secrets` and `fctl auth login|github|status|check` store the Claude
-  Code and GitHub tokens and check them with a preflight.
+  Code, Copilot and GitHub tokens and check them with a preflight.
 
 ### Operations
 
@@ -69,10 +80,11 @@ The first release candidate. It holds everything from milestones M0 to M4.
   repository access and the factory, with a hint for each problem.
 - Errors name their cause and carry a hint and a link to
   `docs/troubleshooting.md`.
-- `fctl version` prints the build, the pinned Claude Code version and the
-  helper and egress image digests.
+- `fctl version` prints the build, the pinned Claude Code and Copilot CLI
+  versions and the helper and egress image digests.
 - The harness conformance suite (`pkg/harness/harnesstest`) defines what a
-  harness adapter must do. A nightly job runs it against Claude Code.
+  harness adapter must do. A nightly job runs it against Claude Code and
+  Copilot CLI.
 - Release archives for linux and darwin on amd64 and arm64, with checksums
   and build provenance attestations.
 

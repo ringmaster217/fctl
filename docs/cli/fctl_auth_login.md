@@ -2,26 +2,36 @@
 
 # `fctl auth login`
 
-Store a Claude Code setup-token.
+Store a harness token: Claude Code's, or Copilot CLI's.
 
 ```text
 fctl auth login [flags]
 ```
 
 ```text
-login stores the Claude Code token fctl runs agents with.
+login stores the token fctl runs agents with: Claude Code's by default, or
+with --harness copilot, GitHub Copilot CLI's.
 
-Run `claude setup-token` in a terminal where Claude Code is signed in to your
-seat. It prints a token that starts with sk-ant-oat01- and lasts a year. Paste
-it when login asks (it is not echoed), or pipe it in. fctl stores it in
-secrets.yaml under the state directory with the date, so `fctl auth status`
-can warn before it expires.
+Claude Code: run `claude setup-token` in a terminal where Claude Code is signed
+in to your seat. It prints a token that starts with sk-ant-oat01- and lasts a
+year.
+
+Copilot CLI: on github.com, create a fine-grained personal access token with
+the account permission Copilot Requests and nothing else. It starts with
+github_pat_. Classic tokens (ghp_) do not work. Never use the GitHub token fctl
+delivers with: an agent can read its harness's token.
+
+Paste the token when login asks (it is not echoed), or pipe it in. fctl stores
+it in secrets.yaml under the state directory with the date. It knows when a
+Claude Code token expires, so `fctl auth status` can warn; for a Copilot
+token, keep track of the expiry you chose on GitHub.
 ```
 
 ## Flags
 
 ```text
-  -h, --help   help for login
+      --harness string   the harness the token is for: claude-code or copilot (default "claude-code")
+  -h, --help             help for login
 ```
 
 ## Global flags
@@ -34,4 +44,4 @@ can warn before it expires.
 
 ## See also
 
-- [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
+- [`fctl auth`](fctl_auth.md): Store and check the harness and GitHub tokens

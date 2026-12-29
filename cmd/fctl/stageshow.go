@@ -211,8 +211,11 @@ func depth(scope string) int {
 }
 
 func costText(u events.Usage) string {
-	if u.Total() == 0 && u.CostUSD == 0 {
+	switch {
+	case u.IsZero():
 		return ""
+	case u.CostUnknown:
+		return tokens(u.Total()) + " tokens, cost unknown"
 	}
 	return fmt.Sprintf("%s tokens, $%.4f", tokens(u.Total()), u.CostUSD)
 }

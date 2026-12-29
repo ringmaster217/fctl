@@ -2,18 +2,19 @@
 
 # `fctl auth`
 
-Store and check the Claude Code and GitHub tokens.
+Store and check the harness and GitHub tokens.
 
 ```text
 fctl auth [flags]
 ```
 
 ```text
-auth manages the two tokens a run uses (fctl docs auth):
+auth manages the tokens a run uses (fctl docs auth): one for each harness
+the factory's workers run on, and one for GitHub.
 
-  login   store a Claude Code setup-token (from claude setup-token)
+  login   store a Claude Code setup-token, or with --harness copilot a Copilot token
   github  store a GitHub token, after checking it can read the factory's repositories
-  status  show which tokens fctl would use and when the Claude Code token expires
+  status  show which tokens fctl would use and when they expire
   check   run the preflight every run starts with
 ```
 
@@ -21,7 +22,7 @@ auth manages the two tokens a run uses (fctl docs auth):
 
 - [`fctl auth check`](fctl_auth_check.md): Run the preflight a run starts with
 - [`fctl auth github`](fctl_auth_github.md): Store a GitHub token after checking it against the factory's repositories
-- [`fctl auth login`](fctl_auth_login.md): Store a Claude Code setup-token
+- [`fctl auth login`](fctl_auth_login.md): Store a harness token: Claude Code's, or Copilot CLI's
 - [`fctl auth status`](fctl_auth_status.md): Show which tokens fctl would use
 
 ## Flags

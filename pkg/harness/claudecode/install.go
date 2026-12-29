@@ -178,7 +178,4 @@ func (a *Adapter) Prepare(ctx context.Context, b sandbox.Backend, platform strin
 // Claude Code's sign-in or configuration: every ANTHROPIC_* and CLAUDE_CODE_*
 // variable, and CLAUDE_CONFIG_DIR. fctl refuses such secrets at preflight
 // instead of quietly dropping them.
-func ReservedEnv(name string) bool {
-	u := strings.ToUpper(name)
-	return strings.HasPrefix(u, "ANTHROPIC_") || strings.HasPrefix(u, "CLAUDE_CODE_") || u == "CLAUDE_CONFIG_DIR"
-}
+func ReservedEnv(name string) bool { return descriptor().ReservedEnv(name) }

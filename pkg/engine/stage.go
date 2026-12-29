@@ -396,7 +396,7 @@ func (r *run) openBox(ctx context.Context, br boxRequest) (*box, error) {
 			_ = b.sb.Remove(context.WithoutCancel(ctx))
 		}
 	}()
-	if err := workspace.PreflightImage(ctx, b.sb, wp.runner.Image, b.inst.Binary); err != nil {
+	if err := workspace.PreflightImage(ctx, b.sb, wp.runner.Image, wp.desc.Name, b.inst.Binary); err != nil {
 		return nil, fail(ReasonSandbox, events.PhaseSetup, err)
 	}
 	logw, err := r.e.Store.CreateArtifact(ctx, r.rec.ID, r.artifact(n, br.name, store.KindSetupLog))
@@ -476,13 +476,13 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 	out.res = res
 	r.mu.Lock()
 	r.rec.SessionID, r.rec.Turns = res.SessionID, res.Turns
-	if res.Usage.Total() > 0 || res.Usage.CostUSD > 0 {
+	if !res.Usage.IsZero() {
 		r.rec.Usage = r.usageDone.Add(res.Usage)
 	}
 	r.mu.Unlock()
 	r.save(ctx)
 	if agentErr != nil {
-		return out, fail(agentReason(ctx, agentErr), events.PhaseAgent, agentErr)
+		return out, failAgent(ctx, wp.desc, agentErr)
 	}
 	raw, readErr := readResult(ctx, sb)
 	col := deliver.Collect(raw, readErr, res.FinalMessage)
@@ -594,6 +594,11 @@ func countChanged(cs []workspace.Change) int {
 		}
 	}
 	return n
+}
+
+// failAgent is a failed agent session on harness h.
+func failAgent(ctx context.Context, h harness.Descriptor, err error) error {
+	return &stepError{reason: agentReason(ctx, err), phase: events.PhaseAgent, err: err, harness: h}
 }
 
 func agentReason(ctx context.Context, err error) string {

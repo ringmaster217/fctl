@@ -39,7 +39,7 @@ A worker sees `workers/<name>/skills/**` and `skills/**`. A skill's name is its 
 ## fctl's reading of the spec
 
 - `model: X` means the default harness running X and replaces the whole inherited harness selection: an inherited `reasoningLevel` or `auth` is cleared, and shown as cleared at the `model` key.
-- A `harness` block merges field by field onto the inherited selection. An inherited `model: X` counts as `{type: <default harness>, model: X}`. Changing `harness.type` keeps the other inherited fields (fctl v1 has one harness type, so this cannot matter yet).
+- A `harness` block merges field by field onto the inherited selection. An inherited `model: X` counts as `{type: <default harness>, model: X}`. Changing `harness.type` keeps the other inherited fields, so set `model` (and `auth`, if inherited) along with it.
 - `harness.model: ""` means the harness's own default model; `reasoningLevel: ""` clears.
 - Workers inherit `networkPolicy` from factory.yaml's top level, and factory `hooks` are appended after the worker's hooks.
 - `networkPolicy` is an allowlist. The spec says only that `{}` "denies all non-platform egress", so fctl reads a policy as: allowed = the harness's platform hosts ∪ `allowedHosts`, minus `deniedHosts`. A policy with only `deniedHosts` therefore allows the platform hosts and nothing else (warning `network.denied-without-allowed`), and denying a platform host is an error (`network.platform-host-denied`). "Platform hosts" are the hosts the effective harness needs to reach its model, declared by its adapter (Claude Code: `api.anthropic.com`). This reading fails closed; if the spec later says otherwise, the change can only widen what a policy allows. Details: [network.md](network.md).

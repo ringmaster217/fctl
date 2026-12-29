@@ -1,0 +1,5 @@
+Claude Code token         not set; run `claude setup-token`, then `fctl auth login`
+$CLAUDE_CODE_OAUTH_TOKEN  not set; used only by workers with harness.auth {source: environment}
+Copilot CLI token         set (fctl auth login (file <state>/secrets.yaml)), stored 2027-01-01; fctl does not know when it expires
+$COPILOT_GITHUB_TOKEN     not set; used only by workers with harness.auth {source: environment}
+GitHub token              not set; run `fctl auth github` or set GH_TOKEN; only public repositories can be cloned without one

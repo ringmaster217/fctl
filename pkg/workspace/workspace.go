@@ -172,8 +172,9 @@ func HostIdentity(ctx context.Context) (Identity, error) {
 
 var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
 
-// BranchName returns the branch a run works on: fctl/<short id>-<task slug>.
-func BranchName(shortID, task string) string {
+// BranchName returns the branch a run works on: fctl/<id>-<task slug>, where
+// id is the run's events.NameID.
+func BranchName(id, task string) string {
 	s := strings.Map(func(r rune) rune {
 		if r > unicode.MaxASCII {
 			return '-'
@@ -189,9 +190,9 @@ func BranchName(shortID, task string) string {
 		s = strings.TrimRight(s, "-")
 	}
 	if s == "" {
-		return "fctl/" + shortID
+		return "fctl/" + id
 	}
-	return "fctl/" + shortID + "-" + s
+	return "fctl/" + id + "-" + s
 }
 
 // shq quotes s for sh.

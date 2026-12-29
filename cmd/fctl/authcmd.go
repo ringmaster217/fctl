@@ -16,13 +16,13 @@ import (
 	"github.com/ringmaster217/fctl/pkg/auth"
 	"github.com/ringmaster217/fctl/pkg/deliver"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
-	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
-	llmcc "github.com/ringmaster217/fctl/pkg/llm/claudecode"
 	"github.com/ringmaster217/fctl/pkg/resolve"
-	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/secrets"
+	"github.com/ringmaster217/fctl/pkg/validate"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
 
@@ -37,12 +37,13 @@ var now = time.Now
 func newAuthCmd(gf *globalFlags) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "auth",
-		Short: "Store and check the Claude Code and GitHub tokens",
-		Long: `auth manages the two tokens a run uses (fctl docs auth):
+		Short: "Store and check the harness and GitHub tokens",
+		Long: `auth manages the tokens a run uses (fctl docs auth): one for each harness
+the factory's workers run on, and one for GitHub.
 
-  login   store a Claude Code setup-token (from claude setup-token)
+  login   store a Claude Code setup-token, or with --harness copilot a Copilot token
   github  store a GitHub token, after checking it can read the factory's repositories
-  status  show which tokens fctl would use and when the Claude Code token expires
+  status  show which tokens fctl would use and when they expire
   check   run the preflight every run starts with`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
@@ -52,23 +53,41 @@ func newAuthCmd(gf *globalFlags) *cobra.Command {
 }
 
 func newAuthLoginCmd(gf *globalFlags) *cobra.Command {
-	return &cobra.Command{
+	var name string
+	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Store a Claude Code setup-token",
-		Long: `login stores the Claude Code token fctl runs agents with.
+		Short: "Store a harness token: Claude Code's, or Copilot CLI's",
+		Long: `login stores the token fctl runs agents with: Claude Code's by default, or
+with --harness copilot, GitHub Copilot CLI's.
 
-Run ` + "`claude setup-token`" + ` in a terminal where Claude Code is signed in to your
-seat. It prints a token that starts with sk-ant-oat01- and lasts a year. Paste
-it when login asks (it is not echoed), or pipe it in. fctl stores it in
-secrets.yaml under the state directory with the date, so ` + "`fctl auth status`" + `
-can warn before it expires.`,
+Claude Code: run ` + "`claude setup-token`" + ` in a terminal where Claude Code is signed
+in to your seat. It prints a token that starts with sk-ant-oat01- and lasts a
+year.
+
+Copilot CLI: on github.com, create a fine-grained personal access token with
+the account permission Copilot Requests and nothing else. It starts with
+github_pat_. Classic tokens (ghp_) do not work. Never use the GitHub token fctl
+delivers with: an agent can read its harness's token.
+
+Paste the token when login asks (it is not echoed), or pipe it in. fctl stores
+it in secrets.yaml under the state directory with the date. It knows when a
+Claude Code token expires, so ` + "`fctl auth status`" + ` can warn; for a Copilot
+token, keep track of the expiry you chose on GitHub.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			stderr := cmd.ErrOrStderr()
-			if _, tty := terminalFd(cmd.InOrStdin()); tty {
-				_, _ = fmt.Fprintln(stderr, "Run `claude setup-token` in another terminal where Claude Code is signed in, then paste the token it prints.")
+			h, ok := harness.Builtin.Describe(name)
+			if !ok {
+				return fmt.Errorf("--harness %s: unknown harness (%s)", name, strings.Join(harness.KnownTypes(), " or "))
 			}
-			v, err := readSecret(cmd, "Claude Code token: ")
+			stderr := cmd.ErrOrStderr()
+			label, how := "Claude Code token: ", "Run `claude setup-token` in another terminal where Claude Code is signed in, then paste the token it prints."
+			if h.Type == harness.Copilot {
+				label, how = "Copilot token: ", "Create a fine-grained token with the Copilot Requests permission at https://github.com/settings/personal-access-tokens/new, then paste it."
+			}
+			if _, tty := terminalFd(cmd.InOrStdin()); tty {
+				_, _ = fmt.Fprintln(stderr, how)
+			}
+			v, err := readSecret(cmd, label)
 			if err != nil {
 				return err
 			}
@@ -76,7 +95,25 @@ can warn before it expires.`,
 			if strings.ContainsAny(v, " \t\r\n") {
 				return errors.New("the token contains spaces or line breaks; paste only the token")
 			}
-			if !strings.HasPrefix(v, "sk-ant-") {
+			switch {
+			case h.Type == harness.Copilot:
+				if strings.HasPrefix(v, "ghp_") {
+					return errors.New("Copilot CLI does not accept classic personal access tokens (ghp_): create a fine-grained token with the Copilot Requests permission") //nolint:staticcheck // product name
+				}
+				gh, src, err := githubToken(gf)
+				if err != nil {
+					return err
+				}
+				if gh != "" && v == gh {
+					return fmt.Errorf("this is the GitHub token fctl delivers with (%s), which must never reach a sandbox: create a separate token with only the Copilot Requests permission", src)
+				}
+				switch {
+				case strings.HasPrefix(v, "gho_"), strings.HasPrefix(v, "ghu_"):
+					_, _ = fmt.Fprintln(stderr, "fctl: warning: this is an OAuth token, which may reach your repositories (gh's does), and an agent can read it; prefer a fine-grained token with only the Copilot Requests permission")
+				case !strings.HasPrefix(v, "github_pat_"):
+					_, _ = fmt.Fprintln(stderr, "fctl: warning: this does not look like a fine-grained token (github_pat_...); storing it anyway")
+				}
+			case !strings.HasPrefix(v, "sk-ant-"):
 				_, _ = fmt.Fprintln(stderr, "fctl: warning: this does not look like a Claude Code setup-token (sk-ant-oat01-...); storing it anyway")
 			}
 			fp, err := secretsFile(gf)
@@ -84,14 +121,20 @@ can warn before it expires.`,
 				return err
 			}
 			fp.Now = now
-			if err := fp.Set(secrets.ClaudeCodeToken, v); err != nil {
+			if err := fp.Set(h.TokenSecret, v); err != nil {
 				return err
 			}
-			exp := now().Add(auth.TokenLifetime)
-			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "stored the Claude Code token in %s; it expires around %s. Check it with `fctl auth check`.\n", fp.Path, exp.Format("2006-01-02"))
+			out := cmd.OutOrStdout()
+			if h.TokenLifetime == 0 {
+				_, _ = fmt.Fprintf(out, "stored the %s token in %s. Check it with `fctl auth check`.\n", h.Name, fp.Path)
+				return nil
+			}
+			_, _ = fmt.Fprintf(out, "stored the %s token in %s; it expires around %s. Check it with `fctl auth check`.\n", h.Name, fp.Path, now().Add(h.TokenLifetime).Format("2006-01-02"))
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&name, "harness", harness.Default, "the harness the token is for: claude-code or copilot")
+	return cmd
 }
 
 func newAuthGitHubCmd(gf *globalFlags) *cobra.Command {
@@ -171,44 +214,39 @@ func newAuthStatusCmd(gf *globalFlags) *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Show which tokens fctl would use",
-		Long: `status shows the stored Claude Code token (where it comes from, when it was
-stored and when it expires, with a warning in its last 30 days), whether
-CLAUDE_CODE_OAUTH_TOKEN is set (used only by workers whose harness.auth has
-source environment), and which GitHub token fctl would use. It never prints a
-token.`,
+		Long: `status shows, for each harness the factory's workers run on, the stored token
+(where it comes from, when it was stored and when it expires, with a warning in
+its last 30 days) and whether the harness's variable is set
+(CLAUDE_CODE_OAUTH_TOKEN, COPILOT_GITHUB_TOKEN; used only by workers whose
+harness.auth has source environment). Then it shows which GitHub token fctl
+would use. Outside a factory it shows Claude Code and every other harness with
+a stored token. It never prints a token.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			chain, err := secretsChain(gf)
 			if err != nil {
 				return err
 			}
-			var st []tokenStatus
-			cc := tokenStatus{Name: "Claude Code token"}
-			if tok, err := auth.ClaudeToken(resolve.HarnessAuth{}, chain, os.Getenv); err == nil {
-				cc.Present, cc.Source = true, tok.Source
-				state, days := tok.ExpiryState(now())
-				cc.Expiry = state
-				if exp, ok := tok.Expires(); ok {
-					cc.StoredAt = tok.StoredAt.Format("2006-01-02")
-					cc.ExpiresAt = exp.Format("2006-01-02")
-					cc.DaysLeft = &days
-				}
-				switch state {
-				case auth.ExpirySoon:
-					cc.Note = fmt.Sprintf("expires in %d days: run `claude setup-token` and `fctl auth login`", days)
-				case auth.ExpiryPast:
-					cc.Note = "expired: run `claude setup-token` and `fctl auth login`"
-				case auth.ExpiryUnknown:
-					cc.Note = "fctl does not know when it was created"
-				}
-			} else if errors.Is(err, auth.ErrNoToken) {
-				cc.Note = "run `claude setup-token`, then `fctl auth login`"
-			} else {
+			rsl, err := surroundingFactory(gf)
+			if err != nil {
 				return err
 			}
-			st = append(st, cc)
-			env := tokenStatus{Name: "$" + auth.ClaudeEnv, Present: os.Getenv(auth.ClaudeEnv) != "", Note: "used only by workers with harness.auth {source: environment}"}
-			st = append(st, env)
+			harnesses, err := usedHarnesses(rsl, chain, false)
+			if err != nil {
+				return err
+			}
+			var st []tokenStatus
+			var warnings []string
+			for _, h := range harnesses {
+				s, err := harnessStatus(h, chain)
+				if err != nil {
+					return err
+				}
+				if s.Expiry == auth.ExpirySoon || s.Expiry == auth.ExpiryPast {
+					warnings = append(warnings, fmt.Sprintf("the %s %s", s.Name, s.Note))
+				}
+				st = append(st, s, tokenStatus{Name: "$" + h.TokenEnv, Present: os.Getenv(h.TokenEnv) != "", Note: "used only by workers with harness.auth {source: environment}"})
+			}
 			gh := tokenStatus{Name: "GitHub token"}
 			tok, src, err := githubToken(gf)
 			if err != nil {
@@ -219,8 +257,8 @@ token.`,
 				gh.Note = "run `fctl auth github` or set GH_TOKEN; only public repositories can be cloned without one"
 			}
 			st = append(st, gh)
-			if cc.Expiry == auth.ExpirySoon || cc.Expiry == auth.ExpiryPast {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "fctl: warning: the Claude Code token %s\n", cc.Note)
+			for _, w := range warnings {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "fctl: warning: %s\n", w)
 			}
 			out := cmd.OutOrStdout()
 			if gf.output == outputJSON {
@@ -235,7 +273,10 @@ token.`,
 						line += " (" + s.Source + ")"
 					}
 					if s.StoredAt != "" {
-						line += ", stored " + s.StoredAt + ", expires " + s.ExpiresAt
+						line += ", stored " + s.StoredAt
+					}
+					if s.ExpiresAt != "" {
+						line += ", expires " + s.ExpiresAt
 					}
 				}
 				if s.Note != "" {
@@ -246,6 +287,61 @@ token.`,
 			return tw.Flush()
 		},
 	}
+}
+
+// harnessStatus is the stored token of h.
+func harnessStatus(h harness.Descriptor, chain secrets.Provider) (tokenStatus, error) {
+	st := tokenStatus{Name: h.Name + " token"}
+	tok, err := auth.HarnessToken(h, resolve.HarnessAuth{}, chain, os.Getenv)
+	if errors.Is(err, auth.ErrNoToken) {
+		st.Note = h.Login()
+		return st, nil
+	}
+	if err != nil {
+		return st, err
+	}
+	st.Present, st.Source = true, tok.Source
+	if !tok.StoredAt.IsZero() {
+		st.StoredAt = tok.StoredAt.Format("2006-01-02")
+	}
+	state, days := tok.ExpiryState(now())
+	st.Expiry = state
+	if exp, ok := tok.Expires(); ok {
+		st.ExpiresAt, st.DaysLeft = exp.Format("2006-01-02"), &days
+	}
+	switch state {
+	case auth.ExpirySoon:
+		st.Note = fmt.Sprintf("expires in %d days: %s", days, h.Renew())
+	case auth.ExpiryPast:
+		st.Note = "expired: " + h.Renew()
+	case auth.ExpiryUnknown:
+		st.Note = "fctl does not know when it was created"
+		if h.TokenLifetime == 0 {
+			st.Note = "fctl does not know when it expires"
+		}
+	}
+	return st, nil
+}
+
+// surroundingFactory resolves the factory --factory names or the working
+// directory is in, valid or not; nil outside one.
+func surroundingFactory(gf *globalFlags) (*resolve.Resolution, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
+	dir, err := resolveFactoryDir(gf.factory, cwd)
+	if f, ok := fault.Of(err); ok && f.Code == fault.FactoryNotFound && gf.factory == "" {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	res, err := validate.Run(dir)
+	if err != nil {
+		return nil, err
+	}
+	return resolve.Resolve(res.Factory), nil
 }
 
 func writeJSON(w io.Writer, v any) error {
@@ -268,9 +364,11 @@ func newAuthCheckCmd(gf *globalFlags) *cobra.Command {
 		Long: `check runs the same preflight as the first step of fctl run, for the
 foreman (or --worker) and the delivery mode the run would use (or --deliver):
 
-- a minimal Claude Code call (one turn, a small model, no tools) in a utility
-  container from the worker's runner image, with the token harness.auth
-  selects; an authentication failure is told apart from a network failure;
+- a minimal call to the worker's harness (one turn, a small model, no tools)
+  in a utility container from the worker's runner image, with the token
+  harness.auth selects; an authentication failure is told apart from a network
+  failure. Without --worker, one such call is also made for each other harness
+  the factory's workers run on;
 - the GitHub token's access to each of the worker's repositories: read always,
   push when the mode pushes;
 - a value for every secret the worker lists.
@@ -391,11 +489,8 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 		return nil, err
 	}
 	pc := &preflightContext{lf: lf, worker: w, mode: mode, repos: repos, runner: rc}
-	var a resolve.HarnessAuth
-	if w.Config.Harness.Auth.State == resolve.Set {
-		a = w.Config.Harness.Auth.Value
-	}
-	tok, tokErr := auth.ClaudeToken(a, chain, os.Getenv)
+	h := workerHarness(w)
+	tok, tokErr := auth.HarnessToken(h, workerAuth(w), chain, os.Getenv)
 	gh, _, err := githubToken(gf)
 	if err != nil {
 		return nil, err
@@ -406,8 +501,26 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 			return nil, err
 		}
 	}
-	pc.req = auth.Request{Claude: tok, ClaudeErr: tokErr, GitHub: gh != "", Repos: repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: w.Config.Secrets.Value}
-	pc.preflight = &auth.Preflight{Forge: fg, Secrets: chain, Now: now, Model: func(ctx context.Context, token string) (llm.Completer, error) {
+	checks := []auth.HarnessCheck{{Harness: h, Token: tok, Err: tokErr, Secrets: w.Config.Secrets.Value}}
+	runners := map[string]workspace.Runner{h.Type: rc}
+	if workerName == "" {
+		for _, other := range harnessWorkers(lf.rsl) {
+			oh := workerHarness(other)
+			if oh.Type == h.Type {
+				continue
+			}
+			check := auth.HarnessCheck{Harness: oh, Worker: other.Name}
+			check.Token, check.Err = auth.HarnessToken(oh, workerAuth(other), chain, os.Getenv)
+			if sr, ok := f.Runner(other.Config.Runner.Value); !ok {
+				check.Err = fmt.Errorf("worker %s's runner %q does not exist", other.Name, other.Config.Runner.Value)
+			} else if runners[oh.Type], err = workspace.RunnerFor(sr); err != nil {
+				check.Err = err
+			}
+			checks = append(checks, check)
+		}
+	}
+	pc.req = auth.Request{Harnesses: checks, GitHub: gh != "", Repos: repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: w.Config.Secrets.Value}
+	pc.preflight = &auth.Preflight{Forge: fg, Secrets: chain, Now: now, Delivery: gh, Model: func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error) {
 		b, err := newBackend()
 		if err != nil {
 			return nil, dockerErr(err)
@@ -421,27 +534,7 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 				_ = c.Close()
 			}
 		})
-		return startModel(ctx, b, rc, runID, token, chain, nil)
+		return startModel(ctx, b, h.Type, runners[h.Type], runID, token, chain, nil)
 	}}
 	return pc, nil
-}
-
-// startModel pulls the runner image, installs Claude Code and starts the
-// model-call container.
-func startModel(ctx context.Context, b sandbox.Backend, rc workspace.Runner, runID, token string, chain secrets.Provider, eg *sandbox.Egress) (llm.Completer, error) {
-	lookup := func(name string) (string, error) {
-		ss, err := secrets.Require(chain, []string{name})
-		if err != nil {
-			return "", err
-		}
-		return ss[0].Value, nil
-	}
-	if err := rc.Pull(ctx, b, lookup); err != nil {
-		return nil, err
-	}
-	inst, err := hcc.New().Prepare(ctx, b, rc.Platform)
-	if err != nil {
-		return nil, err
-	}
-	return llmcc.Start(ctx, b, llmcc.Options{RunID: runID, Image: rc.Image, Platform: rc.Platform, Install: inst, Token: token, Egress: eg})
 }

@@ -8,7 +8,7 @@ Print fctl's version and the versions it pins.
 fctl version [flags]
 ```
 
-version prints fctl's version, commit, build date and Go version, the Claude Code version it installs in sandboxes, the helper and egress proxy images it runs, pinned by digest, and the Open Factory Spec versions it reads. Put it in bug reports. --version prints only the first line.
+version prints fctl's version, commit, build date and Go version, the Claude Code and Copilot CLI versions it installs in sandboxes, the helper and egress proxy images it runs, pinned by digest, and the Open Factory Spec versions it reads. Put it in bug reports. --version prints only the first line.
 
 ## Flags
 

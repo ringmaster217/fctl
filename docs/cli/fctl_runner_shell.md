@@ -17,7 +17,7 @@ when the image has no bash).
 
 No tokens go into the sandbox: the GitHub token (fctl auth github, GH_TOKEN
 or GITHUB_TOKEN) is used only by the clone container, as in a run, and the
-Claude Code token not at all. Secrets go in only with --worker <name>, which
+harness's token not at all. Secrets go in only with --worker <name>, which
 uses that worker's runner, repositories and secrets, to debug a real setup.
 
 After --, the rest of the line runs instead of a shell, and its exit code

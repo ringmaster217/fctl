@@ -44,7 +44,7 @@ scope by its scope stage's worker.
 
 - **Inline.** A leaf stage whose worker is the scope's worker runs in that
   worker's session for the scope. The next inline stage of the same scope
-  resumes the same Claude Code session, so the conversation carries over.
+  resumes the same harness session, so the conversation carries over.
 - **Child run.** A leaf stage of any other worker starts a fresh session of
   that worker, with its own model, prompt, skills, MCP servers, runner and
   secrets. Its saved state is removed when the stage ends; a revisit starts
@@ -75,7 +75,7 @@ from a private repository.
 ## Sessions and the handoff fallback
 
 An inline stage resumes its scope's session when it can. Each scope instance
-keeps a home volume holding Claude Code's state, and the stage passes the
+keeps a home volume holding the harness's state, and the stage passes the
 saved session ID to `--resume` ([sandbox.md](sandbox.md#session-resume)).
 This survives gates, crashes and Ctrl-C without keeping a container idle.
 
@@ -188,7 +188,7 @@ code, and its commits are what the run continues from after the scope.
 
 **Resource use.** fctl does not cap how many jobs run at once: a scope with
 four jobs runs four clone containers, four setup runs and four agent
-containers side by side, each with its runner's image, plus four Claude Code
+containers side by side, each with its runner's image, plus four agent
 sessions drawing on the same subscription limits. Size parallel scopes for the
 machine and the account. The live view shows each running job with its phase.
 
@@ -203,7 +203,7 @@ finished job and reruns only the ones that had not finished.
 A script stage (`x-fctl.script` on a leaf) or a script gate runs a command
 instead of an agent ([x-fctl.md](x-fctl.md#scripts)). It runs in a sandbox from
 the stage worker's runner, on the code as the stage left it, after the
-runner's `setupCommands`, with the worker's secrets but never the Claude Code
+runner's `setupCommands`, with the worker's secrets but never the harness
 or GitHub token. A `{file}` script is copied into the sandbox and run directly.
 Anything the script changes is thrown away.
 
