@@ -145,7 +145,7 @@ func (a *Adapter) Start(ctx context.Context, sb sandbox.Sandbox, req harness.Ses
 		return nil, fmt.Errorf("copying the worker prompt and skills into the sandbox: %w", err)
 	}
 	pr, pw := io.Pipe()
-	stderr := &tailBuf{max: 4096}
+	stderr := &harness.Tail{Max: 4096}
 	s := &session{ch: make(chan harness.Event, 64), done: make(chan struct{})}
 	type execResult struct {
 		code int
@@ -224,19 +224,3 @@ func classify(ctx context.Context, p *parser, code int, execErr, parseErr error,
 	}
 	return res, nil
 }
-
-// tailBuf keeps the last max bytes written.
-type tailBuf struct {
-	max int
-	b   []byte
-}
-
-func (t *tailBuf) Write(p []byte) (int, error) {
-	t.b = append(t.b, p...)
-	if len(t.b) > t.max {
-		t.b = t.b[len(t.b)-t.max:]
-	}
-	return len(p), nil
-}
-
-func (t *tailBuf) String() string { return string(t.b) }

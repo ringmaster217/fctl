@@ -57,6 +57,9 @@ type Config struct {
 	// the harness must refuse (default: a made-up setup-token).
 	Credential    string
 	BadCredential string
+	// OverrideEnv names a variable that would override the harness's sign-in
+	// (default "ANTHROPIC_API_KEY"), for the api-key-env scenario.
+	OverrideEnv string
 	// Model is the model to ask for ("" for the harness default).
 	Model string
 	// Reasoning is a level the reasoning scenario asks for (default "high").
@@ -108,7 +111,7 @@ const (
 const CancelSleep = "sleep 597"
 
 // APIKeyFile is where the API key scenario asks the agent to record what
-// it sees of ANTHROPIC_API_KEY.
+// it sees of Config.OverrideEnv.
 const APIKeyFile = "apikey.txt"
 
 // The prompts. The fake adapter's conformance test matches on them.
@@ -121,8 +124,14 @@ var (
 	PromptSkill    = "Use the " + SkillName + " skill: read the file " + SkillFile + " in the skill's directory and reply with just its contents."
 	PromptHello    = "Reply with just: hello"
 	PromptCancel   = "Run this shell command and wait for it to finish: " + CancelSleep + ". Then reply with just: done"
-	PromptAPIKey   = "Run this shell command: printf '%s' \"${ANTHROPIC_API_KEY:-unset}\" > " + APIKeyFile + ". Then reply with just: done"
+	PromptAPIKey   = promptAPIKey(defaultOverrideEnv)
 )
+
+const defaultOverrideEnv = "ANTHROPIC_API_KEY"
+
+func promptAPIKey(name string) string {
+	return "Run this shell command: printf '%s' \"${" + name + ":-unset}\" > " + APIKeyFile + ". Then reply with just: done"
+}
 
 // apiKeyCanary is the ANTHROPIC_API_KEY value the API key scenario sets.
 const apiKeyCanary = "sk-ant-api03-CONFORMANCEc4n4ry-0000000000000000000000000000000000000000"
@@ -657,8 +666,12 @@ func credentialScenario(t T, c Config) {
 
 func apiKeyScenario(t T, c Config) {
 	sb := c.sandbox(t, SandboxOptions{})
-	req := c.request(PromptAPIKey)
-	req.Env = map[string]string{"ANTHROPIC_API_KEY": apiKeyCanary}
+	name := c.OverrideEnv
+	if name == "" {
+		name = defaultOverrideEnv
+	}
+	req := c.request(promptAPIKey(name))
+	req.Env = map[string]string{name: apiKeyCanary}
 	s := c.session(t, sb, req)
 	if s.StartErr != nil {
 		// Refusing the request is one way to keep the key away.
@@ -673,9 +686,9 @@ func apiKeyScenario(t T, c Config) {
 		t.Fatalf("reading %s: %v", APIKeyFile, err)
 	}
 	if strings.Contains(got, apiKeyCanary) || strings.TrimSpace(got) != "unset" {
-		t.Errorf("the harness process saw ANTHROPIC_API_KEY=%q, want it unset", got)
+		t.Errorf("the harness process saw %s=%q, want it unset", name, got)
 	}
-	checkNoSecret(t, s, apiKeyCanary, "ANTHROPIC_API_KEY")
+	checkNoSecret(t, s, apiKeyCanary, name)
 }
 
 func platformOnlyScenario(t T, c Config) {

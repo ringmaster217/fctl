@@ -62,13 +62,13 @@ Checked Dec 28, 2026, by running release 1.0.129 (the latest stable) on linux/am
 - `--output-format json` writes one JSON event per line. The schema ships in the package (`schemas/session-events.schema.json`).
 - `session.start` has the session ID; `tool.execution_start` and `tool.execution_complete` (`success`, `result.content`) are tool calls; `assistant.message` is text; `result` ends the run with `exitCode`. Events marked `ephemeral` are progress only. A subagent's events have a top-level `agentId`.
 - Token counts are not in the stream. `--usage-output-file` writes them, with the cost as `totalNanoAiu`. `inputTokens` includes cache reads and writes. The figures are totals for the whole session, so a resumed call reports earlier calls again.
-- Cost is in AI credits (`totalNanoAiu` / 10^9). GitHub prices one credit at USD 0.01 ([billing](https://docs.github.com/copilot/concepts/billing)). `aiCreditsStatus` is `complete` when every call reported a cost.
+- Each call that ends writes a `session.shutdown` event to `session-state/<id>/events.jsonl` whose `accountingSnapshot` holds the same session totals; the adapter subtracts the last one from a resumed call. Cost is in AI credits (`totalNanoAiu` / 10^9). GitHub prices one credit at USD 0.01 ([billing](https://docs.github.com/copilot/concepts/billing)). `aiCreditsStatus` is `complete` when every call reported a cost.
 
 ### Prompt, sessions and instructions
 
 - The prompt works on stdin without `-p`; 210 KB was accepted. An argument to `-p` would be limited to 128 KiB by Linux.
 - `$COPILOT_HOME/copilot-instructions.md` is read on every call, including a resumed one.
-- `--resume=<id>` works after a container restart with a kept home volume. It appends to the same session; there is no fork flag. Copying `session-state/<id>` to a new UUID, with the ID replaced in its files, gives a fork that leaves the original unchanged.
+- `--resume=<id>` works after a container restart with a kept home volume. It appends to the same session; there is no fork flag. Copying `session-state/<id>` to a new UUID, with the ID replaced in its files, gives a fork that leaves the original unchanged. The fork resumes when everything else in `COPILOT_HOME` has been removed, `session-store.db` included.
 
 ### Failures
 

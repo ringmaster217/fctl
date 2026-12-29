@@ -104,6 +104,13 @@ func (d Descriptor) Effort(level string) (string, error) {
 	return "", fmt.Errorf("reasoningLevel %q is not a %s effort level (%s)", level, d.Name, strings.Join(d.Efforts, ", "))
 }
 
+// copilotReserved reserves every COPILOT_* variable and the ones that would
+// give Copilot CLI another GitHub token or host.
+func copilotReserved(name string) bool {
+	u := strings.ToUpper(name)
+	return strings.HasPrefix(u, "COPILOT_") || u == "GH_TOKEN" || u == "GITHUB_TOKEN" || u == "GH_HOST"
+}
+
 // claudeReserved reserves every ANTHROPIC_* and CLAUDE_CODE_* variable, and
 // CLAUDE_CONFIG_DIR.
 func claudeReserved(name string) bool {
@@ -131,6 +138,23 @@ var declared = []Descriptor{
 		Reserved:      claudeReserved,
 		Efforts:       []string{"low", "medium", "high", "xhigh", "max"},
 		EffortAliases: map[string]string{"minimal": "low", "maximum": "max"},
+	},
+	{
+		Type:         Copilot,
+		Name:         "Copilot CLI",
+		APIName:      "Copilot API",
+		Capabilities: Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true},
+		// The model host follows the seat's plan; a network policy has no
+		// wildcards, so each is named (docs/network.md).
+		PlatformHosts: []string{"api.github.com", "api.githubcopilot.com", "api.individual.githubcopilot.com",
+			"api.business.githubcopilot.com", "api.enterprise.githubcopilot.com"},
+		TokenSecret: secrets.CopilotToken,
+		TokenEnv:    "COPILOT_GITHUB_TOKEN",
+		LoginSteps:  [2]string{"", "`fctl auth login --harness copilot` with a fine-grained token that has the Copilot Requests permission"},
+		Reserved:    copilotReserved,
+		// Each model takes some of these; Copilot CLI refuses the others.
+		Efforts:       []string{"none", "minimal", "low", "medium", "high", "xhigh", "max"},
+		EffortAliases: map[string]string{"maximum": "max"},
 	},
 }
 

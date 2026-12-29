@@ -396,7 +396,7 @@ func (r *run) openBox(ctx context.Context, br boxRequest) (*box, error) {
 			_ = b.sb.Remove(context.WithoutCancel(ctx))
 		}
 	}()
-	if err := workspace.PreflightImage(ctx, b.sb, wp.runner.Image, b.inst.Binary); err != nil {
+	if err := workspace.PreflightImage(ctx, b.sb, wp.runner.Image, wp.desc.Name, b.inst.Binary); err != nil {
 		return nil, fail(ReasonSandbox, events.PhaseSetup, err)
 	}
 	logw, err := r.e.Store.CreateArtifact(ctx, r.rec.ID, r.artifact(n, br.name, store.KindSetupLog))

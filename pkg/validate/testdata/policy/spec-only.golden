@@ -1,7 +1,7 @@
 automations/defaults/automation.md:7:1: warning[policy.automation-will-not-fire]: automation "defaults" is valid Open Factory Spec but will not fire in fctl v1: v1 has no trigger runtime, so its triggers are never evaluated
   hint: start the work from the terminal instead, or set enabled: false to silence this warning; see fctl docs/v1-support.md#automations-and-webhooks
-benchmarks/task/suite.yaml:11:17: error[policy.harness-unsupported]: harness type "codex" is valid Open Factory Spec but not supported by fctl v1, which supports only "claude-code"
-  hint: use harness type "claude-code", or set model instead of harness to run Claude Code; see fctl docs/v1-support.md#harnesses
+benchmarks/task/suite.yaml:11:17: error[policy.harness-unsupported]: harness type "codex" is valid Open Factory Spec but not supported by fctl v1, which supports only "claude-code" or "copilot"
+  hint: use harness type "claude-code" or "copilot", or set model instead of harness to run Claude Code; see fctl docs/v1-support.md#harnesses
 factory.yaml:4:22: error[policy.code-forge-unsupported]: code forge "gitlab" is valid Open Factory Spec but not supported by fctl v1, which works only with "github"
   hint: remove "gitlab" from codeForges; see fctl docs/v1-support.md#code-forges
 factory.yaml:11:16: error[policy.code-forge-unsupported]: repository acme/app is on code forge "gitlab"; code forges other than "github" are valid Open Factory Spec but not supported by fctl v1
@@ -16,8 +16,8 @@ runners/mac.yaml:11:7: error[policy.runner-os-unsupported]: runner "mac" targets
   hint: use a Linux runner: platform.os linux (or omitted) with platform.linux.dockerImage; see fctl docs/v1-support.md#runners
 runners/windows.yaml:2:7: error[policy.runner-os-unsupported]: runner "windows" targets windows; non-Linux runners are valid Open Factory Spec but not supported by fctl v1: fctl v1 runs every sandbox in local Docker on Linux
   hint: use a Linux runner: platform.os linux (or omitted) with platform.linux.dockerImage; see fctl docs/v1-support.md#runners
-workers/builder/worker.md:3:9: error[policy.harness-unsupported]: harness type "codex" is valid Open Factory Spec but not supported by fctl v1, which supports only "claude-code"
-  hint: use harness type "claude-code", or set model instead of harness to run Claude Code; see fctl docs/v1-support.md#harnesses
+workers/builder/worker.md:3:9: error[policy.harness-unsupported]: harness type "codex" is valid Open Factory Spec but not supported by fctl v1, which supports only "claude-code" or "copilot"
+  hint: use harness type "claude-code" or "copilot", or set model instead of harness to run Claude Code; see fctl docs/v1-support.md#harnesses
 workers/foreman/worker.md:11:1: error[policy.hooks-unsupported]: hooks are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot enforce hook sources, so it rejects every hooks list that is not empty
   hint: remove the hooks list (an empty list is accepted); see fctl docs/v1-support.md#hooks
 workers/reviewer/worker.md:2:10: error[policy.worker-extends-unsupported]: worker "reviewer" extends shared worker "warp/core/task-worker@^1"; shared workers are valid Open Factory Spec but not supported by fctl v1: fctl v1 cannot resolve them

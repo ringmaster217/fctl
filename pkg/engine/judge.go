@@ -178,7 +178,7 @@ func (j *JudgeAgents) RunAgent(ctx context.Context, req score.AgentRequest) (out
 			err = fmt.Errorf("%w (%s)", err, DenialNote(hosts))
 		}
 	}()
-	if err := workspace.PreflightImage(ctx, sb, rn.Image, inst.Binary); err != nil {
+	if err := workspace.PreflightImage(ctx, sb, rn.Image, desc.Name, inst.Binary); err != nil {
 		return out, err
 	}
 	artifact := func(kind string) (io.WriteCloser, error) {

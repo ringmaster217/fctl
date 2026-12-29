@@ -6,6 +6,7 @@ import (
 
 	"github.com/ringmaster217/fctl/pkg/harness"
 	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
+	"github.com/ringmaster217/fctl/pkg/harness/copilot"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	llmcc "github.com/ringmaster217/fctl/pkg/llm/claudecode"
 	"github.com/ringmaster217/fctl/pkg/resolve"
@@ -20,8 +21,10 @@ import (
 // newRegistry returns a registry with every adapter in this build.
 func newRegistry() (*harness.Registry, error) {
 	reg := harness.NewRegistry()
-	if err := reg.Register(hcc.New()); err != nil {
-		return nil, err
+	for _, h := range []harness.Harness{hcc.New(), copilot.New()} {
+		if err := reg.Register(h); err != nil {
+			return nil, err
+		}
 	}
 	return reg, nil
 }

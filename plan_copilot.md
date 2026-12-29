@@ -85,7 +85,7 @@ No behavior change; Claude Code is still the only adapter.
 **Done when** `make test`, `make lint` and `make test-docker` pass and no package
 outside `cmd/fctl` and the adapters themselves imports an adapter.
 
-### T3: Copilot adapter
+### T3: Copilot adapter (done)
 
 `pkg/harness/copilot`, laid out like `claudecode`:
 

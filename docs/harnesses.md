@@ -1,8 +1,9 @@
 # Harnesses
 
 A harness is the agent program a worker runs: `harness.type` in the factory.
-fctl ships one, `claude-code`. Each type has an adapter in `pkg/harness`
-that runs one agent session inside a sandbox and reports what the agent did.
+fctl ships two: `claude-code` (the default) and `copilot` (GitHub Copilot
+CLI). Each type has an adapter in `pkg/harness` that runs one agent session
+inside a sandbox and reports what the agent did.
 The engine talks only to the interface below, so adding a harness means
 writing an adapter and passing the conformance suite. The engine does not
 change.
@@ -25,7 +26,7 @@ type Session interface {
 - `Prepare` runs once per run, before any agent container starts. It makes
   the harness available to agent containers and returns an `Install`: the
   mounts, the environment, and the binary path the image preflight checks.
-  Claude Code downloads its pinned binary into the read-only tools volume
+  Each adapter downloads its pinned release into a read-only tools volume
   (docs/sandbox.md, "The tools volume").
 - `Start` runs one session in a sandbox the engine has already started.
   `SessionRequest` holds:
@@ -85,8 +86,26 @@ The adapter returned by `Registry.Lookup` refuses a request that needs a
 capability its descriptor does not claim. The error wraps
 `harness.ErrUnsupported`, and neither the adapter nor the sandbox has seen
 the request. `Registry.Check` answers the same question from the type's name
-alone, for validation. No diagnostic needs it yet, because the only
-adapter supports everything.
+alone, for validation. No diagnostic needs it yet, because both adapters
+support everything.
+
+## Copilot CLI
+
+`pkg/harness/copilot` differs from the Claude Code adapter where the CLI
+does (docs/dependencies.md has what was checked):
+
+- **No subagents.** The `task`, agent and workflow tools and `lsp` are
+  excluded, because through them a repository could run its own programs with
+  the Copilot token.
+- **Configuration is rebuilt for each session.** Everything in `COPILOT_HOME`
+  except the saved sessions is removed, then fctl writes the worker's prompt
+  as the CLI's instructions, with the MCP servers and skills.
+- **Resume forks.** The CLI has no fork flag, so the adapter copies the saved
+  session to a new ID and resumes the copy.
+- **Usage arrives at the end.** Token counts and cost are read from the
+  CLI's usage file when the session ends, less what a resumed session had
+  already used. A session that is cancelled or times out reports none. Cost
+  is AI credits at USD 0.01 each.
 
 ## Failure classes
 
@@ -133,7 +152,7 @@ drives a real agent with plain-language prompts. The scenarios are:
 | `bad-credential` | A well-formed but invalid credential gives `ErrAuth`, and does not appear in the output. |
 | `cancel` | Cancelling the context while the agent runs `sleep` ends the session within 30 seconds, and no harness or tool process is left in the container. |
 | `credential-hygiene` | The credential appears in no event, result, error or transcript, in any encoding `internal/leaktest` knows. |
-| `api-key-env` | `ANTHROPIC_API_KEY` in the request's environment never reaches the harness process: either the adapter refuses the request, or the agent sees the variable unset. |
+| `api-key-env` | A variable that would override the harness's sign-in (`Config.OverrideEnv`, by default `ANTHROPIC_API_KEY`) in the request's environment never reaches the harness process: either the adapter refuses the request, or the agent sees the variable unset. |
 | `platform-only` | A session works under a policy that allows only the platform hosts. |
 
 Three runs use the suite:

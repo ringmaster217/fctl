@@ -63,7 +63,7 @@ func TestRegistry(t *testing.T) {
 		t.Errorf("lookup: %v %v", h, err)
 	}
 	r.Declare(Descriptor{Type: "fake", Capabilities: Capabilities{MCPServers: true}})
-	if got := strings.Join(r.Types(), ","); got != "claude-code,fake" {
+	if got := strings.Join(r.Types(), ","); got != "claude-code,copilot,fake" {
 		t.Errorf("types %s", got)
 	}
 	missing, err := r.Check("fake", Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true})

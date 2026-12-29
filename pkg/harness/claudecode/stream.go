@@ -169,7 +169,7 @@ func (p *parser) assistant(m message) {
 			}
 		case "tool_use":
 			p.tools[c.ID] = c.Name
-			p.emit(harness.Event{Kind: harness.EventToolStarted, SessionID: p.sessionID, Tool: harness.ToolCall{ID: c.ID, Name: c.Name, Input: summarizeInput(c.Input)}})
+			p.emit(harness.Event{Kind: harness.EventToolStarted, SessionID: p.sessionID, Tool: harness.ToolCall{ID: c.ID, Name: c.Name, Input: harness.InputSummary(c.Input)}})
 		}
 	}
 	if m.Message.Usage != nil && m.Message.ID != "" && m.Status == 0 {
@@ -267,34 +267,11 @@ func firstText(cs []contentBlock) string {
 	return ""
 }
 
-const summaryLen = 200
-
-func truncate(s string) string {
-	s = strings.TrimSpace(s)
-	if len(s) <= summaryLen {
-		return s
-	}
-	return s[:summaryLen] + "…"
-}
-
-// summarizeInput returns the part of a tool's input a person wants to see.
-func summarizeInput(raw json.RawMessage) string {
-	var m map[string]any
-	if json.Unmarshal(raw, &m) == nil {
-		for _, k := range []string{"command", "file_path", "path", "pattern", "url", "query", "description", "prompt"} {
-			if v, ok := m[k].(string); ok && v != "" {
-				return truncate(v)
-			}
-		}
-	}
-	return truncate(string(raw))
-}
-
 // summarizeContent returns a tool result's text, shortened.
 func summarizeContent(raw json.RawMessage) string {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
-		return truncate(s)
+		return harness.Summary(s)
 	}
 	var blocks []contentBlock
 	if json.Unmarshal(raw, &blocks) == nil {
@@ -304,7 +281,7 @@ func summarizeContent(raw json.RawMessage) string {
 				parts = append(parts, b.Text)
 			}
 		}
-		return truncate(strings.Join(parts, "\n"))
+		return harness.Summary(strings.Join(parts, "\n"))
 	}
-	return truncate(string(raw))
+	return harness.Summary(string(raw))
 }
