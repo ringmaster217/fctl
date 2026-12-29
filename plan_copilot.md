@@ -119,7 +119,7 @@ Copilot in Docker, including `platform-only`, `credential-hygiene` and
 **Done when** golden tests cover a Copilot-only and a mixed factory for `doctor`
 and `auth status`, and a missing token names the command that fixes it.
 
-### T5: Copilot model backend
+### T5: Copilot model backend (done)
 
 `pkg/llm/copilot`: one call, no tools, in a utility container.
 

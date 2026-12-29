@@ -197,8 +197,8 @@ func since(total, base events.Usage) events.Usage {
 	}
 }
 
-// parseUsageFile reads the --usage-output-file.
-func parseUsageFile(b []byte) (events.Usage, error) {
+// ParseUsage reads a --usage-output-file: its session's totals.
+func ParseUsage(b []byte) (events.Usage, error) {
 	var a accounting
 	if err := json.Unmarshal(b, &a); err != nil {
 		return events.Usage{}, err

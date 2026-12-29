@@ -1,0 +1,10 @@
+Error: Failed to load models
+
+Error: Failed native model HTTP request: error sending request for url (https://api.business.githubcopilot.com/meta): client error (Connect): tunnel error: failed to create underlying connection: tcp connect error: Connection refused (os error 111) [ECONNREFUSED]
+
+Copilot could not connect to the Copilot API to retrieve the list of available models.
+
+To resolve this, try the following:
+  • Check your network connection
+  • If you use a proxy, verify that HTTPS_PROXY, HTTP_PROXY and NO_PROXY are set correctly and the proxy is reachable
+  • If the problem persists, retry later or contact support

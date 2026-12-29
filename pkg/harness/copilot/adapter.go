@@ -285,7 +285,7 @@ func readUsage(ctx context.Context, sb sandbox.Sandbox, base events.Usage) (even
 	if err != nil || code != 0 {
 		return events.Usage{}, false
 	}
-	total, err := parseUsageFile(out.Bytes())
+	total, err := ParseUsage(out.Bytes())
 	if err != nil {
 		return events.Usage{}, false
 	}
@@ -304,6 +304,15 @@ func (s *session) Events() <-chan harness.Event { return s.ch }
 func (s *session) Wait() (harness.Result, error) {
 	<-s.done
 	return s.res, s.err
+}
+
+// ParseCall reads the output of one call made with IsolationArgs outside a
+// session: the answer, or an error wrapping one of harness's failure classes.
+func ParseCall(stdout []byte, code int, stderr string) (string, error) {
+	p := newParser("", nil, func(harness.Event) {})
+	perr := p.run(bytes.NewReader(stdout))
+	res, err := classify(context.Background(), p, code, nil, perr, stderr)
+	return res.FinalMessage, err
 }
 
 // classify turns how the process ended into a result and, for failures, an

@@ -10,6 +10,7 @@ import (
 	"github.com/ringmaster217/fctl/pkg/harness/copilot"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	llmcc "github.com/ringmaster217/fctl/pkg/llm/claudecode"
+	llmcp "github.com/ringmaster217/fctl/pkg/llm/copilot"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/secrets"
@@ -131,6 +132,12 @@ func startHarnessModel(ctx context.Context, b sandbox.Backend, harnessType strin
 			return nil, err
 		}
 		return llmcc.Start(ctx, b, llmcc.Options{RunID: runID, Image: rc.Image, Platform: rc.Platform, Install: inst, Token: token, Egress: eg})
+	case harness.Copilot:
+		inst, err := copilot.New().Prepare(ctx, b, rc.Platform)
+		if err != nil {
+			return nil, err
+		}
+		return llmcp.Start(ctx, b, llmcp.Options{RunID: runID, Image: rc.Image, Platform: rc.Platform, Install: inst, Token: token, Egress: eg})
 	}
 	return nil, fmt.Errorf("this build of fctl has no model backend for harness %q", harnessType)
 }

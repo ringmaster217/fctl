@@ -2,9 +2,9 @@
 // no tools, optionally answered as JSON that matches a schema. fctl uses it
 // for preflight (fctl auth check) in M1 and for blueprint routing in M2.
 //
-// The only backend is Claude Code (pkg/llm/claudecode), run in a utility
-// container with the run's token, so model calls use the same seat and the
-// same sign-in as the agent.
+// Each harness has a backend (pkg/llm/claudecode, pkg/llm/copilot), run in a
+// utility container with the run's token, so model calls use the same seat
+// and the same sign-in as the agent.
 package llm
 
 import (
