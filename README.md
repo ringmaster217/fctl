@@ -4,7 +4,7 @@ fctl runs coding agents on your repositories from a factory: a directory of
 YAML and Markdown that says which workers there are, what each one is told,
 which model it uses, which sandbox it runs in and how its work is delivered.
 Factories follow the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec)
-0.2.0. fctl validates them, runs tasks with Claude Code in Docker sandboxes
+0.2.0. fctl validates them, runs tasks with Claude Code or GitHub Copilot CLI in Docker sandboxes
 on your machine, and delivers the result as a draft pull request, a local
 bundle or a report.
 
@@ -55,13 +55,16 @@ tar -xzf fctl_*.tar.gz fctl && sudo mv fctl /usr/local/bin/
 Or build it with Go: `go install github.com/ringmaster217/fctl/cmd/fctl@latest`.
 
 fctl needs Docker (Docker Engine 25+ on Linux; Docker Desktop, OrbStack or
-Colima on macOS), a Claude seat for `claude setup-token`, and a GitHub token.
+Colima on macOS), a Claude seat for `claude setup-token` or a GitHub Copilot
+seat, and a GitHub token.
 
 ## Quickstart
 
 ```sh
 fctl init widget-factory --repo acme/widget && cd widget-factory
 fctl auth login && fctl auth github     # paste a Claude Code token, then a GitHub token
+# With a Copilot seat: set `type: copilot` and a Copilot model in factory.yaml,
+# and use `fctl auth login --harness copilot` (docs/getting-started.md).
 fctl doctor                             # checks Docker, the tokens and the factory
 fctl validate
 fctl run "Fix the typo in the README's install section"

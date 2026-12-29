@@ -89,6 +89,37 @@ the request. `Registry.Check` answers the same question from the type's name
 alone, for validation. No diagnostic needs it yet, because both adapters
 support everything.
 
+## Choosing a harness
+
+A worker runs on the harness its `harness.type` names, after
+[resolution](resolution.md): `claude-code` (the default) or `copilot`. A
+factory can use both, and a blueprint's stages can mix them; it then needs a
+token for each ([auth.md](auth.md)).
+
+```yaml
+# factory.yaml: everything on Copilot CLI
+workerDefaults:
+  harness:
+    type: copilot
+    model: claude-sonnet-5.5
+```
+
+```yaml
+# a worker.md: this worker on Claude Code instead
+harness:
+  type: claude-code
+  model: claude-sonnet-5-5
+```
+
+- Model IDs belong to the harness (`claude-sonnet-5-5` for Claude Code,
+  `claude-sonnet-5.5` for Copilot). fctl passes them on without checking.
+- `model: X` on its own means **Claude Code** running X, as the spec says. To
+  change only a Copilot worker's model, write `harness: {model: X}`.
+- Changing only `harness.type` keeps the inherited `model` and `auth`, so set
+  them together.
+- The foreman's harness also makes routing and gate decisions and runs the
+  judges.
+
 ## Copilot CLI
 
 `pkg/harness/copilot` differs from the Claude Code adapter where the CLI
@@ -104,8 +135,12 @@ does (docs/dependencies.md has what was checked):
   session to a new ID and resumes the copy.
 - **Usage arrives at the end.** Token counts and cost are read from the
   CLI's usage file when the session ends, less what a resumed session had
-  already used. A session that is cancelled or times out reports none. Cost
-  is AI credits at USD 0.01 each.
+  already used. A session that is cancelled or times out reports none, and
+  its cost shows as unknown. Cost is AI credits at USD 0.01 each.
+- **Model calls** (preflight, routing, gates, judges) run the CLI with no
+  tools. It takes no schema, so the schema goes into the prompt and fctl
+  checks the answer, asking once more if it does not match. The default model
+  is `claude-haiku-5.5`; the account's Copilot policy must allow it.
 
 ## Failure classes
 
@@ -161,7 +196,7 @@ Three runs use the suite:
 |---|---|---|---|
 | `TestFakeConformance` | The fake, with scripts that answer the prompts | The fake sandbox backend | `make test` |
 | `TestDockerFakeConformance` | The same fake | Docker, behind a real egress proxy | `make test-docker` |
-| `TestLiveConformance` | Claude Code | Docker | Nightly (`.github/workflows/conformance.yml`, with the e2e setup-token) |
+| `TestLiveConformance` | Claude Code and Copilot CLI | Docker | Nightly (`.github/workflows/conformance.yml`, with the e2e tokens) |
 
 `TestBrokenFakes` checks that the suite catches what it is for. It breaks
 the fake in three ways, and each one must fail its scenario:
@@ -177,8 +212,16 @@ FCTL_EGRESS_IMAGE=$(make -s egress-image) CLAUDE_CODE_OAUTH_TOKEN=... \
   go test -tags live,docker -v ./pkg/harness/claudecode -run TestLiveConformance
 ```
 
+For Copilot CLI, with its model calls:
+
+```sh
+FCTL_EGRESS_IMAGE=$(make -s egress-image) COPILOT_GITHUB_TOKEN=... \
+  go test -tags live,docker -v -run TestLive ./pkg/harness/copilot ./pkg/llm/copilot
+```
+
 Without `FCTL_EGRESS_IMAGE` the platform-only scenario is skipped.
-`FCTL_LIVE_MODEL` picks the model (default `haiku`).
+`FCTL_LIVE_MODEL` picks Claude Code's model (default `haiku`) and
+`FCTL_LIVE_COPILOT_MODEL` Copilot's.
 
 ### Running the suite against a new adapter
 

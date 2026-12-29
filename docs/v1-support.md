@@ -46,14 +46,17 @@ Network policies are supported since M4, including deny-all `networkPolicy: {}` 
 
 - Codes: `policy.harness-unsupported` (error), `policy.reasoning-level-unsupported` (error)
 
-The spec allows any `harness.type`. fctl v1 supports one, `claude-code`, so any other value is an error wherever a harness appears: `workerDefaults`, workers, automations and benchmark configurations. A `type` of `null` inherits and is accepted.
+The spec allows any `harness.type`. fctl v1 supports `claude-code` and `copilot` (GitHub Copilot CLI), so any other value is an error wherever a harness appears: `workerDefaults`, workers, automations and benchmark configurations. A `type` of `null` inherits and is accepted.
 
-Instead: use `claude-code`, or set `model` instead of `harness`, which means Claude Code running that model. Other harnesses are deferred and will arrive as adapters behind the same interface.
+Instead: use one of the two, or set `model` instead of `harness`, which means Claude Code running that model. Other harnesses are deferred and will arrive as adapters behind the same interface.
 
 The spec also allows any `harness.reasoningLevel`. Claude Code takes `low`,
 `medium`, `high`, `xhigh` and `max`, and fctl also reads `minimal` as `low` and
-`maximum` as `max`, ignoring case. Any other value is an error. `null` or `""`
-clears an inherited level.
+`maximum` as `max`. Copilot CLI takes `none`, `minimal`, `low`, `medium`,
+`high`, `xhigh` and `max`, with `maximum` read as `max`. Case is ignored. Any
+other value is an error. `null` or `""` clears an inherited level.
+
+Copilot CLI workers have no subagents ([harnesses.md](harnesses.md#copilot-cli)).
 
 ## Secret names
 

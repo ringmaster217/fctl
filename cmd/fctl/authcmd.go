@@ -107,7 +107,10 @@ token, keep track of the expiry you chose on GitHub.`,
 				if gh != "" && v == gh {
 					return fmt.Errorf("this is the GitHub token fctl delivers with (%s), which must never reach a sandbox: create a separate token with only the Copilot Requests permission", src)
 				}
-				if !strings.HasPrefix(v, "github_pat_") && !strings.HasPrefix(v, "gho_") && !strings.HasPrefix(v, "ghu_") {
+				switch {
+				case strings.HasPrefix(v, "gho_"), strings.HasPrefix(v, "ghu_"):
+					_, _ = fmt.Fprintln(stderr, "fctl: warning: this is an OAuth token, which may reach your repositories (gh's does), and an agent can read it; prefer a fine-grained token with only the Copilot Requests permission")
+				case !strings.HasPrefix(v, "github_pat_"):
 					_, _ = fmt.Fprintln(stderr, "fctl: warning: this does not look like a fine-grained token (github_pat_...); storing it anyway")
 				}
 			case !strings.HasPrefix(v, "sk-ant-"):

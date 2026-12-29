@@ -147,6 +147,12 @@ func TestAuthLoginCopilot(t *testing.T) {
 	if code == 0 || !strings.Contains(errs, "fine-grained") {
 		t.Errorf("classic: %d %q", code, errs)
 	}
+	// An OAuth token, which may be far broader than Copilot needs, is
+	// stored with a warning.
+	code, _, errs = runIn(t, "gho_oauth\n", "--state-dir", t.TempDir(), "auth", "login", "--harness", "copilot")
+	if code != 0 || !strings.Contains(errs, "OAuth token") {
+		t.Errorf("oauth: %d %q", code, errs)
+	}
 	// The delivery token never becomes a harness token.
 	t.Setenv("GH_TOKEN", "github_pat_delivery")
 	code, _, errs = runIn(t, "github_pat_delivery\n", "--state-dir", state, "auth", "login", "--harness", "copilot")

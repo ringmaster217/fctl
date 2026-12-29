@@ -16,7 +16,7 @@ and check that everything is in place:
 
 ```sh
 claude setup-token          # in a terminal where Claude Code is signed in
-fctl auth login             # paste the token
+fctl auth login             # paste the token (Copilot: fctl auth login --harness copilot)
 fctl auth github            # paste a fine-grained GitHub token
 fctl auth check             # the preflight every run starts with
 ```
@@ -63,10 +63,10 @@ characters, and every `fctl runs` command accepts any unique prefix.
 
 | Phase | What happens |
 | --- | --- |
-| preflight | validates the factory, then checks the Claude Code token with one tiny model call, the GitHub token's access to each repository (and push access when the mode pushes), a value for each secret the worker lists, and your git identity. Nothing else starts until all of these pass. |
+| preflight | validates the factory, then checks the harness token with one tiny model call, the GitHub token's access to each repository (and push access when the mode pushes), a value for each secret the worker lists, and your git identity. Nothing else starts until all of these pass. |
 | clone | clones the worker's repositories into `/workspace` with the GitHub token, in a container from fctl's pinned git helper image, then checks out a work branch named `fctl/<short id>-<task slug>` |
 | setup | starts the agent container from the runner's image, checks the image (see [sandbox.md](sandbox.md#what-a-runner-image-must-contain)), and runs the runner's `setupCommands` in order. Their output is stored as `setup.log`. |
-| agent | runs Claude Code headless on the task with the worker's prompt, skills and MCP servers, until it finishes, hits a limit or times out |
+| agent | runs the worker's harness (Claude Code or Copilot CLI) headless on the task with the worker's prompt, skills and MCP servers, until it finishes, hits a limit or times out |
 | commit | commits anything the agent left uncommitted, as you (your `git config user.name` and `user.email`), and bundles each repository's new commits |
 | deliver | delivers the result as the mode says (below) |
 
@@ -247,7 +247,7 @@ fctl runs show 0abcdef              # record, phases, setup output, usage, deliv
 fctl runs show 0abcdef --all-passes # every scoring pass (--pass 1 for one)
 fctl runs logs 0abcdef              # messages, tool calls and phases
 fctl runs logs -f 0abcdef           # follow a run in progress
-fctl runs logs --raw 0abcdef        # the redacted Claude Code stream-json
+fctl runs logs --raw 0abcdef        # the harness's redacted JSON lines
 fctl runs logs 0abcdef --stage spec # one stage's latest attempt (--attempt 3 for another)
 fctl runs logs 0abcdef --judge quality  # a sandboxed judge's transcript
 fctl runs logs 0abcdef --egress     # the egress proxy's decisions (under a networkPolicy)

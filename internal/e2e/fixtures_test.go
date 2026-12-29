@@ -25,6 +25,8 @@ const (
 	e2eBench      = "../../testdata/e2e/bench"
 	e2eNetwork    = "../../testdata/e2e/network"
 	e2eBacklog    = "../../testdata/e2e/backlog"
+	e2eCopilot    = "../../testdata/e2e/copilot"
+	e2eMixed      = "../../testdata/e2e/mixed"
 
 	defaultRepo = "ringmaster217/fctl-e2e-target" // the repository the e2e factories are written for
 
@@ -247,5 +249,53 @@ func TestE2EBacklogFactory(t *testing.T) {
 		} else if got != init {
 			t.Errorf("testdata/e2e/backlog/%s is not fctl init's", f)
 		}
+	}
+}
+
+// TestE2ECopilotFactory keeps testdata/e2e/copilot fctl init's factory with
+// only its harness type and model changed, as the getting-started guide has a
+// Copilot user change them.
+func TestE2ECopilotFactory(t *testing.T) {
+	validates(t, e2eCopilot)
+	got, want := files(t, e2eCopilot), files(t, initFactory)
+	if !slices.Equal(got, want) {
+		t.Errorf("testdata/e2e/copilot has %v, want fctl init's %v", got, want)
+	}
+	for _, f := range want {
+		init := readFile(t, filepath.Join(initFactory, f))
+		if f == "factory.yaml" {
+			init = strings.Replace(init, "    type: claude-code\n", "    type: copilot\n", 1)
+			init = strings.Replace(init, "    model: claude-sonnet-5-5\n", "    model: claude-sonnet-5.5\n", 1)
+		}
+		if readFile(t, filepath.Join(e2eCopilot, f)) != init {
+			t.Errorf("testdata/e2e/copilot/%s differs from fctl init's by more than the harness type and model", f)
+		}
+	}
+}
+
+// TestE2EMixedFactory keeps testdata/e2e/mixed fctl init's factory with a
+// Copilot CLI builder and a blueprint added.
+func TestE2EMixedFactory(t *testing.T) {
+	validates(t, e2eMixed)
+	for _, f := range files(t, initFactory) {
+		got, init := readFile(t, filepath.Join(e2eMixed, f)), readFile(t, filepath.Join(initFactory, f))
+		if f == "factory.yaml" {
+			if !strings.HasPrefix(got, init) {
+				t.Errorf("testdata/e2e/mixed/%s does not start with fctl init's", f)
+			}
+		} else if got != init {
+			t.Errorf("testdata/e2e/mixed/%s is not fctl init's", f)
+		}
+	}
+}
+
+func validates(t *testing.T, dir string) {
+	t.Helper()
+	res, err := validate.Run(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Summary.Errors != 0 || res.Summary.Warnings != 0 {
+		t.Errorf("%s: %s: %v", dir, res.Summary, res.Diagnostics)
 	}
 }

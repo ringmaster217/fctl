@@ -1,7 +1,8 @@
 # Installing fctl
 
 fctl is a single binary. It runs agents in Docker on the same machine, so it
-needs a Docker daemon, plus a Claude Code token and a GitHub token for runs.
+needs a Docker daemon, plus a Claude Code or Copilot token and a GitHub token
+for runs.
 
 ## Requirements
 
@@ -10,9 +11,12 @@ needs a Docker daemon, plus a Claude Code token and a GitHub token for runs.
   [Supported hosts](#supported-hosts)).
 - **Disk space** for runner images and run volumes: at least 10 GiB free for
   Docker. `fctl doctor` warns below 10 GiB and fails below 2 GiB.
-- **A Claude seat that can run `claude setup-token`**, such as a Claude
-  Enterprise or Team seat. It needs Claude Code installed on your machine
-  once, to create the token ([auth.md](auth.md#the-claude-code-token)).
+- **A seat for the agent**, either:
+  - a Claude seat that can run `claude setup-token`, such as a Claude
+    Enterprise or Team seat. It needs Claude Code installed on your machine
+    once, to create the token ([auth.md](auth.md#the-claude-code-token)); or
+  - a GitHub Copilot seat that allows Copilot CLI
+    ([auth.md](auth.md#the-copilot-token)). Nothing else to install.
 - **A fine-grained GitHub token** limited to the factory's repositories, with
   Contents and Pull requests set to read and write (read-only is enough for
   report and local runs). See [auth.md](auth.md#the-github-token).
@@ -67,7 +71,7 @@ version and the commit it was built from.
 ## Check the installation
 
 ```sh
-fctl version     # the version, and the Claude Code version and images it pins
+fctl version     # the version, and the harness versions and images it pins
 fctl doctor      # Docker, disk, images and git identity
 ```
 
@@ -78,7 +82,8 @@ Then follow [getting-started.md](getting-started.md).
 Download the new release the same way, or run `go install` with the new
 version, and replace the binary. The state directory (`~/.fctl`) carries
 over: fctl migrates its database on first start, and runs from older versions
-stay readable. A new version may pin a newer Claude Code. The first run
+stay readable. A new version may pin a newer Claude Code or
+Copilot CLI. The first run
 installs it into a new tools volume, and `fctl runs prune` does not touch
 the old one (see below).
 
@@ -104,9 +109,9 @@ with the new one as long as its factory has not changed
 2. Remove the state directory, which holds runs, secrets and tokens:
    `rm -rf ~/.fctl` (or your `FCTL_STATE_DIR`).
 3. Remove the binary: `rm /usr/local/bin/fctl`.
-4. Revoke the tokens you no longer need: the GitHub token in GitHub's
-   settings, and the Claude Code token by signing out of all devices in
-   Claude's account settings ([auth.md](auth.md)).
+4. Revoke the tokens you no longer need: the GitHub and Copilot tokens in
+   GitHub's settings, and the Claude Code token by signing out of all devices
+   in Claude's account settings ([auth.md](auth.md)).
 
 ## Supported hosts
 

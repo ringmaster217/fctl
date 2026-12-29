@@ -118,9 +118,16 @@ Markdown after the frontmatter is the worker's prompt. A worker inherits
 `model` or `harness`, `runner` and more from `workerDefaults`
 ([resolution.md](resolution.md)).
 
-`harness.reasoningLevel` sets Claude Code's effort: `low`, `medium`, `high`,
-`xhigh` or `max` (`minimal` and `maximum` are accepted for `low` and `max`).
-Leave it out to use Claude Code's default.
+`harness.type` is `claude-code` (the default) or `copilot`, and
+`harness.model` is a model ID of that harness. `model: X` on its own means
+Claude Code running X, so in a Copilot factory write `harness: {model: X}`
+([harnesses.md](harnesses.md#choosing-a-harness)).
+
+`harness.reasoningLevel` sets the harness's effort. Claude Code takes `low`,
+`medium`, `high`, `xhigh` or `max` (`minimal` and `maximum` are accepted for
+`low` and `max`). Copilot CLI takes `none`, `minimal`, `low`, `medium`,
+`high`, `xhigh` or `max`, and not every model has every level. Leave it out to
+use the harness's default.
 
 <!-- file: workers/foreman/worker.md -->
 ```markdown

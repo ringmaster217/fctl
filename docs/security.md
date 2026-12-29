@@ -31,8 +31,8 @@ What fctl does not defend against is listed in [Known limits](#known-limits).
 
 A run's **masker** hides every value it knows as `[redacted:<name>]`:
 
-- the GitHub token and each worker's Claude Code token (through its
-  `harness.auth`)
+- the GitHub token and each worker's Claude Code or Copilot token (through
+  its `harness.auth`)
 - every worker's `secrets`, including the ones a worker's MCP servers use
   through `${NAME}` in `env` or `headers`
 - every scorer's `secrets`
@@ -154,6 +154,7 @@ lists what each container gets.
 | Token | Where it goes | Lifetime and revocation |
 | --- | --- | --- |
 | Claude Code (`sk-ant-oat01-...`) | the agent container and the preflight's one-call container, as `CLAUDE_CODE_OAUTH_TOKEN` | one year; revoke by signing out of all devices in Claude's account settings |
+| Copilot (fine-grained, Copilot Requests only) | the agent container and the containers that make model calls, as `COPILOT_GITHUB_TOKEN` | as you set it; revoke in GitHub's settings |
 | GitHub (fine-grained) | the clone and push containers only, for their git commands; fctl's own process, for the API | as you set it; revoke in GitHub's settings |
 | Worker and scorer secrets | the setup and agent containers of the workers that list them, as environment variables | as the issuer sets them |
 | Registry credentials | fctl's process, to pull the image; never a container | as the registry sets them |
@@ -162,6 +163,12 @@ Tokens are stored in `secrets.yaml` under the state directory, mode 0600
 ([File permissions](#file-permissions)), or read from the environment
 ([auth.md](auth.md), [secrets.md](secrets.md)). Give the GitHub token access
 to the factory's repositories only.
+
+**The agent can read its harness's token.** It is removed from the environment
+of Copilot CLI's shell and MCP servers, but a shell command can still read it
+from the CLI's `/proc/<pid>/environ`, as it can Claude Code's. So give a
+Copilot token the Copilot Requests permission and nothing else. fctl refuses
+the delivery GitHub token as a harness token, and warns about an OAuth token.
 
 ## Protecting the factory repository
 
@@ -250,11 +257,20 @@ masker knows. A match blocks the push, and the run fails with reason
 
 ## Known limits
 
-- **The agent holds the Claude Code token and its worker's secrets.** An
+- **The agent holds its harness token and its worker's secrets.** An
   agent steered by hostile input can send them to any host its sandbox can
-  reach. Under `networkPolicy: {}` that is only the model API. Give
-  workers only the secrets they need, and use a network policy for workers
-  that read untrusted input.
+  reach. Under `networkPolicy: {}` that is only the harness's platform hosts.
+  Give workers only the secrets they need, and use a network policy for
+  workers that read untrusted input.
+- **A Copilot worker can always reach `api.github.com`.** It is a platform
+  host, and a hostile instruction could bring its own token and upload data
+  there. For untrusted input where exfiltration matters most, use a Claude
+  Code worker.
+- **Copilot CLI and the repository.** fctl never trusts the folder, so the
+  repository's MCP servers and hooks do not run, and it excludes the tools
+  through which language servers and repository agents would start with the
+  token ([harnesses.md](harnesses.md#copilot-cli)). This rests on the pinned
+  version's behavior and is re-checked on every bump.
 - **Containers share the host's kernel on Linux.** Docker isolation is not a
   VM boundary. A kernel exploit in the sandbox reaches the host. On macOS the
   containers run in the runtime's VM.

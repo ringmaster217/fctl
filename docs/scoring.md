@@ -109,6 +109,9 @@ differs from the one the run used, since trying a changed rubric on old runs
 is usually the point. It exits 0 when every judge answered and 1 when any
 judge errored.
 
+Judges run on the foreman's harness, so a scorer's `model` is a model ID of
+that harness.
+
 ## What scoring costs
 
 A classification call is one model call on up to 96 KB of dossier per

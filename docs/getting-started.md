@@ -7,8 +7,9 @@ foreman's prompt.
 You need:
 
 - fctl installed ([install.md](install.md)) and Docker running;
-- a Claude seat that can create a Claude Code token with `claude setup-token`
-  (on a Claude Enterprise or Team plan, ask your admin if you are not sure);
+- a seat for the agent: either a Claude seat that can create a Claude Code
+  token with `claude setup-token` (on a Claude Enterprise or Team plan, ask
+  your admin if you are not sure), or a GitHub Copilot seat;
 - a GitHub repository you can push to, and a fine-grained token for it
   ([auth.md](auth.md#the-github-token)).
 
@@ -47,10 +48,26 @@ fctl validate
   and its prompt;
 - `runners/linux.yaml`: the sandbox the foreman runs in.
 
+### With a Copilot seat
+
+`fctl init` writes a Claude Code factory. To run it on GitHub Copilot CLI
+instead, change two lines in `factory.yaml`:
+
+```yaml
+workerDefaults:
+  harness:
+    type: copilot
+    model: claude-sonnet-5.5   # a Copilot model ID
+```
+
+To give one worker another model, write `harness: {model: <id>}`, not
+`model: <id>`: in the spec, a bare `model` means Claude Code
+([harnesses.md](harnesses.md#choosing-a-harness)).
+
 ## 3. Pick a runner image
 
 The runner's Docker image is where the agent builds and tests your code, so it
-needs your project's toolchain. fctl brings Claude Code itself. The image only
+needs your project's toolchain. fctl brings the harness itself. The image only
 has to have glibc (so not Alpine), `sh` and `git`
 ([sandbox.md](sandbox.md#what-a-runner-image-must-contain)).
 
@@ -103,6 +120,8 @@ does not need a tour of every file.
 
 ## 5. Store the tokens
 
+With a Claude seat:
+
 ```sh
 claude setup-token     # in a terminal where Claude Code is signed in
 fctl auth login        # paste the token it printed
@@ -110,10 +129,19 @@ fctl auth github       # paste the fine-grained GitHub token
 fctl auth check        # the preflight every run starts with
 ```
 
+With a Copilot seat, first create a second fine-grained token with only the
+**Copilot Requests** account permission ([auth.md](auth.md#the-copilot-token)):
+
+```sh
+fctl auth login --harness copilot   # paste the Copilot token
+fctl auth github                    # paste the repository's GitHub token
+fctl auth check
+```
+
 The tokens are stored in `~/.fctl/secrets.yaml`, readable only by you, and
 masked in everything fctl writes ([auth.md](auth.md), [security.md](security.md)).
-`fctl auth check` starts a small Claude Code call in your runner image and
-checks the GitHub token's access to `acme/widget`.
+`fctl auth check` makes a small model call from your runner image and checks
+the GitHub token's access to `acme/widget`.
 
 ## 6. Validate
 

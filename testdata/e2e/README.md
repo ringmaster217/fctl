@@ -3,8 +3,10 @@
 `make e2e` covers GitHub issues as a backlog (`TestBacklogEndToEnd`) and is the
 exit condition of M1 (`TestEndToEnd`), M2
 (`TestBlueprintEndToEnd`), M3 (`TestBenchEndToEnd`) and, with the another-team
-session in `docs/acceptance/`, M4 (`TestNetworkEndToEnd`, `TestReleaseEndToEnd`). It builds fctl and drives it the way a person
-would, against a real GitHub repository, Claude Code and the local Docker
+session in `docs/acceptance/`, M4 (`TestNetworkEndToEnd`, `TestReleaseEndToEnd`). It also covers
+Copilot CLI, alone and beside Claude Code (`TestCopilotEndToEnd`,
+`TestMixedHarnessEndToEnd`). It builds fctl and drives it the way a person
+would, against a real GitHub repository, the harnesses and the local Docker
 daemon. It never runs as part of `make test`; `make test` only checks the
 factories below.
 
@@ -16,6 +18,8 @@ factories below.
 | `bench/` | `fctl init`'s factory, unedited, plus the `stats-bench` suite (`scopeMode: task`; configurations `default`, the foreman on `fctl init`'s model, and `haiku`, the foreman on the current Haiku model; three tasks pinned to the target's first commit: fix `mean`, add `median`, and a question about the failing test) and one scorer, `focus`, that targets the foreman. `TestE2EBenchFactory` (in `make test`) checks that it passes `fctl validate --strict`, that its `fctl init` files are unedited, and the pins and models. |
 | `network/` | `fctl init`'s factory with `networkPolicy: {allowedHosts: [registry.npmjs.org]}` on the foreman, a registry request in `setupCommands` (`npm view is-number@7.0.0 version`, since the target has no dependencies or lockfile for `npm ci`), and a blueprint whose `implement` stage has a script gate that runs `curl https://example.com` and routes on its exit code: `0` to a `reached` script stage (a policy failure), anything else to `end`. `TestE2ENetworkFactory` (in `make test`) checks that it passes `fctl validate --strict` and differs from `fctl init`'s files only by those additions. |
 | `backlog/` | `fctl init`'s factory plus `x-fctl.backlog.label` and a one-stage blueprint whose gate always opens. The test gives each pass its own label. `TestE2EBacklogFactory` (in `make test`) checks that it passes `fctl validate --strict` and differs from `fctl init`'s files only by those additions. |
+| `copilot/` | `fctl init`'s factory with only the harness set to `copilot` and its model to `claude-sonnet-5.5`. `TestE2ECopilotFactory` (in `make test`) fails on any other difference. |
+| `mixed/` | `fctl init`'s factory plus a `builder` worker on Copilot CLI and a blueprint: `builder` implements, the Claude Code foreman reviews. `TestE2EMixedFactory` (in `make test`) checks it. |
 | `target/` | the target repository's contents: a small Node.js project whose `mean` divides by the wrong count, so one test fails, and a CI workflow that runs `npm test` |
 | `create-target.sh` | creates the target repository from `target/` with the `gh` CLI |
 
@@ -42,7 +46,9 @@ factories below.
    the pull request's CI, because fine-grained tokens cannot read the Checks
    API. (A token that can read check runs is used for them directly.)
 
-3. Create a Claude Code token with `claude setup-token`.
+3. Create a Claude Code token with `claude setup-token`, and a Copilot token:
+   a fine-grained token with only the **Copilot Requests** account permission,
+   on an account with a Copilot seat. It must not be the GitHub token above.
 
 4. Make sure `git config user.name` and `user.email` are set: runs commit as
    you.
@@ -50,10 +56,19 @@ factories below.
 ## Running
 
 ```sh
-FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_GITHUB_TOKEN=github_pat_... make e2e
+FCTL_E2E_CLAUDE_TOKEN=sk-ant-oat01-... FCTL_E2E_COPILOT_TOKEN=github_pat_... \
+  FCTL_E2E_GITHUB_TOKEN=github_pat_... make e2e
 ```
 
-`CLAUDE_CODE_OAUTH_TOKEN` and `GH_TOKEN` or `GITHUB_TOKEN` work too.
+With only a Copilot seat, run `TestCopilotEndToEnd` alone:
+
+```sh
+FCTL_E2E_COPILOT_TOKEN=github_pat_... FCTL_E2E_GITHUB_TOKEN=github_pat_... \
+  go test -tags e2e -count=1 -timeout 60m -v -run TestCopilotEndToEnd ./internal/e2e
+```
+
+`CLAUDE_CODE_OAUTH_TOKEN`, `COPILOT_GITHUB_TOKEN`, and `GH_TOKEN` or
+`GITHUB_TOKEN` work too.
 `FCTL_E2E_CI_TIMEOUT` (default `15m`) bounds the wait for the pull request's
 checks. The runs use the model `fctl init` writes (`claude-sonnet-5-5`).
 `FCTL_E2E_MODEL` overrides it in the test's temporary copy of the factory
@@ -69,9 +84,9 @@ Markdown files skips it, and one from a fork is skipped because GitHub gives
 forks no secrets. There is no schedule. Each pass costs what the
 estimate at the end of this page says, so a pull request that gets new commits
 starts a new pass for each; GitHub keeps one waiting pass per group and replaces an older waiting
-one, but never stops a pass that has started. It reads two repository secrets,
-`FCTL_E2E_CLAUDE_TOKEN` and `FCTL_E2E_GITHUB_TOKEN`, with the same contents and
-permissions as above, and commits as `github-actions[bot]`. Only one pass runs
+one, but never stops a pass that has started. It reads three repository secrets,
+`FCTL_E2E_CLAUDE_TOKEN`, `FCTL_E2E_COPILOT_TOKEN` and
+`FCTL_E2E_GITHUB_TOKEN`, with the same contents and permissions as above, and commits as `github-actions[bot]`. Only one pass runs
 at a time, and a pass is never cancelled partway through, because cleanup on
 the target repository happens at the end.
 
@@ -141,6 +156,13 @@ The test uses a fresh state directory and gives fctl the tokens only through
    that the new task pins the same commit and the factory still validates;
 6. scans the state directory for either token and checks that no container
    or volume of a trial or a judge is left.
+
+`TestCopilotEndToEnd`, with no Claude Code token, and
+`TestMixedHarnessEndToEnd` each sign in, run "Fix the failing test" in the
+default mode with `--keep-sandbox`, check that the draft pull request is open
+and its checks pass, scan the state directory and the run's volumes for every
+token, and remove the pull request, branch and volumes. The mixed pass also
+checks that both blueprint stages ran on their workers.
 
 `TestBacklogEndToEnd`, in its own state directory, needs Issues enabled on the
 target repository. It:

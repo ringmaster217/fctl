@@ -59,6 +59,12 @@ Each harness adapter declares its own list.
 | Harness | Platform hosts |
 | --- | --- |
 | `claude-code` | `api.anthropic.com` |
+| `copilot` | `api.github.com`, `api.githubcopilot.com`, `api.individual.githubcopilot.com`, `api.business.githubcopilot.com`, `api.enterprise.githubcopilot.com` |
+
+Copilot CLI signs in through `api.github.com` and calls the model on the host
+of the account's plan. `api.github.com` accepts uploads from anyone holding a
+token, so a Copilot worker's policy is weaker than a Claude Code worker's
+([security.md](security.md#known-limits)).
 
 Denying a platform host is an error (`network.platform-host-denied`), because
 the agent could not run at all. [sandbox.md](sandbox.md#platform-hosts)
@@ -159,7 +165,7 @@ the runner's image ([sandbox.md](sandbox.md#system-packages)).
 
 Proxy support in common tools, checked in fctl's e2e runner image
 ([sandbox.md](sandbox.md#egress-under-a-network-policy)): curl, git over
-HTTPS, npm, pip, Go, Python's `urllib`, GNU wget and Claude Code use the
+HTTPS, npm, pip, Go, Python's `urllib`, GNU wget, Claude Code and Copilot CLI use the
 proxy; Node's built-in `fetch` uses it because fctl sets
 `NODE_USE_ENV_PROXY=1`. BusyBox `wget` does not support HTTPS proxies and
 cannot connect under a policy.

@@ -42,6 +42,7 @@ type env struct {
 	factory  string
 	repo     string // owner/name
 	claude   string // Claude Code token
+	copilot  string // Copilot token; only the tests that use Copilot set it
 	github   string // GitHub token
 	childEnv []string
 	runs     []string // run IDs, for the leftover check
@@ -70,16 +71,34 @@ func setup(t *testing.T) *env {
 // generated for it, and any other factory has its repository rewritten.
 func setupWith(t *testing.T, src string) *env {
 	t.Helper()
-	e := &env{
-		repo:   firstEnv("FCTL_E2E_REPO"),
-		claude: firstEnv("FCTL_E2E_CLAUDE_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"),
-		github: firstEnv("FCTL_E2E_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"),
-		state:  t.TempDir(),
-	}
+	e := newEnv(t)
+	e.claude = claudeToken()
 	if e.claude == "" || e.github == "" {
 		t.Fatal("make e2e needs a Claude Code setup-token (FCTL_E2E_CLAUDE_TOKEN or CLAUDE_CODE_OAUTH_TOKEN) " +
 			"and a GitHub token for the target repository (FCTL_E2E_GITHUB_TOKEN, GH_TOKEN or GITHUB_TOKEN); see testdata/e2e/README.md")
 	}
+	e.build(t)
+	e.factory = e.copyFactory(t, src)
+	return e
+}
+
+func claudeToken() string { return firstEnv("FCTL_E2E_CLAUDE_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN") }
+
+func copilotToken() string { return firstEnv("FCTL_E2E_COPILOT_TOKEN", "COPILOT_GITHUB_TOKEN") }
+
+// newEnv is a run's setup without any harness token.
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	return &env{
+		repo:   firstEnv("FCTL_E2E_REPO"),
+		github: firstEnv("FCTL_E2E_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"),
+		state:  t.TempDir(),
+	}
+}
+
+// build builds the binary under test and its environment.
+func (e *env) build(t *testing.T) {
+	t.Helper()
 	if _, err := exec.LookPath("docker"); err != nil {
 		t.Fatal("make e2e needs the docker CLI and a running Docker daemon")
 	}
@@ -95,7 +114,7 @@ func setupWith(t *testing.T, src string) *env {
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
 		switch {
-		case k == "CLAUDE_CODE_OAUTH_TOKEN", k == "GH_TOKEN", k == "GITHUB_TOKEN", k == "FCTL_STATE_DIR",
+		case k == "CLAUDE_CODE_OAUTH_TOKEN", k == "COPILOT_GITHUB_TOKEN", k == "GH_TOKEN", k == "GITHUB_TOKEN", k == "FCTL_STATE_DIR",
 			strings.HasPrefix(k, "FCTL_SECRET_"), strings.HasPrefix(k, "FCTL_E2E_"):
 			continue
 		}
@@ -109,8 +128,6 @@ func setupWith(t *testing.T, src string) *env {
 	if e.repo == "" {
 		e.repo = defaultRepo
 	}
-	e.factory = e.copyFactory(t, src)
-	return e
 }
 
 // copyFactory copies the factory at src to a temporary directory for this
@@ -133,7 +150,9 @@ func (e *env) copyFactory(t *testing.T, src string) string {
 		copyDir(t, src, dir)
 		setRepo(t, dir, e.repo)
 	}
-	if m := firstEnv("FCTL_E2E_MODEL"); m != "" {
+	// FCTL_E2E_MODEL names a Claude Code model, so a Copilot factory keeps
+	// its own.
+	if m := firstEnv("FCTL_E2E_MODEL"); m != "" && src != copilotDir {
 		setModel(t, dir, m)
 	}
 	addCanary(t, dir)
@@ -425,12 +444,19 @@ func TestEndToEnd(t *testing.T) {
 	t.Run("leftovers", func(t *testing.T) { e.checkLeftovers(t, keptRun) })
 }
 
-// login signs in the way a person would, then checks the factory and the
-// preflight.
+// login signs in the way a person would, with each token the test has, then
+// checks the factory and the preflight.
 func (e *env) login(t *testing.T) {
 	t.Helper()
-	if out, code := e.fctl(t, e.claude+"\n", "auth", "login"); code != 0 {
-		t.Fatalf("auth login: exit %d\n%s", code, out)
+	if e.claude != "" {
+		if out, code := e.fctl(t, e.claude+"\n", "auth", "login"); code != 0 {
+			t.Fatalf("auth login: exit %d\n%s", code, out)
+		}
+	}
+	if e.copilot != "" {
+		if out, code := e.fctl(t, e.copilot+"\n", "auth", "login", "--harness", "copilot"); code != 0 {
+			t.Fatalf("auth login --harness copilot: exit %d\n%s", code, out)
+		}
 	}
 	if out, code := e.fctl(t, e.github+"\n", "auth", "github"); code != 0 {
 		t.Fatalf("auth github: exit %d\n%s", code, out)
@@ -444,7 +470,7 @@ func (e *env) login(t *testing.T) {
 }
 
 func (e *env) needles() map[string][]byte {
-	return canaries(map[string]string{"Claude Code token": e.claude, "GitHub token": e.github, "worker secret": e.canary})
+	return canaries(map[string]string{"Claude Code token": e.claude, "Copilot token": e.copilot, "GitHub token": e.github, "worker secret": e.canary})
 }
 
 // scanState checks every file in the state directory, except the secrets

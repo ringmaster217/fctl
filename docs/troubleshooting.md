@@ -34,10 +34,10 @@ checks, in order:
 | Helper image | fctl's git helper image is present, or can be pulled. |
 | Volumes and containers | Creates a volume and runs a container on it. |
 | Disk space | Free space where Docker keeps volumes. A warning under 10 GiB, a failure under 2 GiB. |
-| Claude Code tools | Whether the pinned Claude Code binary is installed yet. The first run downloads it. |
+| Claude Code tools, Copilot CLI tools | For each harness the factory's workers use, whether its pinned build is installed yet. The first run downloads it. |
 | Egress image | Whether `FCTL_EGRESS_IMAGE` is set and present. A failure only when the factory has a network policy. |
 | Git identity | Your git `user.name` and `user.email`, which runs commit as. |
-| Tokens | Inside a factory, the same preflight as `fctl auth check`: one small Claude Code call, the GitHub token's access to each of the foreman's repositories, and the worker's secrets. Outside a factory, only whether the tokens are there. |
+| Tokens | Inside a factory, the same preflight as `fctl auth check`: one small model call per harness the workers use, the GitHub token's access to each of the foreman's repositories, and the worker's secrets. Outside a factory, only whether the tokens are there. |
 | Factory | `fctl validate`. |
 
 Each check prints `ok`, `warn`, `fail` or `skip`. A failure or warning has
@@ -93,18 +93,27 @@ includes the egress proxy of a network policy.
 
 ### `auth`
 
-Claude Code could not sign in with the setup-token.
+The agent's harness could not sign in. The run's hint names the harness.
 
-- The token may be expired or revoked. Run `claude setup-token`, then
-  `fctl auth login`.
+- The token may be expired or revoked. For Claude Code, run
+  `claude setup-token`, then `fctl auth login`.
+- For Copilot CLI, run `fctl auth login --harness copilot` with a
+  fine-grained token that has the Copilot Requests permission
+  ([auth.md](auth.md#the-copilot-token)). A classic token does not work, and
+  an organization can disallow Copilot CLI or fine-grained tokens.
+- A missing Claude Code token in a Copilot factory usually means a worker or
+  benchmark configuration says `model:`, which means Claude Code. Write
+  `harness: {model: ...}` instead
+  ([harnesses.md](harnesses.md#choosing-a-harness)).
 - A worker with `harness.auth` uses its own token. Check that secret with
   `fctl secrets list`.
 - Then `fctl runs resume <id>`.
 
 ### `rate-limited`
 
-The Claude seat behind the token hit its usage limit. Wait for the limit to
-reset, then `fctl runs resume <id>`. The run continues where it stopped.
+The seat behind the token hit its usage limit (for Copilot, its usage or
+credit limit). Wait for the limit to reset, then `fctl runs resume <id>`. The
+run continues where it stopped.
 
 ### `timeout`
 
@@ -123,6 +132,11 @@ failure, or exited without a result.
 - If the task was unclear, start a new run with a clearer task.
 - If the failure was temporary, `fctl runs resume <id>` tries the stage
   again.
+
+With Copilot CLI, a model the account does not have or its policy does not
+allow fails this way. Copilot model IDs differ from Claude Code's
+(`claude-sonnet-5.5`, not `claude-sonnet-5-5`), and preflight and model calls
+use `claude-haiku-5.5` unless the factory names another model.
 
 ### `commit-failed`
 

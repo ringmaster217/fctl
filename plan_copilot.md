@@ -142,7 +142,7 @@ rank configurations by a missing cost.
 **Done when** `fctl bench report` golden tests cover a Claude and Copilot
 comparison.
 
-### T7: Docs, CI and end to end
+### T7: Docs, CI and end to end (done except the live draft-PR runs)
 
 - Update `README.md`, `plan.md`, `CHANGELOG.md` and the `docs/` pages for auth,
   harnesses, network, sandbox, security, dependencies, authoring and

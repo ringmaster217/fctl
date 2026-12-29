@@ -1,10 +1,10 @@
 name: Harness conformance
 
-# The harnesstest suite against the real Claude Code adapter
+# The harnesstest suite against the real Claude Code and Copilot CLI adapters
 # (docs/harnesses.md): live sessions in Docker, signed in with the e2e
-# setup-token, with the platform-only scenario behind an egress proxy built
-# from images/egress. It costs a dozen short sessions, so it runs nightly and
-# on demand; the fake adapter runs the same suite in every CI run.
+# tokens, with the platform-only scenario behind an egress proxy built from
+# images/egress. It costs a dozen short sessions per harness, so it runs
+# nightly and on demand; the fake adapter runs the same suite in every CI run.
 on:
   schedule:
     - cron: "17 6 * * *"
@@ -32,3 +32,21 @@ jobs:
         run: go test -tags live,docker -timeout 50m -v -run 'TestLiveConformance' ./pkg/harness/claudecode
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.FCTL_E2E_CLAUDE_TOKEN }}
+
+  copilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COPILOT_GITHUB_TOKEN: ${{ secrets.FCTL_E2E_COPILOT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # The live tests skip without a token, which would pass the job.
+      - name: Check for the token
+        run: test -n "$COPILOT_GITHUB_TOKEN" || { echo "set the FCTL_E2E_COPILOT_TOKEN secret"; exit 1; }
+      - name: Build the egress image
+        run: echo "FCTL_EGRESS_IMAGE=$(make -s egress-image)" >> "$GITHUB_ENV"
+      - name: Conformance suite and model calls
+        run: go test -tags live,docker -timeout 50m -v -run 'TestLive' ./pkg/harness/copilot ./pkg/llm/copilot
