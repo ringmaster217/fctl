@@ -125,7 +125,7 @@ type Deliverer struct {
 }
 
 // DefaultOutDir is local's output directory when --out is not given.
-func DefaultOutDir(runID string) string { return "fctl-" + events.ShortID(runID) }
+func DefaultOutDir(runID string) string { return "fctl-" + events.NameID(runID) }
 
 // Deliver delivers req and returns the delivery record. On error the record
 // is still filled in as far as delivery got (Outcome failed, with any
@@ -235,7 +235,7 @@ func (d *Deliverer) local(req Request, del store.Delivery) (store.Delivery, erro
 		}
 		branch := workBranch(req, c)
 		if branch == "" {
-			branch = "fctl/" + events.ShortID(req.RunID)
+			branch = "fctl/" + events.NameID(req.RunID)
 		}
 		prefix := ""
 		if len(cs) > 1 {

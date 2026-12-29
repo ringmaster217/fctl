@@ -324,11 +324,11 @@ func TestRedactionAudit(t *testing.T) {
 		if code, out := fctl("", "--output", format, "run", task); code != 0 {
 			t.Fatalf("run (%s): exit %d\n%s\n%s", format, code, out, outputs[len(outputs)-1])
 		}
-		// A run ID starts with its second, and the branch name with the run
-		// ID. Runs of one task in the same second can get the same branch,
-		// and the oldest run, used below, could be any of them.
-		time.Sleep(time.Second)
 	}
+	// One of those two, for the steps below that need a run. Taken now: run
+	// IDs from one second sort at random, so a later, failed run could sort
+	// among them.
+	blueprint := listRuns(t, state)[0].ID
 	cov.Cover(leaktest.ChanAgentMessage, leaktest.ChanToolInput, leaktest.ChanToolOutput, leaktest.ChanTranscript, leaktest.ChanResultJSON,
 		leaktest.ChanPR, leaktest.ChanSetupOutput, leaktest.ChanScriptOutput, leaktest.ChanGatePrompt, leaktest.ChanGateAnswer,
 		leaktest.ChanRouterReason, leaktest.ChanJudgeReason, leaktest.ChanTask, leaktest.ChanPrompt, leaktest.ChanProxyLog,
@@ -371,14 +371,9 @@ func TestRedactionAudit(t *testing.T) {
 	cov.Cover(leaktest.ChanIssueComment)
 
 	// What people read afterwards.
-	st, err := sqlite.Open(context.Background(), state)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runs, err := st.ListRuns(context.Background(), store.ListOptions{All: true})
-	_ = st.Close()
-	if err != nil || len(runs) < 10 {
-		t.Fatalf("runs %d: %v", len(runs), err)
+	runs := listRuns(t, state)
+	if len(runs) < 10 {
+		t.Fatalf("runs %d", len(runs))
 	}
 	for _, r := range runs {
 		for _, format := range []string{"text", "json"} {
@@ -388,7 +383,6 @@ func TestRedactionAudit(t *testing.T) {
 		}
 		fctl("", "runs", "logs", r.ID, "--raw")
 	}
-	blueprint := runs[len(runs)-1].ID
 	for _, format := range []string{"text", "json"} {
 		fctl("", "--output", format, "score", blueprint, "--scorer", "Quality")
 	}
@@ -428,6 +422,20 @@ func TestRedactionAudit(t *testing.T) {
 		t.Errorf("the blueprint run asked %d gates and opened %d PRs", len(gates.got), len(fg.Created))
 	}
 	cov.Check(t)
+}
+
+func listRuns(t *testing.T, state string) []*store.Run {
+	t.Helper()
+	st, err := sqlite.Open(context.Background(), state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	runs, err := st.ListRuns(context.Background(), store.ListOptions{All: true})
+	if err != nil || len(runs) == 0 {
+		t.Fatalf("runs %d: %v", len(runs), err)
+	}
+	return runs
 }
 
 // scanState scans the state directory, leaving out the secrets file, the

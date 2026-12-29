@@ -13,11 +13,14 @@ import (
 // seconds since idEpoch (enough until 2060), then 10 random characters (50
 // bits). They sort by start time as plain strings. The first ShortIDLen
 // characters (the second the run started plus one random character) are the
-// display form.
+// display form. Two runs started in the same second share it 1 time in 32, so
+// names that must differ between runs take NameIDLen characters instead (1
+// time in about a million).
 const (
 	runIDLen   = 16
 	timeChars  = 6
 	ShortIDLen = 7
+	NameIDLen  = 10
 	alphabet   = "0123456789abcdefghjkmnpqrstvwxyz"
 )
 
@@ -46,12 +49,11 @@ func NewRunID(t time.Time) string {
 }
 
 // ShortID returns the display prefix of id.
-func ShortID(id string) string {
-	if len(id) <= ShortIDLen {
-		return id
-	}
-	return id[:ShortIDLen]
-}
+func ShortID(id string) string { return id[:min(len(id), ShortIDLen)] }
+
+// NameID returns the prefix of id that goes into the names of what a run
+// leaves behind: its work branch and local delivery's directory.
+func NameID(id string) string { return id[:min(len(id), NameIDLen)] }
 
 // ValidRunID reports whether s has the shape NewRunID produces.
 func ValidRunID(s string) bool {

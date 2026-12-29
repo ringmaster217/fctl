@@ -245,10 +245,10 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 			return nil, err
 		}
 	}
-	short := events.ShortID(r.rec.ID)
+	nameID := events.NameID(r.rec.ID)
 	p.repos = workspace.Layout(repos)
 	for i := range p.repos {
-		p.repos[i].WorkBranch = workspace.BranchName(short, req.Task)
+		p.repos[i].WorkBranch = workspace.BranchName(nameID, req.Task)
 		if e.RepoURL != nil {
 			p.repos[i].URL = e.RepoURL(p.repos[i].Owner, p.repos[i].Name)
 		}

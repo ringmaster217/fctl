@@ -64,7 +64,7 @@ characters, and every `fctl runs` command accepts any unique prefix.
 | Phase | What happens |
 | --- | --- |
 | preflight | validates the factory, then checks the harness token with one tiny model call, the GitHub token's access to each repository (and push access when the mode pushes), a value for each secret the worker lists, and your git identity. Nothing else starts until all of these pass. |
-| clone | clones the worker's repositories into `/workspace` with the GitHub token, in a container from fctl's pinned git helper image, then checks out a work branch named `fctl/<short id>-<task slug>` |
+| clone | clones the worker's repositories into `/workspace` with the GitHub token, in a container from fctl's pinned git helper image, then checks out a work branch named `fctl/<id>-<task slug>`, where `<id>` is the first 10 characters of the run ID |
 | setup | starts the agent container from the runner's image, checks the image (see [sandbox.md](sandbox.md#what-a-runner-image-must-contain)), and runs the runner's `setupCommands` in order. Their output is stored as `setup.log`. |
 | agent | runs the worker's harness (Claude Code or Copilot CLI) headless on the task with the worker's prompt, skills and MCP servers, until it finishes, hits a limit or times out |
 | commit | commits anything the agent left uncommitted, as you (your `git config user.name` and `user.email`), and bundles each repository's new commits |
@@ -119,7 +119,7 @@ where each copy is; an issue comment includes it, collapsed
 | Mode | Result |
 | --- | --- |
 | `report` | stores the summary and prints it. Code changes are not delivered; their bundle is kept with the run, and a note says so. |
-| `local` | writes `final.bundle` and `changes.patch` to `--out` (default `./fctl-<short id>/`, which must be empty or absent) and prints the commands to fetch the commits as a branch or apply them with `git am` |
+| `local` | writes `final.bundle` and `changes.patch` to `--out` (default `./fctl-<id>/`, with the same `<id>` as the branch name; it must be empty or absent) and prints the commands to fetch the commits as a branch or apply them with `git am` |
 | `draft-pr` | pushes the work branch and opens a draft pull request against the branch the run started from |
 | `pr` | the same, as a ready-for-review pull request |
 | `update-pr` | clones the branch of the open pull request named with `--pr` and pushes the new commits to it (fast-forward only) |

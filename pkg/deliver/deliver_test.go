@@ -178,7 +178,7 @@ func TestLocalDefaultDirAndSeveralRepos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if filepath.Base(d.PatchDir) != "fctl-0abcdef" {
+	if filepath.Base(d.PatchDir) != "fctl-0abcdefghj" {
 		t.Fatalf("dir %s", d.PatchDir)
 	}
 	ents, _ := os.ReadDir(d.PatchDir)
