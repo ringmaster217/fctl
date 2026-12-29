@@ -159,18 +159,18 @@ func (c *Client) once(ctx context.Context, req llm.Request) (llm.Response, error
 	return Parse(out.Bytes(), c.usage(ctx), code, stderr.String(), req.Schema != nil)
 }
 
-// usage is the last call's: each call is its own session. Zero when the call
-// wrote none.
+// usage is the last call's: each call is its own session. A call that wrote
+// none has an unknown cost.
 func (c *Client) usage(ctx context.Context) events.Usage {
 	var out bytes.Buffer
 	code, err := c.sb.Exec(ctx, sandbox.ExecRequest{Cmd: []string{"cat", usageFile},
 		Streams: sandbox.Streams{Stdout: &out, Stderr: io.Discard}})
 	if err != nil || code != 0 {
-		return events.Usage{}
+		return events.Usage{CostUnknown: true}
 	}
 	u, err := hcp.ParseUsage(out.Bytes())
 	if err != nil {
-		return events.Usage{}
+		return events.Usage{CostUnknown: true}
 	}
 	return u
 }

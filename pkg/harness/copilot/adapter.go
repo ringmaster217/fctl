@@ -273,6 +273,11 @@ func (a *Adapter) Start(ctx context.Context, sb sandbox.Sandbox, req harness.Ses
 		}
 		close(s.ch)
 		s.res, s.err = classify(ctx, p, ex.code, ex.err, perr, stderr.String())
+		if !ok {
+			// A session that was cancelled or timed out reports nothing, which
+			// is not the same as costing nothing.
+			usage.CostUnknown = true
+		}
 		s.res.Usage = usage
 	}()
 	return s, nil

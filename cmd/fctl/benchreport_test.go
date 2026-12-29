@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,8 @@ import (
 )
 
 // seedTrial is one stored trial: its status, correctness score (-1: none),
-// Care score (-1: none), and its run's cost, duration and tokens.
+// Care score (-1: none), and its run's cost (-1: none reported), duration
+// and tokens.
 type seedTrial struct {
 	config, task string
 	n            int
@@ -36,9 +38,12 @@ func seedBench(t *testing.T, st store.Store, id, hash, commit string, dirty bool
 	t.Helper()
 	ctx := context.Background()
 	b := &store.BenchRun{ID: id, Suite: "trio", SuiteName: "Trio", Factory: "trio", FactoryDir: "/src/trio", FactoryCommit: commit, FactoryDirty: dirty, FactoryHash: hash,
-		Configurations: []string{"sonnet", "opus"}, Tasks: []string{"alpha", "beta"}, Deliver: "report", Status: store.BenchFinished, StartedAt: at, EndedAt: at.Add(20 * time.Minute)}
+		Tasks: []string{"alpha", "beta"}, Deliver: "report", Status: store.BenchFinished, StartedAt: at, EndedAt: at.Add(20 * time.Minute)}
 	for _, tr := range trials {
 		b.Trials = max(b.Trials, tr.n)
+		if !slices.Contains(b.Configurations, tr.config) {
+			b.Configurations = append(b.Configurations, tr.config)
+		}
 	}
 	if err := st.CreateBenchRun(ctx, b); err != nil {
 		t.Fatal(err)
@@ -49,7 +54,7 @@ func seedBench(t *testing.T, st store.Store, id, hash, commit string, dirty bool
 			runSeq++
 			rid := fmt.Sprintf("0r%02d000000000000", runSeq)
 			r := &store.Run{ID: rid, Factory: "trio", Task: "Do " + tr.task + ".", Status: store.StatusSucceeded, StartedAt: at, EndedAt: at.Add(time.Duration(tr.secs) * time.Second),
-				Usage: events.Usage{InputTokens: tr.tokens, CostUSD: tr.cost}, Bench: &store.BenchRef{BenchID: id, Suite: "trio", Configuration: tr.config, Task: tr.task, Trial: tr.n},
+				Usage: events.Usage{InputTokens: tr.tokens, CostUSD: max(0, tr.cost), CostUnknown: tr.cost < 0}, Bench: &store.BenchRef{BenchID: id, Suite: "trio", Configuration: tr.config, Task: tr.task, Trial: tr.n},
 				Bases: []store.Base{{Repo: "acme/widget", Dir: "widget", Branch: "main", SHA: benchPin}}}
 			if tr.unpinned {
 				r.Bases = append(r.Bases, store.Base{Repo: "acme/docs", Dir: "docs", Branch: "main", SHA: benchPin, Unpinned: true})
@@ -165,6 +170,47 @@ func TestBenchReportGolden(t *testing.T) {
 				golden.Assert(t, filepath.Join("testdata", "bench", "report-"+c.name+ext), []byte(out))
 			})
 		}
+	}
+}
+
+// TestBenchReportHarnesses compares a Claude Code and a Copilot CLI
+// configuration, where one Copilot run reported no cost: its cost shows as
+// unknown, not as a sum that leaves that run out.
+func TestBenchReportHarnesses(t *testing.T) {
+	old := displayLoc
+	displayLoc = time.UTC
+	t.Cleanup(func() { displayLoc = old })
+	runSeq = 0
+	state := t.TempDir()
+	st, err := sqlite.Open(context.Background(), state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedBench(t, st, "0c01000000000000", "hash-a", "0123456789abcdef", false, time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC), []seedTrial{
+		{"claude", "alpha", 1, store.TrialPassed, 1, 1, 0.40, 60, 10_000, false},
+		{"copilot", "alpha", 1, store.TrialPassed, 1, 1, 0.12, 70, 11_000, false},
+		{"claude", "beta", 1, store.TrialFailed, 0.5, 0, 0.30, 120, 20_000, false},
+		{"copilot", "beta", 1, store.TrialPassed, 1, 1, -1, 100, 25_000, false},
+	})
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{"text", "markdown", "json", "list"} {
+		args := []string{"--state-dir", state, "--factory", t.TempDir(), "bench", "report", "trio"}
+		ext := ".txt"
+		switch format {
+		case "markdown":
+			args, ext = append(args, "--format", "markdown"), ".md"
+		case "json":
+			args, ext = append([]string{"--output", "json"}, args...), ".json"
+		case "list":
+			args, ext = []string{"--state-dir", state, "bench", "list", "trio"}, "-list.txt"
+		}
+		code, out, errs := runIn(t, "", args...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d: %s", format, code, errs)
+		}
+		golden.Assert(t, filepath.Join("testdata", "bench", "report-harnesses"+ext), []byte(out))
 	}
 }
 

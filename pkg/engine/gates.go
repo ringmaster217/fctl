@@ -69,7 +69,7 @@ func (r *run) addModelUsage(u events.Usage) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.usageDone = r.usageDone.Add(u)
-	if u.Total() > 0 || u.CostUSD > 0 {
+	if !u.IsZero() {
 		r.rec.Usage = r.usageDone
 	}
 }

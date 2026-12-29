@@ -108,6 +108,9 @@ type Usage struct {
 	CacheReadTokens  int64   `json:"cacheReadTokens"`
 	CacheWriteTokens int64   `json:"cacheWriteTokens"`
 	CostUSD          float64 `json:"costUsd"`
+	// CostUnknown is set when a call or session here reported no cost in USD:
+	// CostUSD is then at most part of it, and is not shown.
+	CostUnknown bool `json:"costUnknown,omitempty"`
 }
 
 // Total returns all tokens counted.
@@ -123,7 +126,20 @@ func (u Usage) Add(v Usage) Usage {
 		CacheReadTokens:  u.CacheReadTokens + v.CacheReadTokens,
 		CacheWriteTokens: u.CacheWriteTokens + v.CacheWriteTokens,
 		CostUSD:          u.CostUSD + v.CostUSD,
+		CostUnknown:      u.CostUnknown || v.CostUnknown,
 	}
+}
+
+// IsZero reports that u records nothing: no tokens, no cost and no cost
+// that went unreported.
+func (u Usage) IsZero() bool { return u.Total() == 0 && u.CostUSD == 0 && !u.CostUnknown }
+
+// CostText is the cost in USD with that many decimals, or "unknown".
+func (u Usage) CostText(decimals int) string {
+	if u.CostUnknown {
+		return "unknown"
+	}
+	return fmt.Sprintf("$%.*f", decimals, u.CostUSD)
 }
 
 // RunStartedData is the payload of RunStarted.

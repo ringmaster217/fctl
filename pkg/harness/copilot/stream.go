@@ -162,6 +162,9 @@ const usdPerCredit = 0.01
 // them and as session.shutdown keeps them in the session's events.jsonl.
 type accounting struct {
 	TotalNanoAIU float64 `json:"totalNanoAiu"`
+	// Status is "complete" when every call reported its credits, else
+	// "partial" or "unavailable". A session with no calls has none.
+	Status       string `json:"aiCreditsStatus"`
 	ModelMetrics map[string]struct {
 		Usage struct {
 			InputTokens      int64 `json:"inputTokens"` // includes the cache's
@@ -182,6 +185,7 @@ func (a accounting) usage() events.Usage {
 		})
 	}
 	u.CostUSD = a.TotalNanoAIU / 1e9 * usdPerCredit
+	u.CostUnknown = a.Status != "complete" && (len(a.ModelMetrics) > 0 || a.TotalNanoAIU > 0)
 	return u
 }
 
@@ -194,6 +198,7 @@ func since(total, base events.Usage) events.Usage {
 		CacheReadTokens:  max(0, total.CacheReadTokens-base.CacheReadTokens),
 		CacheWriteTokens: max(0, total.CacheWriteTokens-base.CacheWriteTokens),
 		CostUSD:          max(0, total.CostUSD-base.CostUSD),
+		CostUnknown:      total.CostUnknown,
 	}
 }
 

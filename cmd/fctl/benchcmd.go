@@ -187,7 +187,11 @@ func benchAdd(cmd *cobra.Command, gf *globalFlags, af benchAddFlags, suite strin
 	}
 	_, _ = fmt.Fprintf(out, "wrote %s and added %s to %s\n", res.TaskPath, res.Slug, res.SuitePath)
 	if res.Drafted {
-		_, _ = fmt.Fprintf(out, "the success criteria are a draft from the foreman's model ($%.4f): review them before committing\n", res.Usage.CostUSD)
+		cost := res.Usage.CostText(4)
+		if res.Usage.CostUnknown {
+			cost = "cost unknown"
+		}
+		_, _ = fmt.Fprintf(out, "the success criteria are a draft from the foreman's model (%s): review them before committing\n", cost)
 	}
 	return nil
 }

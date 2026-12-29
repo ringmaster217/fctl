@@ -133,7 +133,7 @@ and `auth status`, and a missing token names the command that fixes it.
 **Done when** preflight, a router decision and a judge score work with no Claude
 token present.
 
-### T6: Usage and cost
+### T6: Usage and cost (done)
 
 Map whatever T1 found into `events.Usage`. If cost in USD is not reported, show
 it as unknown, not as `$0.00`, in run summaries and benchmark reports, and do not

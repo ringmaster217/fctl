@@ -149,6 +149,12 @@ whether it had uncommitted changes) and any unpinned repositories, and warns
 when combined bench runs used different factories. `--output json` prints
 every figure.
 
+A cost is `unknown` (`null` in JSON) when any run or judge it covers reported
+none, such as a Copilot CLI session that was cancelled. fctl never shows a
+partial sum, so do not compare configurations by a cost it does not have; the
+report warns. Copilot CLI's cost is its AI credits at USD 0.01 each
+([harnesses.md](harnesses.md)).
+
 `fctl bench list [<suite>]` lists bench runs, newest first, with their status,
 duration, configurations, trials ended out of planned, passed and errored
 trials, and total cost.

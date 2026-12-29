@@ -433,13 +433,13 @@ type benchView struct {
 	total int
 
 	mu     sync.Mutex
-	stage  map[string]string  // by run ID
-	usage  map[string]float64 // run cost by run ID
+	stage  map[string]string       // by run ID
+	usage  map[string]events.Usage // run cost by run ID
 	closed bool
 }
 
 func newBenchView(w io.Writer, p *bench.Plan, bus *events.Bus) *benchView {
-	v := &benchView{w: w, p: p, done: make(chan struct{}), stage: map[string]string{}, usage: map[string]float64{}}
+	v := &benchView{w: w, p: p, done: make(chan struct{}), stage: map[string]string{}, usage: map[string]events.Usage{}}
 	v.sub = bus.Subscribe(events.SubscribeOptions{Buffer: 1024, Lossy: true})
 	go func() {
 		defer close(v.done)
@@ -449,9 +449,9 @@ func newBenchView(w io.Writer, p *bench.Plan, bus *events.Bus) *benchView {
 			case events.StageStartedData:
 				v.stage[ev.RunID] = d.Stage
 			case events.UsageData:
-				v.usage[ev.RunID] = d.Usage.CostUSD
+				v.usage[ev.RunID] = d.Usage
 			case events.RunFinishedData:
-				v.usage[ev.RunID] = d.Usage.CostUSD
+				v.usage[ev.RunID] = d.Usage
 			}
 			v.mu.Unlock()
 		}
@@ -484,27 +484,32 @@ func (v *benchView) trial(u bench.TrialUpdate) {
 		line += " · " + oneLine(t.Error, 120)
 	}
 	if r := u.Run; r != nil {
-		v.usage[r.ID] = r.Usage.CostUSD
+		v.usage[r.ID] = r.Usage
 		if s := v.stage[r.ID]; s != "" && t.Status == store.TrialIncomplete {
 			line += " · at stage " + s
 		}
-		line += fmt.Sprintf(" · $%.2f · run %s", r.Usage.CostUSD, events.ShortID(r.ID))
+		cost := r.Usage.CostText(2)
+		if r.Usage.CostUnknown {
+			cost = "cost unknown"
+		}
+		line += fmt.Sprintf(" · %s · run %s", cost, events.ShortID(r.ID))
 	}
-	var total float64
-	for _, c := range v.usage {
-		total += c
-	}
-	_, _ = fmt.Fprintf(v.w, "%s (total $%.2f)\n", line, total)
+	_, _ = fmt.Fprintf(v.w, "%s (total %s)\n", line, v.spent().CostText(2))
 }
 
-func (v *benchView) cost() float64 {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	var total float64
-	for _, c := range v.usage {
-		total += c
+// spent adds up the runs' usage. v.mu is held.
+func (v *benchView) spent() events.Usage {
+	var total events.Usage
+	for _, u := range v.usage {
+		total = total.Add(u)
 	}
 	return total
+}
+
+func (v *benchView) cost() events.Usage {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.spent()
 }
 
 func (v *benchView) close() {
@@ -520,7 +525,7 @@ func (v *benchView) close() {
 }
 
 // writeBenchResult prints the matrix of trial statuses and the counts.
-func writeBenchResult(w io.Writer, p *bench.Plan, res *bench.Result, cost float64) {
+func writeBenchResult(w io.Writer, p *bench.Plan, res *bench.Result, cost events.Usage) {
 	by := map[string][]string{}
 	for _, t := range res.Trials {
 		k := t.Configuration + "/" + t.Task
@@ -547,5 +552,9 @@ func writeBenchResult(w io.Writer, p *bench.Plan, res *bench.Result, cost float6
 			parts = append(parts, fmt.Sprintf("%d %s", n, s))
 		}
 	}
-	_, _ = fmt.Fprintf(w, "\n%d trials: %s · $%.2f · bench run %s %s\n", len(res.Trials), strings.Join(parts, ", "), cost, events.ShortID(res.Bench.ID), res.Bench.Status)
+	spent := cost.CostText(2)
+	if cost.CostUnknown {
+		spent = "cost unknown"
+	}
+	_, _ = fmt.Fprintf(w, "\n%d trials: %s · %s · bench run %s %s\n", len(res.Trials), strings.Join(parts, ", "), spent, events.ShortID(res.Bench.ID), res.Bench.Status)
 }

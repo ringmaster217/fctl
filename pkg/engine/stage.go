@@ -476,7 +476,7 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 	out.res = res
 	r.mu.Lock()
 	r.rec.SessionID, r.rec.Turns = res.SessionID, res.Turns
-	if res.Usage.Total() > 0 || res.Usage.CostUSD > 0 {
+	if !res.Usage.IsZero() {
 		r.rec.Usage = r.usageDone.Add(res.Usage)
 	}
 	r.mu.Unlock()

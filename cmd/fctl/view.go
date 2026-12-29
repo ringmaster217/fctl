@@ -140,6 +140,9 @@ func scoreLine(t events.Type, d events.ScoreData) string {
 }
 
 func usageText(u events.Usage) string {
+	if u.CostUnknown {
+		return tokens(u.Total()) + " tokens · cost unknown"
+	}
 	return fmt.Sprintf("%s tokens · $%.2f", tokens(u.Total()), u.CostUSD)
 }
 

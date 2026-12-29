@@ -167,9 +167,11 @@ type ConfigReport struct {
 	Scorers       []ScorerStat `json:"scorers"`
 	MedianSeconds float64      `json:"medianSeconds"`
 	MeanTokens    float64      `json:"meanTokens"`
-	MeanCostUSD   float64      `json:"meanCostUsd"`
-	TotalCostUSD  float64      `json:"totalCostUsd"`
-	JudgeCostUSD  float64      `json:"judgeCostUsd"` // every judge of every trial
+	// The costs are null when a run or judge they cover reported none: a
+	// partial sum would read as a cheaper configuration.
+	MeanCostUSD  *float64 `json:"meanCostUsd"`
+	TotalCostUSD *float64 `json:"totalCostUsd"`
+	JudgeCostUSD *float64 `json:"judgeCostUsd"` // every judge of every trial
 }
 
 // TaskCell is one task in one configuration, for --by-task.
@@ -222,6 +224,8 @@ func Compute(d *Data) *Report {
 		corr, secs, tokens, cost []float64
 		scorers                  map[string][]*store.Score
 		order                    []string
+		total, judge             events.Usage
+		costUnknown              bool // a run in the mean reported no cost
 	}
 	accs := map[string]*acc{}
 	cells := map[string]map[string][]float64{}
@@ -258,7 +262,7 @@ func Compute(d *Data) *Report {
 		cr.Trials++
 		cell.Trials++
 		if td.Pass != nil {
-			cr.JudgeCostUSD += td.Pass.Usage.CostUSD
+			a.judge = a.judge.Add(td.Pass.Usage)
 		}
 		if run := td.Run; run != nil {
 			for _, b := range run.Bases {
@@ -266,7 +270,7 @@ func Compute(d *Data) *Report {
 					r.Unpinned = append(r.Unpinned, b.Repo)
 				}
 			}
-			cr.TotalCostUSD += run.Usage.CostUSD
+			a.total = a.total.Add(run.Usage)
 		}
 		if t.Status == store.TrialErrored {
 			r.ByTask[t.Configuration][t.Task] = cell
@@ -296,6 +300,7 @@ func Compute(d *Data) *Report {
 			}
 			a.tokens = append(a.tokens, float64(run.Usage.Total()))
 			a.cost = append(a.cost, run.Usage.CostUSD)
+			a.costUnknown = a.costUnknown || run.Usage.CostUnknown
 		}
 		r.ByTask[t.Configuration][t.Task] = cell
 	}
@@ -307,7 +312,14 @@ func Compute(d *Data) *Report {
 		cr.Correctness = stat(a.corr)
 		cr.MedianSeconds = median(a.secs)
 		cr.MeanTokens = stat(a.tokens).Mean
-		cr.MeanCostUSD = stat(a.cost).Mean
+		if !a.costUnknown {
+			mean := stat(a.cost).Mean
+			cr.MeanCostUSD = &mean
+		}
+		cr.TotalCostUSD, cr.JudgeCostUSD = knownCost(a.total), knownCost(a.judge)
+		if cr.MeanCostUSD == nil || cr.TotalCostUSD == nil || cr.JudgeCostUSD == nil {
+			r.Warnings = append(r.Warnings, fmt.Sprintf("some calls in configuration %s reported no cost, so its cost is unknown: do not compare configurations by cost", cr.Configuration))
+		}
 		for _, name := range a.order {
 			ss := a.scorers[name]
 			st := ScorerStat{Scorer: name}
@@ -329,6 +341,14 @@ func Compute(d *Data) *Report {
 	}
 	sort.Strings(r.Unpinned)
 	return r
+}
+
+// knownCost is u's cost, or nil when part of it went unreported.
+func knownCost(u events.Usage) *float64 {
+	if u.CostUnknown {
+		return nil
+	}
+	return &u.CostUSD
 }
 
 func find(crs []*ConfigReport, name string) *ConfigReport {
@@ -359,7 +379,7 @@ type Summary struct {
 	Ended     int             `json:"ended"` // trials that are not pending
 	Passed    int             `json:"passed"`
 	Errored   int             `json:"errored"`
-	CostUSD   float64         `json:"costUsd"` // trial runs and their judges
+	CostUSD   *float64        `json:"costUsd"` // trial runs and their judges; null when unknown
 	Duration  time.Duration   `json:"-"`
 	DurationS float64         `json:"seconds,omitempty"`
 }
@@ -371,6 +391,7 @@ func Summarize(ctx context.Context, st store.Store, b *store.BenchRun) (Summary,
 		return Summary{}, err
 	}
 	s := Summary{Run: b}
+	var spent events.Usage
 	for _, td := range d.Trials {
 		s.Trials++
 		switch td.Trial.Status {
@@ -383,12 +404,13 @@ func Summarize(ctx context.Context, st store.Store, b *store.BenchRun) (Summary,
 		}
 		s.Ended++
 		if td.Run != nil {
-			s.CostUSD += td.Run.Usage.CostUSD
+			spent = spent.Add(td.Run.Usage)
 		}
 		if td.Pass != nil {
-			s.CostUSD += td.Pass.Usage.CostUSD
+			spent = spent.Add(td.Pass.Usage)
 		}
 	}
+	s.CostUSD = knownCost(spent)
 	if !b.EndedAt.IsZero() {
 		s.Duration = b.EndedAt.Sub(b.StartedAt)
 		s.DurationS = s.Duration.Seconds()

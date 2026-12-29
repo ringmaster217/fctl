@@ -403,3 +403,24 @@ func TestInstallScript(t *testing.T) {
 		t.Errorf("%q %v", v, err)
 	}
 }
+
+// TestCostUnknown: only a complete session has a known cost, and a session
+// with no calls cost nothing.
+func TestCostUnknown(t *testing.T) {
+	const calls = `"modelMetrics":{"m":{"usage":{"inputTokens":5,"outputTokens":1}}}`
+	for file, unknown := range map[string]bool{
+		`{"totalNanoAiu":1000,"aiCreditsStatus":"complete",` + calls + `}`: false,
+		`{"totalNanoAiu":1000,"aiCreditsStatus":"partial",` + calls + `}`:  true,
+		`{"totalNanoAiu":0,"aiCreditsStatus":"unavailable",` + calls + `}`: true,
+		`{"totalNanoAiu":0,` + calls + `}`:                                 true,
+		`{"totalNanoAiu":0,"modelMetrics":{}}`:                             false,
+	} {
+		u, err := ParseUsage([]byte(file))
+		if err != nil || u.CostUnknown != unknown {
+			t.Errorf("%s: %+v, %v", file, u, err)
+		}
+		if got := since(u, events.Usage{}); got.CostUnknown != unknown {
+			t.Errorf("since(%s): %+v", file, got)
+		}
+	}
+}

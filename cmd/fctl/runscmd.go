@@ -119,8 +119,8 @@ func newRunsListCmd(gf *globalFlags) *cobra.Command {
 			_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tWORKER\tMODE\tSTARTED\tDURATION\tCOST\tSCORES\tOUTCOME")
 			for _, it := range items {
 				r := it.Run
-				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t$%.2f\t%s\t%s\n", events.ShortID(r.ID), r.Status, r.Worker, r.Mode,
-					r.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), duration(r), r.Usage.CostUSD, it.Scores, outcome(r))
+				_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", events.ShortID(r.ID), r.Status, r.Worker, r.Mode,
+					r.StartedAt.In(displayLoc).Format("2006-01-02 15:04"), duration(r), r.Usage.CostText(2), it.Scores, outcome(r))
 			}
 			return tw.Flush()
 		},
@@ -360,8 +360,12 @@ func writeRunText(w io.Writer, r *store.Run, phases []phaseTiming, setup []strin
 			turns += sv.Turns
 		}
 	}
-	row("Usage:", fmt.Sprintf("%s tokens (%s in, %s out, %s cache read, %s cache write), $%.4f, %d turns",
-		tokens(u.Total()), tokens(u.InputTokens), tokens(u.OutputTokens), tokens(u.CacheReadTokens), tokens(u.CacheWriteTokens), u.CostUSD, turns))
+	cost := u.CostText(4)
+	if u.CostUnknown {
+		cost = "cost unknown"
+	}
+	row("Usage:", fmt.Sprintf("%s tokens (%s in, %s out, %s cache read, %s cache write), %s, %d turns",
+		tokens(u.Total()), tokens(u.InputTokens), tokens(u.OutputTokens), tokens(u.CacheReadTokens), tokens(u.CacheWriteTokens), cost, turns))
 	if r.SessionID != "" && path == nil {
 		row("Session:", r.SessionID)
 	}
