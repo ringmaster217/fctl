@@ -64,7 +64,7 @@ What it changes below:
 - Cost is known in USD when `aiCreditsStatus` is `complete`.
 - The Copilot token can be read from `/proc` by the agent's shell, like Claude Code's. `docs/security.md` must say so (T7).
 
-### T2: Make the core harness-neutral
+### T2: Make the core harness-neutral (done)
 
 No behavior change; Claude Code is still the only adapter.
 

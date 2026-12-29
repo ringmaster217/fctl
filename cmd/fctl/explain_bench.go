@@ -43,6 +43,16 @@ type scorerExplain struct {
 	// Egress is what a sandboxed judge may reach: the factory's top-level
 	// networkPolicy (scorers declare none). Nil for classification calls.
 	Egress *resolve.Egress `json:"egress,omitempty"`
+	// JudgeHarness is the harness type a sandboxed judge runs on.
+	JudgeHarness string `json:"-"`
+}
+
+// judgeHarness is the harness type judges run on: the foreman's.
+func judgeHarness(res *resolve.Resolution) string {
+	if fw, ok := res.Foreman(); ok {
+		return harnessType(&fw.Config)
+	}
+	return harness.Default
 }
 
 func explainScorers(f *spec.Factory, res *resolve.Resolution) map[string]scorerExplain {
@@ -70,7 +80,9 @@ func explainScorers(f *spec.Factory, res *resolve.Resolution) map[string]scorerE
 		e.Model, e.ModelSource = score.JudgeModel(res, s.Slug)
 		if e.Runner, e.RunnerSource = score.JudgeRunner(res, s.Slug); e.Runner != "" {
 			e.Judge = "sandboxed"
-			eg := resolve.EgressOf(resolve.FactoryNetworkPolicy(f), harness.Builtin.PlatformHosts(harness.Default))
+			judge := judgeHarness(res)
+			eg := resolve.EgressOf(resolve.FactoryNetworkPolicy(f), harness.Builtin.PlatformHosts(judge))
+			e.JudgeHarness = judge
 			e.Egress = &eg
 		}
 		out[s.Slug] = e
@@ -96,7 +108,7 @@ func judgeRows(e scorerExplain) []explainRow {
 		{label: "judge", value: judge, source: src},
 	}
 	if e.Egress != nil {
-		rows = append(rows, egressRows("judge egress", *e.Egress, harness.Default)...)
+		rows = append(rows, egressRows("judge egress", *e.Egress, e.JudgeHarness)...)
 	}
 	return append(rows,
 		explainRow{label: "judge model", value: model, source: e.ModelSource},

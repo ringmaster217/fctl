@@ -64,7 +64,8 @@ func (j *JudgeAgents) RunAgent(ctx context.Context, req score.AgentRequest) (out
 	if fw.Config.Harness.Auth.State == resolve.Set {
 		a = fw.Config.Harness.Auth.Value
 	}
-	tok, err := auth.ClaudeToken(a, e.Secrets, e.getenv)
+	desc := e.Harnesses.DescribeOrDefault(fw.Config.Harness.Type.Value)
+	tok, err := auth.HarnessToken(desc, a, e.Secrets, e.getenv)
 	if err != nil {
 		return out, err
 	}
@@ -73,7 +74,7 @@ func (j *JudgeAgents) RunAgent(ctx context.Context, req score.AgentRequest) (out
 		return out, err
 	}
 	env := map[string]string{}
-	masked := []secrets.Secret{{Name: secrets.ClaudeCodeToken, Value: tok.Value}, {Name: secrets.GitHubToken, Value: e.GitHubToken}}
+	masked := []secrets.Secret{{Name: desc.TokenSecret, Value: tok.Value}, {Name: secrets.GitHubToken, Value: e.GitHubToken}}
 	for _, s := range scorerSecrets {
 		env[s.Name] = s.Value
 		masked = append(masked, s)

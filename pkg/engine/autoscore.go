@@ -3,12 +3,16 @@ package engine
 import (
 	"context"
 	"fmt"
+	"sync"
 
+	"github.com/ringmaster217/fctl/pkg/auth"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/score"
 	"github.com/ringmaster217/fctl/pkg/spec"
 	"github.com/ringmaster217/fctl/pkg/store"
+	"github.com/ringmaster217/fctl/pkg/workspace"
 )
 
 // autoScore runs the scoring pass after a run that succeeded or failed,
@@ -44,12 +48,14 @@ func (r *run) autoScore(ctx context.Context) {
 		return
 	}
 	agents := &JudgeAgents{E: r.e, F: r.p.f, Res: res}
+	model, closeModel := r.judgeModel(res)
+	defer closeModel()
 	var j score.Judge
 	switch {
 	case r.e.Judge != nil:
-		j = r.e.Judge(r.model, agents)
-	case r.model != nil:
-		j = score.Judges{Classification: score.Classifier{C: r.model}, Sandboxed: score.Sandboxed{Runner: agents}}
+		j = r.e.Judge(model, agents)
+	case model != nil:
+		j = score.Judges{Classification: score.Classifier{C: model}, Sandboxed: score.Sandboxed{Runner: agents}}
 	default:
 		j = score.Judges{Sandboxed: score.Sandboxed{Runner: agents}, Classification: noModel{}}
 	}
@@ -59,6 +65,72 @@ func (r *run) autoScore(ctx context.Context) {
 		&snapshot, opts)
 	if err != nil {
 		r.emit(context.WithoutCancel(ctx), events.PhaseFailed, events.PhaseData{Phase: events.PhaseScore, Error: fmt.Sprintf("scoring: %v", err)})
+	}
+}
+
+// judgeModel is the model classification judges call, and how to give it
+// back: the run's, unless the foreman, whose harness judges, runs on another
+// harness than the run's first worker. Then a utility container for the
+// foreman's starts on the first call.
+func (r *run) judgeModel(res *resolve.Resolution) (llm.Completer, func()) {
+	none := func() {}
+	fw, ok := res.Foreman()
+	if !ok || r.e.Model == nil {
+		return r.model, none
+	}
+	h := r.e.Harnesses.DescribeOrDefault(fw.Config.Harness.Type.Value)
+	if h.Type == r.p.root.desc.Type {
+		return r.model, none
+	}
+	m := &lazyCompleter{start: func(ctx context.Context) (llm.Completer, error) {
+		sr, ok := r.p.f.Runner(fw.Config.Runner.Value)
+		if !ok {
+			return nil, fmt.Errorf("worker %s's runner %q does not exist", fw.Name, fw.Config.Runner.Value)
+		}
+		rn, err := workspace.RunnerFor(sr)
+		if err != nil {
+			return nil, err
+		}
+		var a resolve.HarnessAuth
+		if fw.Config.Harness.Auth.State == resolve.Set {
+			a = fw.Config.Harness.Auth.Value
+		}
+		tok, err := auth.HarnessToken(h, a, r.e.Secrets, r.e.getenv)
+		if err != nil {
+			return nil, err
+		}
+		return r.e.Model(ctx, ModelRequest{RunID: r.rec.ID, Harness: h.Type, Runner: rn, Token: tok.Value, Egress: r.e.platformOnly(r.p, h.Type)})
+	}}
+	return m, m.close
+}
+
+// lazyCompleter starts its backend on the first call.
+type lazyCompleter struct {
+	start func(context.Context) (llm.Completer, error)
+	mu    sync.Mutex
+	c     llm.Completer
+	err   error
+}
+
+// Complete implements llm.Completer.
+func (l *lazyCompleter) Complete(ctx context.Context, req llm.Request) (llm.Response, error) {
+	l.mu.Lock()
+	if l.c == nil && l.err == nil {
+		l.c, l.err = l.start(ctx)
+	}
+	c, err := l.c, l.err
+	l.mu.Unlock()
+	if err != nil {
+		return llm.Response{}, err
+	}
+	return c.Complete(ctx, req)
+}
+
+func (l *lazyCompleter) close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if c, ok := l.c.(interface{ Close(context.Context) error }); ok {
+		_ = c.Close(context.Background())
 	}
 }
 

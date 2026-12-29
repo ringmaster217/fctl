@@ -440,9 +440,10 @@ func (d *doctor) tokens(ctx context.Context) []auth.Check {
 		c.Fail(err)
 		return []auth.Check{c}
 	}
-	tok, tokErr := auth.ClaudeToken(resolve.HarnessAuth{}, chain, os.Getenv)
+	h := harness.Builtin.DescribeOrDefault(harness.Default)
+	tok, tokErr := auth.HarnessToken(h, resolve.HarnessAuth{}, chain, os.Getenv)
 	p := &auth.Preflight{Secrets: chain, Now: now, SkipCall: "that needs a factory's runner image"}
-	r := p.Run(ctx, auth.Request{Claude: tok, ClaudeErr: tokErr})
+	r := p.Run(ctx, auth.Request{Harnesses: []auth.HarnessCheck{{Harness: h, Token: tok, Err: tokErr}}})
 	gh := auth.Check{Name: "GitHub token", OK: true}
 	ghTok, src, err := githubToken(d.gf)
 	switch {

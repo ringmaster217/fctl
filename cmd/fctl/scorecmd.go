@@ -17,7 +17,6 @@ import (
 	"github.com/ringmaster217/fctl/pkg/engine"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/harness"
-	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/score"
 	"github.com/ringmaster217/fctl/pkg/secrets"
@@ -79,8 +78,8 @@ var scoreJudge = func(_ context.Context, gf *globalFlags, lf *loadedFactory, st 
 	if err != nil {
 		return nil, nil, failed(dockerErr(err))
 	}
-	reg := harness.NewRegistry()
-	if err := reg.Register(hcc.New()); err != nil {
+	reg, err := newRegistry()
+	if err != nil {
 		return nil, nil, err
 	}
 	e := &engine.Engine{Backend: b, Harnesses: reg, Store: st, Secrets: chain, Bus: events.NewBus(), GitHubToken: gh}
@@ -228,7 +227,7 @@ func scoreMasker(gf *globalFlags, lf *loadedFactory) (*secrets.Masker, error) {
 		return nil, err
 	}
 	gh, _, _ := githubToken(gf)
-	return secrets.NewMasker(engine.FactorySecrets(chain, lf.res.Factory, lf.rsl, os.Getenv, gh)), nil
+	return secrets.NewMasker(engine.FactorySecrets(chain, harness.Builtin, lf.res.Factory, lf.rsl, os.Getenv, gh)), nil
 }
 
 func scoreEventType(s *store.Score) events.Type {

@@ -24,27 +24,11 @@ var _ harness.Harness = (*Adapter)(nil)
 // Type implements harness.Harness.
 func (*Adapter) Type() string { return harness.ClaudeCode }
 
-// efforts are the --effort levels of Version.
-var efforts = []string{"low", "medium", "high", "xhigh", "max"}
-
 // Effort maps a reasoningLevel to an --effort value.
-func Effort(level string) (string, error) {
-	l := strings.ToLower(strings.TrimSpace(level))
-	switch l {
-	case "":
-		return "", nil
-	case "minimal":
-		return "low", nil
-	case "maximum":
-		return "max", nil
-	}
-	for _, e := range efforts {
-		if l == e {
-			return e, nil
-		}
-	}
-	return "", fmt.Errorf("reasoningLevel %q is not a Claude Code effort level (%s)", level, strings.Join(efforts, ", "))
-}
+func Effort(level string) (string, error) { return descriptor().Effort(level) }
+
+// descriptor is Claude Code's declaration in the harness registry.
+func descriptor() harness.Descriptor { return harness.Builtin.DescribeOrDefault(harness.ClaudeCode) }
 
 type mcpConfig struct {
 	MCPServers map[string]mcpEntry `json:"mcpServers"`

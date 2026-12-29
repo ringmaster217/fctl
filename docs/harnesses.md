@@ -67,6 +67,19 @@ A harness type is declared in `pkg/harness/registry.go` with a `Descriptor`:
 | `Capabilities.Skills` | It can load the worker's skill directories. |
 | `Capabilities.ReasoningLevels` | It accepts `harness.reasoningLevel`. |
 | `PlatformHosts` | The hosts its sessions must reach to talk to their model. Every network policy allows them (docs/network.md). |
+| `Name`, `APIName` | The harness and its model service, as messages name them. |
+| `TokenSecret` | The secret `fctl auth login` stores its token under. |
+| `TokenEnv` | The host variable `harness.auth: {source: environment}` reads. |
+| `LoginSteps` | The commands that get a token and store it, for error messages. |
+| `TokenLifetime` | How long a token lasts, for expiry warnings. Zero when fctl cannot know. |
+| `Reserved` | The secret names a worker on this harness may not use, because they would change its sign-in or configuration. |
+| `Efforts`, `EffortAliases` | The `harness.reasoningLevel` values it takes. Validation and the adapter both use them. |
+
+Everything outside the adapters and `cmd/fctl` reads the descriptor, so
+auth, preflight, validation and the engine work for any declared type. One
+run can use several harnesses: each worker's token, secrets, egress and
+tools volume follow its own harness. Routing and classification judges call
+the model of the harness that asks, with that harness's token.
 
 The adapter returned by `Registry.Lookup` refuses a request that needs a
 capability its descriptor does not claim. The error wraps
@@ -97,7 +110,9 @@ A cancelled context ends the session with the context's error.
 `harness.Builtin` holds every declared type. An adapter can only register a
 declared type, so the names validation accepts and the adapters the engine
 can run never drift apart. The commands that run sessions (`fctl run` and
-`fctl score`) register the Claude Code adapter in a fresh registry. Tests make their own registry with `harness.NewRegistry`. They
+`fctl score`) register the adapters in a fresh registry
+(`cmd/fctl/harnesses.go`, the one place that imports them, with the model
+backends). Tests make their own registry with `harness.NewRegistry`. They
 declare extra types with `Declare` and register the fake adapter
 (`pkg/harness/fake`) under any type name.
 
@@ -163,5 +178,5 @@ Without `FCTL_EGRESS_IMAGE` the platform-only scenario is skipped.
 
    The MCP scenario uses a Node.js server by default (`NodeMCPServer`). An
    image without `node` needs its own `Config.MCPServer`.
-4. Register the adapter in `cmd/fctl`. Run the live suite in a nightly
+4. Register the adapter and its model backend in `cmd/fctl/harnesses.go`. Run the live suite in a nightly
    workflow, like `conformance.yml`.

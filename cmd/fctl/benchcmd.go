@@ -16,7 +16,6 @@ import (
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
-	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/store"
 	"github.com/ringmaster217/fctl/pkg/workspace"
@@ -103,11 +102,8 @@ func foremanModel(ctx context.Context, gf *globalFlags, lf *loadedFactory) (llm.
 	if err != nil {
 		return nil, "", nil, err
 	}
-	var a resolve.HarnessAuth
-	if w.Config.Harness.Auth.State == resolve.Set {
-		a = w.Config.Harness.Auth.Value
-	}
-	tok, err := auth.ClaudeToken(a, chain, os.Getenv)
+	h := workerHarness(w)
+	tok, err := auth.HarnessToken(h, workerAuth(w), chain, os.Getenv)
 	if err != nil {
 		return nil, "", nil, failed(err)
 	}
@@ -126,9 +122,9 @@ func foremanModel(ctx context.Context, gf *globalFlags, lf *loadedFactory) (llm.
 	}
 	var eg *sandbox.Egress
 	if engine.HasPolicy(harness.Builtin, lf.res.Factory, lf.rsl) {
-		eg = engine.UtilityEgress(harness.Builtin)
+		eg = engine.UtilityEgress(harness.Builtin, h.Type)
 	}
-	c, err := startModel(ctx, b, rc, runID, tok.Value, chain, eg)
+	c, err := startModel(ctx, b, h.Type, rc, runID, tok.Value, chain, eg)
 	if err != nil {
 		cleanup()
 		return nil, "", nil, failed(err)

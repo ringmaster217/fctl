@@ -1,6 +1,6 @@
 // Package auth finds the tokens a run uses and checks them before the run
-// starts: the Claude Code setup-token (chosen by harness.auth), the GitHub
-// token, and the worker's secrets. fctl auth check runs the same preflight
+// starts: each harness's sign-in token (chosen by harness.auth), the GitHub
+// token, and the workers' secrets. fctl auth check runs the same preflight
 // as the first step of every run.
 package auth
 
@@ -8,51 +8,47 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
-	"github.com/ringmaster217/fctl/pkg/harness/claudecode"
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/resolve"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
 
-// Claude Code setup-tokens last a year; fctl warns in the last 30 days.
-const (
-	TokenLifetime = 365 * 24 * time.Hour
-	WarnWithin    = 30 * 24 * time.Hour
-)
-
-// ClaudeEnv is the host variable harness.auth {source: environment} reads.
-const ClaudeEnv = "CLAUDE_CODE_OAUTH_TOKEN"
+// WarnWithin is how long before a token's expiry fctl warns.
+const WarnWithin = 30 * 24 * time.Hour
 
 // harness.auth sources.
 const (
 	AuthStored      = ""            // harness.auth absent: the token from fctl auth login
-	AuthEnvironment = "environment" // the host's CLAUDE_CODE_OAUTH_TOKEN
+	AuthEnvironment = "environment" // the harness's token variable on the host
 	AuthSecret      = "secret"      // the value of harness.auth.secretName
 )
 
 // ErrNoToken is wrapped when the token a run needs is missing.
 var ErrNoToken = errors.New("no token")
 
-// Token is a Claude Code token and where it came from.
+// Token is a harness's sign-in token and where it came from.
 type Token struct {
 	Value    string
-	Source   string    // such as "fctl auth login (file ~/.fctl/secrets.yaml)" or "$CLAUDE_CODE_OAUTH_TOKEN"
-	StoredAt time.Time // zero when unknown (environment variables)
+	Source   string        // such as "fctl auth login (file ~/.fctl/secrets.yaml)" or "$CLAUDE_CODE_OAUTH_TOKEN"
+	StoredAt time.Time     // zero when unknown (environment variables)
+	Lifetime time.Duration // zero when the harness's tokens have no known lifetime
 }
 
 // Expires returns when the token expires, when fctl knows when it was
-// stored.
+// stored and how long it lasts.
 func (t Token) Expires() (time.Time, bool) {
-	if t.StoredAt.IsZero() {
+	if t.StoredAt.IsZero() || t.Lifetime == 0 {
 		return time.Time{}, false
 	}
-	return t.StoredAt.Add(TokenLifetime), true
+	return t.StoredAt.Add(t.Lifetime), true
 }
 
 // Expiry states.
@@ -81,26 +77,28 @@ func (t Token) ExpiryState(now time.Time) (state string, days int) {
 	return ExpiryOK, days
 }
 
-// ClaudeToken returns the token harness.auth selects: absent means the token
-// stored by fctl auth login; {source: environment} the host's
-// CLAUDE_CODE_OAUTH_TOKEN; {source: secret, secretName: X} the secret X.
-func ClaudeToken(a resolve.HarnessAuth, p secrets.Provider, getenv func(string) string) (Token, error) {
+// HarnessToken returns h's token as harness.auth selects it: absent means the
+// token stored by fctl auth login; {source: environment} the harness's token
+// variable on the host; {source: secret, secretName: X} the secret X. Only
+// that one place is read, so the delivery GitHub token is never used as a
+// harness token.
+func HarnessToken(h harness.Descriptor, a resolve.HarnessAuth, p secrets.Provider, getenv func(string) string) (Token, error) {
 	switch a.Source {
 	case AuthStored:
-		s, ok, err := p.Get(secrets.ClaudeCodeToken)
+		s, ok, err := p.Get(h.TokenSecret)
 		if err != nil {
 			return Token{}, err
 		}
 		if !ok {
-			return Token{}, fmt.Errorf("%w: no Claude Code token is stored; run `claude setup-token`, then `fctl auth login`", ErrNoToken)
+			return Token{}, fmt.Errorf("%w: no %s token is stored; %s", ErrNoToken, h.Name, h.Login())
 		}
-		return Token{Value: s.Value, Source: "fctl auth login (" + s.Source + ")", StoredAt: s.StoredAt}, nil
+		return Token{Value: s.Value, Source: "fctl auth login (" + s.Source + ")", StoredAt: s.StoredAt, Lifetime: h.TokenLifetime}, nil
 	case AuthEnvironment:
-		v := getenv(ClaudeEnv)
+		v := getenv(h.TokenEnv)
 		if v == "" {
-			return Token{}, fmt.Errorf("%w: harness.auth reads the token from the environment, but %s is not set", ErrNoToken, ClaudeEnv)
+			return Token{}, fmt.Errorf("%w: harness.auth reads the token from the environment, but %s is not set", ErrNoToken, h.TokenEnv)
 		}
-		return Token{Value: v, Source: "$" + ClaudeEnv}, nil
+		return Token{Value: v, Source: "$" + h.TokenEnv, Lifetime: h.TokenLifetime}, nil
 	case AuthSecret:
 		if a.SecretName == "" {
 			return Token{}, fmt.Errorf("%w: harness.auth has source secret but no secretName", ErrNoToken)
@@ -112,7 +110,7 @@ func ClaudeToken(a resolve.HarnessAuth, p secrets.Provider, getenv func(string) 
 		if !ok {
 			return Token{}, fmt.Errorf("%w: harness.auth names secret %s, which has no value; set it with `fctl secrets set %s`", ErrNoToken, a.SecretName, a.SecretName)
 		}
-		return Token{Value: s.Value, Source: "secret " + a.SecretName + " (" + s.Source + ")", StoredAt: s.StoredAt}, nil
+		return Token{Value: s.Value, Source: "secret " + a.SecretName + " (" + s.Source + ")", StoredAt: s.StoredAt, Lifetime: h.TokenLifetime}, nil
 	}
 	return Token{}, fmt.Errorf("harness.auth source %q is not one fctl reads (environment or secret)", a.Source)
 }
@@ -159,39 +157,59 @@ type Preflight struct {
 	// Forge reads repositories with the GitHub token; nil when there is no
 	// token.
 	Forge forge.Forge
-	// Model returns a Completer that calls Claude Code with token. It is
-	// called at most once per distinct token.
-	Model   func(ctx context.Context, token string) (llm.Completer, error)
+	// Model returns a Completer that calls h with token. It is called at
+	// most once per distinct harness and token.
+	Model   func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error)
 	Secrets secrets.Provider
 	Now     func() time.Time
-	// SkipCall, when set, says why the Claude token is not tried against
-	// the API: the check then reports only whether a token was found and
-	// when it expires.
+	// SkipCall, when set, says why no harness token is tried against its
+	// API: the check then reports only whether a token was found and when
+	// it expires.
 	SkipCall string
 
 	called map[string]error
 }
 
+// HarnessCheck is one harness token a run needs.
+type HarnessCheck struct {
+	Harness harness.Descriptor
+	Token   Token
+	Err     error // from HarnessToken
+	// Worker names the worker in the check, when it is not the run's first.
+	Worker string
+	// Secrets are the secrets of the workers that run on this harness with
+	// this token: none may be one the harness reserves.
+	Secrets []string
+}
+
 // Request is what one run needs.
 type Request struct {
-	Claude    Token
-	ClaudeErr error // from ClaudeToken
-	GitHub    bool  // whether there is a GitHub token (Forge uses it)
+	// Harnesses has one entry per distinct harness and token among the run's
+	// workers, the first being the one the run starts on.
+	Harnesses []HarnessCheck
+	GitHub    bool // whether there is a GitHub token (Forge uses it)
 	Repos     []workspace.Repo
 	Push      bool     // the delivery mode pushes
-	Secrets   []string // the worker's secrets
+	Secrets   []string // every worker's secrets
 }
 
 // Run runs every check and returns the report; it never stops early, so the
 // user sees every problem at once.
 func (p *Preflight) Run(ctx context.Context, req Request) Report {
-	var r Report
-	r = append(r, p.claude(ctx, req))
+	var r, more Report
+	for i, h := range req.Harnesses {
+		c := p.token(ctx, h)
+		if i == 0 {
+			r = append(r, c)
+		} else {
+			more = append(more, c)
+		}
+	}
 	r = append(r, p.github(ctx, req)...)
 	if len(req.Secrets) > 0 {
-		r = append(r, p.secrets(req.Secrets))
+		r = append(r, p.secrets(req))
 	}
-	return r
+	return append(r, more...)
 }
 
 func (p *Preflight) now() time.Time {
@@ -204,35 +222,39 @@ func (p *Preflight) now() time.Time {
 // probe is the minimal model call.
 var probe = llm.Request{System: "You are a connectivity check. Reply with the single word ok.", Prompt: "ok?"}
 
-func (p *Preflight) claude(ctx context.Context, req Request) Check {
-	c := Check{Name: "Claude Code token"}
-	if req.ClaudeErr != nil {
-		c.Detail = req.ClaudeErr.Error()
+func (p *Preflight) token(ctx context.Context, hc HarnessCheck) Check {
+	h := hc.Harness
+	c := Check{Name: h.Name + " token"}
+	if hc.Worker != "" {
+		c.Name += " for worker " + hc.Worker
+	}
+	if hc.Err != nil {
+		c.Detail = hc.Err.Error()
 		return c
 	}
-	state, days := req.Claude.ExpiryState(p.now())
+	state, days := hc.Token.ExpiryState(p.now())
 	if state == ExpiryPast {
-		c.Detail = fmt.Sprintf("the token from %s expired %d days ago; run `claude setup-token`, then `fctl auth login`", req.Claude.Source, -days)
+		c.Detail = fmt.Sprintf("the token from %s expired %d days ago; %s", hc.Token.Source, -days, h.Login())
 		return c
 	}
 	if p.SkipCall != "" {
 		c.OK, c.Warning = true, true
-		c.Detail = "found (" + req.Claude.Source + "); not tried against the Claude API: " + p.SkipCall
+		c.Detail = "found (" + hc.Token.Source + "); not tried against the " + h.APIName + ": " + p.SkipCall
 		if state == ExpirySoon {
-			c.Detail += fmt.Sprintf("; it expires in %d days: run `claude setup-token` and `fctl auth login` soon", days)
+			c.Detail += fmt.Sprintf("; it expires in %d days: %s soon", days, h.Renew())
 		}
 		return c
 	}
-	err := p.callOnce(ctx, req.Claude.Value)
+	err := p.callOnce(ctx, h, hc.Token.Value)
 	switch {
 	case err == nil:
 		c.OK = true
-		c.Detail = "signed in (" + req.Claude.Source + ")"
+		c.Detail = "signed in (" + hc.Token.Source + ")"
 	case errors.Is(err, llm.ErrAuth):
-		c.Detail = "Claude Code refused the token from " + req.Claude.Source + "; it may be expired or revoked: run `claude setup-token`, then `fctl auth login`"
+		c.Detail = h.Name + " refused the token from " + hc.Token.Source + "; it may be expired or revoked: " + h.Login()
 		return c
 	case errors.Is(err, llm.ErrNetwork):
-		c.Detail = "could not reach the Claude API (this is a network problem, not the token): " + err.Error()
+		c.Detail = "could not reach the " + h.APIName + " (this is a network problem, not the token): " + err.Error()
 		return c
 	case errors.Is(err, llm.ErrRateLimit):
 		c.Detail = "the token works, but the seat is rate limited: " + err.Error()
@@ -243,28 +265,29 @@ func (p *Preflight) claude(ctx context.Context, req Request) Check {
 	}
 	if state == ExpirySoon {
 		c.Warning = true
-		c.Detail += fmt.Sprintf("; it expires in %d days: run `claude setup-token` and `fctl auth login` soon", days)
+		c.Detail += fmt.Sprintf("; it expires in %d days: %s soon", days, h.Renew())
 	}
 	return c
 }
 
-func (p *Preflight) callOnce(ctx context.Context, token string) error {
+func (p *Preflight) callOnce(ctx context.Context, h harness.Descriptor, token string) error {
 	if p.called == nil {
 		p.called = map[string]error{}
 	}
-	if err, ok := p.called[token]; ok {
+	key := h.Type + "\x00" + token
+	if err, ok := p.called[key]; ok {
 		return err
 	}
-	err := p.call(ctx, token)
-	p.called[token] = err
+	err := p.call(ctx, h, token)
+	p.called[key] = err
 	return err
 }
 
-func (p *Preflight) call(ctx context.Context, token string) error {
+func (p *Preflight) call(ctx context.Context, h harness.Descriptor, token string) error {
 	if p.Model == nil {
 		return errors.New("no model backend configured")
 	}
-	m, err := p.Model(ctx, token)
+	m, err := p.Model(ctx, h, token)
 	if err != nil {
 		return err
 	}
@@ -315,12 +338,21 @@ func (p *Preflight) github(ctx context.Context, req Request) []Check {
 	return out
 }
 
-func (p *Preflight) secrets(names []string) Check {
+func (p *Preflight) secrets(req Request) Check {
 	c := Check{Name: "secrets"}
 	var missing, reserved []string
-	for _, n := range names {
-		if claudecode.ReservedEnv(n) {
-			reserved = append(reserved, n)
+	var owners []string // the harnesses whose reserved names are used
+	for _, n := range req.Secrets {
+		for _, hc := range req.Harnesses {
+			if !slices.Contains(hc.Secrets, n) || !hc.Harness.ReservedEnv(n) {
+				continue
+			}
+			if !slices.Contains(reserved, n) {
+				reserved = append(reserved, n)
+			}
+			if !slices.Contains(owners, hc.Harness.Name) {
+				owners = append(owners, hc.Harness.Name)
+			}
 		}
 		_, ok, err := p.Secrets.Get(n)
 		if err != nil {
@@ -332,7 +364,7 @@ func (p *Preflight) secrets(names []string) Check {
 		}
 	}
 	if len(reserved) > 0 {
-		c.Detail = strings.Join(reserved, ", ") + " would override Claude Code's sign-in or configuration; rename the secret (use harness.auth to choose the token)"
+		c.Detail = strings.Join(reserved, ", ") + " would override " + strings.Join(owners, " and ") + "'s sign-in or configuration; rename the secret (use harness.auth to choose the token)"
 		return c
 	}
 	if len(missing) > 0 {
@@ -340,6 +372,6 @@ func (p *Preflight) secrets(names []string) Check {
 		return c
 	}
 	c.OK = true
-	c.Detail = fmt.Sprintf("all %d have values", len(names))
+	c.Detail = fmt.Sprintf("all %d have values", len(req.Secrets))
 	return c
 }

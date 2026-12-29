@@ -20,8 +20,6 @@ import (
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
-	"github.com/ringmaster217/fctl/pkg/harness"
-	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
 	"github.com/ringmaster217/fctl/pkg/llm"
 	"github.com/ringmaster217/fctl/pkg/store"
 	"github.com/ringmaster217/fctl/pkg/store/sqlite"
@@ -65,8 +63,8 @@ var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, 
 	_, _ = engine.RecoverOrphans(ctx, st, b, func(o *store.Run) {
 		_, _ = fmt.Fprintf(diag, "fctl: run %s was interrupted; removing its sandbox (resume it with: fctl runs resume %s)\n", events.ShortID(o.ID), events.ShortID(o.ID))
 	})
-	reg := harness.NewRegistry()
-	if err := reg.Register(hcc.New()); err != nil {
+	reg, err := newRegistry()
+	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
@@ -90,7 +88,7 @@ var newTaskRunner = func(ctx context.Context, gf *globalFlags, bus *events.Bus, 
 	e := &engine.Engine{
 		Backend: b, Harnesses: reg, Store: st, Secrets: chain, Bus: bus, Forge: fg, GitHubToken: gh, Gates: gates,
 		Model: func(ctx context.Context, req engine.ModelRequest) (llm.Completer, error) {
-			return startModel(ctx, b, req.Runner, req.RunID, req.Token, chain, req.Egress)
+			return startModel(ctx, b, req.Harness, req.Runner, req.RunID, req.Token, chain, req.Egress)
 		},
 	}
 	return e, cleanup, nil

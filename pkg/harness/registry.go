@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/ringmaster217/fctl/pkg/secrets"
 )
 
 // Capabilities is what a harness supports.
@@ -33,13 +36,79 @@ func (c Capabilities) Missing(need Capabilities) []string {
 	return out
 }
 
-// Descriptor declares a supported harness type.
+// Descriptor declares a supported harness type: what it can do and what
+// fctl has to know to sign it in, without depending on its adapter.
 type Descriptor struct {
-	Type         string
+	Type string
+	// Name is the harness's display name, and APIName the model service it
+	// talks to, as messages use them.
+	Name         string
+	APIName      string
 	Capabilities Capabilities
 	// PlatformHosts are the hosts the harness's sessions must reach to talk
 	// to their model. Every network policy allows them (docs/network.md).
 	PlatformHosts []string
+	// TokenSecret is the secret `fctl auth login` stores the harness's
+	// token under, and TokenEnv the host variable harness.auth
+	// {source: environment} reads it from.
+	TokenSecret string
+	TokenEnv    string
+	// LoginSteps says how to get a token and store it, to follow "run " in
+	// a message; LoginNext joins the two steps ("A", then "B").
+	LoginSteps [2]string
+	// TokenLifetime is how long a token lasts; zero when fctl cannot know.
+	TokenLifetime time.Duration
+	// Reserved reports whether a worker secret of this name would interfere
+	// with the harness's sign-in or configuration.
+	Reserved func(name string) bool
+	// Efforts are the reasoningLevel values the harness takes, and
+	// EffortAliases other spellings of them.
+	Efforts       []string
+	EffortAliases map[string]string
+}
+
+// Login says how to sign in: "run `a`, then `b`".
+func (d Descriptor) Login() string {
+	if d.LoginSteps[0] == "" {
+		return "run " + d.LoginSteps[1]
+	}
+	return "run " + d.LoginSteps[0] + ", then " + d.LoginSteps[1]
+}
+
+// Renew is Login for a token that still works: "run `a` and `b`".
+func (d Descriptor) Renew() string {
+	if d.LoginSteps[0] == "" {
+		return "run " + d.LoginSteps[1]
+	}
+	return "run " + d.LoginSteps[0] + " and " + d.LoginSteps[1]
+}
+
+// ReservedEnv reports whether a worker secret named name is reserved.
+func (d Descriptor) ReservedEnv(name string) bool {
+	return d.Reserved != nil && d.Reserved(name)
+}
+
+// Effort maps a reasoningLevel to the harness's value for it; "" stays "".
+// A harness that declares no levels takes any value as written.
+func (d Descriptor) Effort(level string) (string, error) {
+	l := strings.ToLower(strings.TrimSpace(level))
+	if l == "" || len(d.Efforts) == 0 {
+		return l, nil
+	}
+	if a, ok := d.EffortAliases[l]; ok {
+		return a, nil
+	}
+	if slices.Contains(d.Efforts, l) {
+		return l, nil
+	}
+	return "", fmt.Errorf("reasoningLevel %q is not a %s effort level (%s)", level, d.Name, strings.Join(d.Efforts, ", "))
+}
+
+// claudeReserved reserves every ANTHROPIC_* and CLAUDE_CODE_* variable, and
+// CLAUDE_CONFIG_DIR.
+func claudeReserved(name string) bool {
+	u := strings.ToUpper(name)
+	return strings.HasPrefix(u, "ANTHROPIC_") || strings.HasPrefix(u, "CLAUDE_CODE_") || u == "CLAUDE_CONFIG_DIR"
 }
 
 // declared lists the harness types fctl supports. An adapter can only
@@ -48,10 +117,20 @@ type Descriptor struct {
 var declared = []Descriptor{
 	{
 		Type:         ClaudeCode,
+		Name:         "Claude Code",
+		APIName:      "Claude API",
 		Capabilities: Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true},
 		// docs/sandbox.md, "Platform hosts": the model API, with the
 		// adapter's environment turning off every other kind of traffic.
 		PlatformHosts: []string{"api.anthropic.com"},
+		TokenSecret:   secrets.ClaudeCodeToken,
+		TokenEnv:      "CLAUDE_CODE_OAUTH_TOKEN",
+		LoginSteps:    [2]string{"`claude setup-token`", "`fctl auth login`"},
+		// Setup-tokens last a year.
+		TokenLifetime: 365 * 24 * time.Hour,
+		Reserved:      claudeReserved,
+		Efforts:       []string{"low", "medium", "high", "xhigh", "max"},
+		EffortAliases: map[string]string{"minimal": "low", "maximum": "max"},
 	},
 }
 
@@ -91,6 +170,27 @@ func (r *Registry) Declare(d Descriptor) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.descs[d.Type] = d
+}
+
+// Declared returns every declared descriptor, sorted by type.
+func (r *Registry) Declared() []Descriptor {
+	var out []Descriptor
+	for _, t := range r.Types() {
+		if d, ok := r.Describe(t); ok {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// DescribeOrDefault returns t's descriptor, or the default harness's when t
+// is "" or unknown.
+func (r *Registry) DescribeOrDefault(t string) Descriptor {
+	if d, ok := r.Describe(t); ok {
+		return d
+	}
+	d, _ := r.Describe(Default)
+	return d
 }
 
 // Lookup returns the adapter for t. Its Start refuses, with ErrUnsupported

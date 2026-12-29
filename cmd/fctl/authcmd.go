@@ -17,11 +17,9 @@ import (
 	"github.com/ringmaster217/fctl/pkg/deliver"
 	"github.com/ringmaster217/fctl/pkg/events"
 	"github.com/ringmaster217/fctl/pkg/forge"
-	hcc "github.com/ringmaster217/fctl/pkg/harness/claudecode"
+	"github.com/ringmaster217/fctl/pkg/harness"
 	"github.com/ringmaster217/fctl/pkg/llm"
-	llmcc "github.com/ringmaster217/fctl/pkg/llm/claudecode"
 	"github.com/ringmaster217/fctl/pkg/resolve"
-	"github.com/ringmaster217/fctl/pkg/sandbox"
 	"github.com/ringmaster217/fctl/pkg/secrets"
 	"github.com/ringmaster217/fctl/pkg/workspace"
 )
@@ -87,7 +85,7 @@ can warn before it expires.`,
 			if err := fp.Set(secrets.ClaudeCodeToken, v); err != nil {
 				return err
 			}
-			exp := now().Add(auth.TokenLifetime)
+			exp := now().Add(harness.Builtin.DescribeOrDefault(harness.ClaudeCode).TokenLifetime)
 			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "stored the Claude Code token in %s; it expires around %s. Check it with `fctl auth check`.\n", fp.Path, exp.Format("2006-01-02"))
 			return nil
 		},
@@ -184,7 +182,8 @@ token.`,
 			}
 			var st []tokenStatus
 			cc := tokenStatus{Name: "Claude Code token"}
-			if tok, err := auth.ClaudeToken(resolve.HarnessAuth{}, chain, os.Getenv); err == nil {
+			claude := harness.Builtin.DescribeOrDefault(harness.ClaudeCode)
+			if tok, err := auth.HarnessToken(claude, resolve.HarnessAuth{}, chain, os.Getenv); err == nil {
 				cc.Present, cc.Source = true, tok.Source
 				state, days := tok.ExpiryState(now())
 				cc.Expiry = state
@@ -207,7 +206,7 @@ token.`,
 				return err
 			}
 			st = append(st, cc)
-			env := tokenStatus{Name: "$" + auth.ClaudeEnv, Present: os.Getenv(auth.ClaudeEnv) != "", Note: "used only by workers with harness.auth {source: environment}"}
+			env := tokenStatus{Name: "$" + claude.TokenEnv, Present: os.Getenv(claude.TokenEnv) != "", Note: "used only by workers with harness.auth {source: environment}"}
 			st = append(st, env)
 			gh := tokenStatus{Name: "GitHub token"}
 			tok, src, err := githubToken(gf)
@@ -391,11 +390,8 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 		return nil, err
 	}
 	pc := &preflightContext{lf: lf, worker: w, mode: mode, repos: repos, runner: rc}
-	var a resolve.HarnessAuth
-	if w.Config.Harness.Auth.State == resolve.Set {
-		a = w.Config.Harness.Auth.Value
-	}
-	tok, tokErr := auth.ClaudeToken(a, chain, os.Getenv)
+	h := workerHarness(w)
+	tok, tokErr := auth.HarnessToken(h, workerAuth(w), chain, os.Getenv)
 	gh, _, err := githubToken(gf)
 	if err != nil {
 		return nil, err
@@ -406,8 +402,9 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 			return nil, err
 		}
 	}
-	pc.req = auth.Request{Claude: tok, ClaudeErr: tokErr, GitHub: gh != "", Repos: repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: w.Config.Secrets.Value}
-	pc.preflight = &auth.Preflight{Forge: fg, Secrets: chain, Now: now, Model: func(ctx context.Context, token string) (llm.Completer, error) {
+	pc.req = auth.Request{Harnesses: []auth.HarnessCheck{{Harness: h, Token: tok, Err: tokErr, Secrets: w.Config.Secrets.Value}},
+		GitHub: gh != "", Repos: repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: w.Config.Secrets.Value}
+	pc.preflight = &auth.Preflight{Forge: fg, Secrets: chain, Now: now, Model: func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error) {
 		b, err := newBackend()
 		if err != nil {
 			return nil, dockerErr(err)
@@ -421,27 +418,7 @@ func preparePreflight(cmd *cobra.Command, gf *globalFlags, workerName, deliverFl
 				_ = c.Close()
 			}
 		})
-		return startModel(ctx, b, rc, runID, token, chain, nil)
+		return startModel(ctx, b, h.Type, rc, runID, token, chain, nil)
 	}}
 	return pc, nil
-}
-
-// startModel pulls the runner image, installs Claude Code and starts the
-// model-call container.
-func startModel(ctx context.Context, b sandbox.Backend, rc workspace.Runner, runID, token string, chain secrets.Provider, eg *sandbox.Egress) (llm.Completer, error) {
-	lookup := func(name string) (string, error) {
-		ss, err := secrets.Require(chain, []string{name})
-		if err != nil {
-			return "", err
-		}
-		return ss[0].Value, nil
-	}
-	if err := rc.Pull(ctx, b, lookup); err != nil {
-		return nil, err
-	}
-	inst, err := hcc.New().Prepare(ctx, b, rc.Platform)
-	if err != nil {
-		return nil, err
-	}
-	return llmcc.Start(ctx, b, llmcc.Options{RunID: runID, Image: rc.Image, Platform: rc.Platform, Install: inst, Token: token, Egress: eg})
 }

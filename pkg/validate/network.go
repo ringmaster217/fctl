@@ -25,8 +25,11 @@ func Network(f *spec.Factory, c *diag.Collector) {
 	m := f.Manifest()
 	res := resolve.Resolve(f)
 	// The factory's policy reaches every worker that inherits it and every
-	// sandboxed judge, which runs on the default harness.
+	// sandboxed judge, which runs on the foreman's harness.
 	factoryPlatform := harness.Builtin.PlatformHosts(harness.Default)
+	if fw, ok := res.Foreman(); ok {
+		factoryPlatform = platformHostsOf(&fw.Config)
+	}
 	for _, w := range res.Workers {
 		if src := w.Config.NetworkPolicy.Source; src.Level == resolve.LevelFactory {
 			factoryPlatform = append(factoryPlatform, platformHostsOf(&w.Config)...)

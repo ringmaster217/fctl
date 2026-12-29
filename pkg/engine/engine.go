@@ -117,10 +117,12 @@ type Engine struct {
 // signed in with Token, and under Egress (platform hosts only when the run
 // has a network policy; nil otherwise).
 type ModelRequest struct {
-	RunID  string
-	Runner workspace.Runner
-	Token  string
-	Egress *sandbox.Egress
+	// Harness is the harness type whose model is called.
+	Harness string
+	RunID   string
+	Runner  workspace.Runner
+	Token   string
+	Egress  *sandbox.Egress
 }
 
 // TaskRequest is one fctl run.
@@ -382,7 +384,7 @@ func (e *Engine) Run(ctx context.Context, req TaskRequest) (*store.Run, error) {
 }
 
 // Preflight checks what a run of req needs before it starts (the factory,
-// the Claude Code token of every worker it can reach, as req.Overrides
+// the harness token of every worker it can reach, as req.Overrides
 // selects them through harness.auth, GitHub access, secrets and the git
 // identity) without creating a run. A bench run calls it once per
 // configuration. Its utility container is removed before it returns.

@@ -20,7 +20,7 @@ import (
 const SourceScript = "script"
 
 // scriptEnv is a script's environment: the worker's secrets, never the
-// Claude Code or GitHub token, whatever a secret is called.
+// harness or GitHub token, whatever a secret is called.
 func (r *run) scriptEnv(wp *workerPlan) map[string]string {
 	env := map[string]string{}
 	for k, v := range wp.secrets {

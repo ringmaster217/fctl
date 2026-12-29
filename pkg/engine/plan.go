@@ -55,6 +55,7 @@ type workerPlan struct {
 	sw      *spec.Worker
 	runner  workspace.Runner
 	harness harness.Harness
+	desc    harness.Descriptor // the harness's declaration
 	token   auth.Token
 	tokErr  error
 	secrets map[string]string
@@ -234,7 +235,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		}
 	} else {
 		// Mask from the first event: run.started carries the task.
-		r.masker = secrets.NewMasker(FactorySecrets(e.Secrets, f, rsl, e.getenv, e.GitHubToken))
+		r.masker = secrets.NewMasker(FactorySecrets(e.Secrets, e.Harnesses, f, rsl, e.getenv, e.GitHubToken))
 		r.emit(ctx, events.RunStarted, events.RunStartedData{Factory: f.Manifest().Name.Value(), Worker: rootName, Mode: string(mode.Mode), ModeSource: mode.Source, Task: req.Task, Blueprint: !p.single})
 	}
 	r.phase(ctx, events.PhasePreflight, 0)
@@ -271,7 +272,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 	var secretNames []string
 	for _, n := range names {
 		wp := p.workers[n]
-		masked = append(masked, secrets.Secret{Name: secrets.ClaudeCodeToken, Value: wp.token.Value})
+		masked = append(masked, secrets.Secret{Name: wp.desc.TokenSecret, Value: wp.token.Value})
 		for _, sn := range wp.w.Config.Secrets.Value {
 			if !slices.Contains(secretNames, sn) {
 				secretNames = append(secretNames, sn)
@@ -289,29 +290,53 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 	}
 	// Everything else the factory can reach: the scoring pass stores
 	// judges' reasons through this masker too.
-	masked = append(masked, FactorySecrets(e.Secrets, f, rsl, e.getenv, e.GitHubToken)...)
+	masked = append(masked, FactorySecrets(e.Secrets, e.Harnesses, f, rsl, e.getenv, e.GitHubToken)...)
 	r.masker = secrets.NewMasker(masked)
 
-	pre := &auth.Preflight{Forge: e.Forge, Secrets: e.Secrets, Now: e.Now, Model: func(ctx context.Context, token string) (llm.Completer, error) {
+	// One token check per distinct harness and token; the first is the root
+	// worker's, whose model call stays up for the router.
+	var checks []auth.HarnessCheck
+	var runners []workspace.Runner // the runner each check's model call uses
+	seen := map[string]int{}
+	for _, n := range names {
+		wp := p.workers[n]
+		key := wp.desc.Type + "\x00" + wp.token.Value
+		if wp.tokErr != nil {
+			key = wp.desc.Type + "\x00\x00" + wp.tokErr.Error()
+		}
+		i, ok := seen[key]
+		if !ok {
+			hc := auth.HarnessCheck{Harness: wp.desc, Token: wp.token, Err: wp.tokErr}
+			if len(checks) > 0 {
+				hc.Worker = n
+			}
+			i, seen[key] = len(checks), len(checks)
+			checks, runners = append(checks, hc), append(runners, wp.runner)
+		}
+		checks[i].Secrets = append(checks[i].Secrets, wp.w.Config.Secrets.Value...)
+	}
+	pre := &auth.Preflight{Forge: e.Forge, Secrets: e.Secrets, Now: e.Now, Model: func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error) {
 		if e.Model == nil {
 			return nil, errors.New("no model backend")
 		}
-		m, err := e.Model(ctx, ModelRequest{RunID: r.rec.ID, Runner: p.root.runner, Token: token, Egress: e.platformOnly(p)})
+		rn := p.root.runner
+		if i := slices.IndexFunc(checks, func(c auth.HarnessCheck) bool { return c.Harness.Type == h.Type && c.Token.Value == token }); i >= 0 {
+			rn = runners[i]
+		}
+		m, err := e.Model(ctx, ModelRequest{RunID: r.rec.ID, Harness: h.Type, Runner: rn, Token: token, Egress: e.platformOnly(p, h.Type)})
 		if err != nil {
 			return nil, err
+		}
+		if h.Type != p.root.desc.Type || token != p.root.token.Value {
+			return m, nil // preflight closes it
 		}
 		// The run keeps the model for its router and closes it when it
 		// ends; preflight gets a view it cannot close.
 		r.model = m
 		return keepOpen{m}, nil
 	}}
-	report := pre.Run(ctx, auth.Request{Claude: p.root.token, ClaudeErr: p.root.tokErr, GitHub: e.GitHubToken != "" && e.Forge != nil,
+	report := pre.Run(ctx, auth.Request{Harnesses: checks, GitHub: e.GitHubToken != "" && e.Forge != nil,
 		Repos: p.repos, Push: deliver.PushesToGitHub(mode.Mode), Secrets: secretNames})
-	for _, n := range names[1:] {
-		if wp := p.workers[n]; wp.tokErr != nil {
-			report = append(report, auth.Check{Name: "Claude Code token for worker " + n, Detail: wp.tokErr.Error()})
-		}
-	}
 	if p.hasPolicy() {
 		report = append(report, e.egressCheck(ctx))
 	}
@@ -441,15 +466,14 @@ func (e *Engine) workerPlan(f *spec.Factory, wp *workerPlan) error {
 	if wp.harness, err = e.Harnesses.Lookup(w.Config.Harness.Type.Value); err != nil {
 		return err
 	}
-	if d, ok := e.Harnesses.Describe(w.Config.Harness.Type.Value); ok {
-		wp.canResume = d.Capabilities.Resume
-	}
+	wp.desc = e.Harnesses.DescribeOrDefault(w.Config.Harness.Type.Value)
+	wp.canResume = wp.desc.Capabilities.Resume
 	wp.egress = w.Config.Egress(e.Harnesses.PlatformHosts(w.Config.Harness.Type.Value))
 	var a resolve.HarnessAuth
 	if w.Config.Harness.Auth.State == resolve.Set {
 		a = w.Config.Harness.Auth.Value
 	}
-	wp.token, wp.tokErr = auth.ClaudeToken(a, e.Secrets, e.getenv)
+	wp.token, wp.tokErr = auth.HarnessToken(wp.desc, a, e.Secrets, e.getenv)
 	wp.secrets = map[string]string{}
 	return nil
 }
