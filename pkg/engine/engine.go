@@ -460,11 +460,13 @@ type maskedError struct {
 func (m *maskedError) Error() string { return m.msg }
 func (m *maskedError) Unwrap() error { return m.err }
 
-// stepError is a failed step: its reason and phase.
+// stepError is a failed step: its reason and phase, and the harness of a
+// failed agent session.
 type stepError struct {
-	reason string
-	phase  events.Phase
-	err    error
+	reason  string
+	phase   events.Phase
+	err     error
+	harness harness.Descriptor
 }
 
 func (s *stepError) Error() string { return s.err.Error() }

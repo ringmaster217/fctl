@@ -8,7 +8,7 @@ Show which tokens fctl would use.
 fctl auth status [flags]
 ```
 
-status shows the stored Claude Code token (where it comes from, when it was stored and when it expires, with a warning in its last 30 days), whether CLAUDE_CODE_OAUTH_TOKEN is set (used only by workers whose harness.auth has source environment), and which GitHub token fctl would use. It never prints a token.
+status shows, for each harness the factory's workers run on, the stored token (where it comes from, when it was stored and when it expires, with a warning in its last 30 days) and whether the harness's variable is set (CLAUDE_CODE_OAUTH_TOKEN, COPILOT_GITHUB_TOKEN; used only by workers whose harness.auth has source environment). Then it shows which GitHub token fctl would use. Outside a factory it shows Claude Code and every other harness with a stored token. It never prints a token.
 
 ## Flags
 
@@ -26,4 +26,4 @@ status shows the stored Claude Code token (where it comes from, when it was stor
 
 ## See also
 
-- [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
+- [`fctl auth`](fctl_auth.md): Store and check the harness and GitHub tokens

@@ -315,7 +315,7 @@ func (e *Engine) plan(ctx context.Context, r *run, req TaskRequest) (*plan, erro
 		}
 		checks[i].Secrets = append(checks[i].Secrets, wp.w.Config.Secrets.Value...)
 	}
-	pre := &auth.Preflight{Forge: e.Forge, Secrets: e.Secrets, Now: e.Now, Model: func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error) {
+	pre := &auth.Preflight{Forge: e.Forge, Secrets: e.Secrets, Now: e.Now, Delivery: e.GitHubToken, Model: func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error) {
 		if e.Model == nil {
 			return nil, errors.New("no model backend")
 		}

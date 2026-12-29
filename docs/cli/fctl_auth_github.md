@@ -35,4 +35,4 @@ stored token fctl uses GH_TOKEN or GITHUB_TOKEN; it never uses `gh auth token`.
 
 ## See also
 
-- [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
+- [`fctl auth`](fctl_auth.md): Store and check the harness and GitHub tokens

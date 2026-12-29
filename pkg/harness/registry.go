@@ -42,8 +42,10 @@ type Descriptor struct {
 	Type string
 	// Name is the harness's display name, and APIName the model service it
 	// talks to, as messages use them.
-	Name         string
-	APIName      string
+	Name    string
+	APIName string
+	// Seat is what a user's plan is called: "your Claude seat".
+	Seat         string
 	Capabilities Capabilities
 	// PlatformHosts are the hosts the harness's sessions must reach to talk
 	// to their model. Every network policy allows them (docs/network.md).
@@ -126,6 +128,7 @@ var declared = []Descriptor{
 		Type:         ClaudeCode,
 		Name:         "Claude Code",
 		APIName:      "Claude API",
+		Seat:         "Claude",
 		Capabilities: Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true},
 		// docs/sandbox.md, "Platform hosts": the model API, with the
 		// adapter's environment turning off every other kind of traffic.
@@ -143,6 +146,7 @@ var declared = []Descriptor{
 		Type:         Copilot,
 		Name:         "Copilot CLI",
 		APIName:      "Copilot API",
+		Seat:         "Copilot",
 		Capabilities: Capabilities{Resume: true, MCPServers: true, Skills: true, ReasoningLevels: true},
 		// The model host follows the seat's plan; a network policy has no
 		// wildcards, so each is named (docs/network.md).

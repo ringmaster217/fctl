@@ -45,8 +45,9 @@ func newRootCmd(stdin io.Reader, stdout, stderr io.Writer) (*cobra.Command, *glo
 sandboxes on this machine.
 
 Start with fctl init and fctl validate. Before the first run, store a Claude
-Code token (fctl auth login) and a GitHub token (fctl auth github), and check
-them with fctl auth check. Then fctl run "a task" runs it on the foreman, or
+Code token (fctl auth login) or a Copilot token (fctl auth login --harness
+copilot) and a GitHub token (fctl auth github), and check them with fctl auth
+check. Then fctl run "a task" runs it on the foreman, or
 walks the factory's blueprint stage by stage, and delivers the result as a
 pull request, a local bundle or a report. fctl runs lists past runs, shows
 the path a run took, its logs and scores, resumes or cancels a stopped run, and

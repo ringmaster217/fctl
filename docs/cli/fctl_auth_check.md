@@ -12,9 +12,11 @@ fctl auth check [flags]
 check runs the same preflight as the first step of fctl run, for the
 foreman (or --worker) and the delivery mode the run would use (or --deliver):
 
-- a minimal Claude Code call (one turn, a small model, no tools) in a utility
-  container from the worker's runner image, with the token harness.auth
-  selects; an authentication failure is told apart from a network failure;
+- a minimal call to the worker's harness (one turn, a small model, no tools)
+  in a utility container from the worker's runner image, with the token
+  harness.auth selects; an authentication failure is told apart from a network
+  failure. Without --worker, one such call is also made for each other harness
+  the factory's workers run on;
 - the GitHub token's access to each of the worker's repositories: read always,
   push when the mode pushes;
 - a value for every secret the worker lists.
@@ -41,4 +43,4 @@ Exit codes: 0 every check passed, 1 a check failed, 2 usage or internal error.
 
 ## See also
 
-- [`fctl auth`](fctl_auth.md): Store and check the Claude Code and GitHub tokens
+- [`fctl auth`](fctl_auth.md): Store and check the harness and GitHub tokens

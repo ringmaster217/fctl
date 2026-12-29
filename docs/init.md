@@ -28,7 +28,8 @@ repositories:
     name: widgets
 workerDefaults:
   harness:
-    # Claude Code is the only harness fctl v1 runs.
+    # claude-code or copilot (GitHub Copilot CLI, with a Copilot model ID such
+    # as claude-sonnet-5.5): see fctl docs harnesses.
     type: claude-code
     # Claude Sonnet 5.5 is the default: it handles the foreman's multi-step
     # coding work well at a lower cost and latency than the largest model.

@@ -504,8 +504,8 @@ func newRunsLogsCmd(gf *globalFlags) *cobra.Command {
 		Short: "Show what a run's agent did: messages, tool calls and phases",
 		Long: `logs prints a run's log: its phases, setup output, the agent's messages and
 tool calls, the result and the delivery, one line each. -f follows a running
-run until it ends. --raw prints the harness transcript instead (Claude Code's
-stream-json, with secrets redacted). With --output json each event is a JSON
+run until it ends. --raw prints the harness transcript instead (the harness's
+own JSON lines, with secrets redacted). With --output json each event is a JSON
 line.
 
 In a blueprint run, --stage <name> picks that stage's latest attempt and

@@ -162,6 +162,10 @@ type Preflight struct {
 	Model   func(ctx context.Context, h harness.Descriptor, token string) (llm.Completer, error)
 	Secrets secrets.Provider
 	Now     func() time.Time
+	// Delivery is the GitHub token fctl delivers with, "" when there is
+	// none. It never enters a sandbox, so it may not be a harness token,
+	// which does.
+	Delivery string
 	// SkipCall, when set, says why no harness token is tried against its
 	// API: the check then reports only whether a token was found and when
 	// it expires.
@@ -230,6 +234,10 @@ func (p *Preflight) token(ctx context.Context, hc HarnessCheck) Check {
 	}
 	if hc.Err != nil {
 		c.Detail = hc.Err.Error()
+		return c
+	}
+	if p.Delivery != "" && hc.Token.Value == p.Delivery {
+		c.Detail = "the token from " + hc.Token.Source + " is also the GitHub token fctl delivers with, which must never reach a sandbox; use a separate token for " + h.Name
 		return c
 	}
 	state, days := hc.Token.ExpiryState(p.now())

@@ -306,3 +306,15 @@ func TestPreflightTwoHarnesses(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+// TestPreflightDeliveryToken: the GitHub token never enters a sandbox, so it
+// cannot be a harness token.
+func TestPreflightDeliveryToken(t *testing.T) {
+	calls := 0
+	p := preflight(t, model{calls: &calls}, store(t, now))
+	p.Delivery = "ghp_delivery"
+	r := p.Run(ctx, one(Token{Value: "ghp_delivery", Source: "s"}))
+	if c := find(r, "Claude Code token"); c.OK || !strings.Contains(c.Detail, "must never reach a sandbox") || strings.Contains(c.Detail, "ghp_delivery") || calls != 0 {
+		t.Fatalf("%+v, %d calls", c, calls)
+	}
+}

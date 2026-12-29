@@ -127,3 +127,37 @@ func TestTwoHarnessesMissingToken(t *testing.T) {
 	}
 	t.Fatalf("report %+v", pe.Report)
 }
+
+// TestTwoHarnessesHints: a sign-in or limit failure names the harness that
+// failed.
+func TestTwoHarnessesHints(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{harness.ErrAuth, "Copilot CLI could not sign in. Run `fctl auth login --harness copilot`"},
+		{harness.ErrRateLimit, "Your Copilot seat hit its usage limit."},
+	} {
+		e, cp, _ := mixedEnv(t)
+		if err := e.secrets.Set(secrets.CopilotToken, copilotToken); err != nil {
+			t.Fatal(err)
+		}
+		e.harness.Scripts = []hfake.Script{stage("Planned.", "s1")}
+		cp.Scripts = []hfake.Script{{WaitErr: c.err}}
+		rec, _, err := e.run(TaskRequest{Deliver: "report"})
+		if err == nil || !strings.Contains(rec.Hint, c.want) {
+			t.Errorf("%v: hint %q", c.err, rec.Hint)
+		}
+	}
+
+	// Claude Code's hint reads as before.
+	e, _, _ := mixedEnv(t)
+	if err := e.secrets.Set(secrets.CopilotToken, copilotToken); err != nil {
+		t.Fatal(err)
+	}
+	e.harness.Scripts = []hfake.Script{{WaitErr: harness.ErrAuth}}
+	rec, _, _ := e.run(TaskRequest{Deliver: "report"})
+	if want := ReasonHint(ReasonAuth, rec.ID); rec.Hint != want {
+		t.Errorf("claude hint %q, want %q", rec.Hint, want)
+	}
+}

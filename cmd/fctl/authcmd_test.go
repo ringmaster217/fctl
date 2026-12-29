@@ -31,7 +31,8 @@ func useForge(t *testing.T, f forge.Forge) {
 }
 
 func clearTokenEnv(t *testing.T) {
-	for _, k := range []string{"GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", secrets.EnvName(secrets.ClaudeCodeToken), secrets.EnvName(secrets.GitHubToken)} {
+	for _, k := range []string{"GH_TOKEN", "GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "COPILOT_GITHUB_TOKEN",
+		secrets.EnvName(secrets.ClaudeCodeToken), secrets.EnvName(secrets.CopilotToken), secrets.EnvName(secrets.GitHubToken)} {
 		t.Setenv(k, "")
 		_ = os.Unsetenv(k)
 	}

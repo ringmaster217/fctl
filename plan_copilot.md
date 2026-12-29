@@ -107,7 +107,7 @@ outside `cmd/fctl` and the adapters themselves imports an adapter.
 Copilot in Docker, including `platform-only`, `credential-hygiene` and
 `bad-credential`.
 
-### T4: Sign-in and CLI
+### T4: Sign-in and CLI (done)
 
 - `fctl auth login --harness copilot` stores `fctl.copilot-token`. Without the
   flag it behaves as today.

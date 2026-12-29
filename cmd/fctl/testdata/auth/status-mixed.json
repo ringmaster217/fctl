@@ -1,0 +1,32 @@
+{
+  "tokens": [
+    {
+      "name": "Claude Code token",
+      "present": false,
+      "note": "run `claude setup-token`, then `fctl auth login`"
+    },
+    {
+      "name": "$CLAUDE_CODE_OAUTH_TOKEN",
+      "present": false,
+      "note": "used only by workers with harness.auth {source: environment}"
+    },
+    {
+      "name": "Copilot CLI token",
+      "present": true,
+      "source": "fctl auth login (file <state>/secrets.yaml)",
+      "storedAt": "2027-01-01",
+      "expiry": "unknown",
+      "note": "fctl does not know when it expires"
+    },
+    {
+      "name": "$COPILOT_GITHUB_TOKEN",
+      "present": false,
+      "note": "used only by workers with harness.auth {source: environment}"
+    },
+    {
+      "name": "GitHub token",
+      "present": false,
+      "note": "run `fctl auth github` or set GH_TOKEN; only public repositories can be cloned without one"
+    }
+  ]
+}

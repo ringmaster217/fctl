@@ -482,7 +482,7 @@ func (r *run) stageRun(ctx context.Context, in stageInput) (out stageOutput, err
 	r.mu.Unlock()
 	r.save(ctx)
 	if agentErr != nil {
-		return out, fail(agentReason(ctx, agentErr), events.PhaseAgent, agentErr)
+		return out, failAgent(ctx, wp.desc, agentErr)
 	}
 	raw, readErr := readResult(ctx, sb)
 	col := deliver.Collect(raw, readErr, res.FinalMessage)
@@ -594,6 +594,11 @@ func countChanged(cs []workspace.Change) int {
 		}
 	}
 	return n
+}
+
+// failAgent is a failed agent session on harness h.
+func failAgent(ctx context.Context, h harness.Descriptor, err error) error {
+	return &stepError{reason: agentReason(ctx, err), phase: events.PhaseAgent, err: err, harness: h}
 }
 
 func agentReason(ctx context.Context, err error) string {
