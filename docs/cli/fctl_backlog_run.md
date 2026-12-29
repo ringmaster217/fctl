@@ -2,7 +2,7 @@
 
 # `fctl backlog run`
 
-Resume answered runs and work ready issues one at a time, then exit.
+Resume answered runs and work ready issues one at a time.
 
 ```text
 fctl backlog run [flags]
@@ -11,11 +11,16 @@ fctl backlog run [flags]
 ```text
 run first marks issues failed whose run on this machine died, then resumes the
 runs waiting at a gate that has a /fctl reply on its issue, then runs the ready
-issues, oldest first. It never asks a gate on the terminal: it posts the
-question on the issue. See fctl docs backlog.
+issues, oldest first. An issue that an open issue blocks is not ready. It never asks a gate on the terminal: it posts the
+question on the issue. Then it exits. See fctl docs backlog.
+
+With --watch it does not exit: it waits --interval and starts over, until
+Ctrl-C or until it has started --limit runs. A GitHub error while reading the
+backlog that may pass, such as a network failure, is tried again at the next
+check.
 
 A failed run does not stop it. A failed preflight, an invalid factory, a
-rejected token, a rate limit or Ctrl-C does.
+rejected token, a rate limit on a run or Ctrl-C does.
 
 Exit codes: 0 every run succeeded or is waiting at a gate, 1 a run failed, 2
 usage or internal error, 130 interrupted.
@@ -24,9 +29,11 @@ usage or internal error, 130 interrupted.
 ## Flags
 
 ```text
-      --deliver string   delivery mode for new runs: report, local, draft-pr or pr
-  -h, --help             help for run
-      --limit int        start at most this many runs (0: no limit)
+      --deliver string      delivery mode for new runs: report, local, draft-pr or pr
+  -h, --help                help for run
+      --interval duration   with --watch, how long to wait between checks (default 5m0s)
+      --limit int           start at most this many runs (0: no limit)
+      --watch               keep checking the backlog for ready issues and gate replies
 ```
 
 ## Global flags

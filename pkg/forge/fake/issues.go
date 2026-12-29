@@ -49,6 +49,15 @@ func (f *Forge) AddIssue(owner, name string, i forge.Issue) forge.Issue {
 	return i
 }
 
+// SetBlockedBy sets how many open issues block an issue.
+func (f *Forge) SetBlockedBy(owner, name string, n, blockers int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if i, err := f.find(owner, name, n); err == nil {
+		i.BlockedBy = blockers
+	}
+}
+
 // AllowWrite gives users write access.
 func (f *Forge) AllowWrite(users ...string) {
 	f.mu.Lock()

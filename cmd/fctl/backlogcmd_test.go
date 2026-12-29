@@ -2,16 +2,19 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ringmaster217/fctl/internal/gittest"
 	"github.com/ringmaster217/fctl/pkg/engine"
 	"github.com/ringmaster217/fctl/pkg/events"
+	"github.com/ringmaster217/fctl/pkg/fault"
 	"github.com/ringmaster217/fctl/pkg/forge"
 	forgefake "github.com/ringmaster217/fctl/pkg/forge/fake"
 	"github.com/ringmaster217/fctl/pkg/harness"
@@ -193,6 +196,102 @@ func TestBacklogFailuresAndLimit(t *testing.T) {
 	code, out := e.fctl("backlog", "run", "--limit", "2")
 	if code != 1 || !slices.Contains(e.labels(1), "fctl:failed") || !slices.Contains(e.labels(2), "fctl:failed") || !slices.Equal(e.labels(3), []string{"fctl"}) {
 		t.Fatalf("limit: %d %v %v %v\n%s", code, e.labels(1), e.labels(2), e.labels(3), out)
+	}
+}
+
+// onWait replaces the wait between checks: step is called with the number of
+// the wait, from 1, and the watch is interrupted when it returns false.
+func onWait(t *testing.T, step func(n int) bool) {
+	t.Helper()
+	old := pollWait
+	t.Cleanup(func() { pollWait = old })
+	n := 0
+	pollWait = func(context.Context, time.Duration) error {
+		n++
+		if step(n) {
+			return nil
+		}
+		return context.Canceled
+	}
+}
+
+func TestBacklogWatch(t *testing.T) {
+	e := newBacklogEnv(t)
+	waits := 0
+	onWait(t, func(n int) bool {
+		waits = n
+		if n == 2 {
+			e.forge.AddIssue("acme", "widget", forge.Issue{Title: "Fix it", Labels: []string{"fctl"}})
+		}
+		return n < 4
+	})
+	code, out := e.fctl("backlog", "run", "--watch")
+	if code != 130 || waits != 4 || !slices.Contains(e.labels(1), "fctl:waiting") {
+		t.Fatalf("watch: %d after %d waits, %v\n%s", code, waits, e.labels(1), out)
+	}
+	// Once at the start and once after the run.
+	if n := strings.Count(out, "waiting for issues (checking every 5m)"); n != 2 || strings.Contains(out, "nothing to run") {
+		t.Errorf("%d waiting messages:\n%s", n, out)
+	}
+}
+
+func TestBacklogWatchErrors(t *testing.T) {
+	e := newBacklogEnv(t)
+	e.forge.IssueErr = errors.New("connection reset")
+	onWait(t, func(n int) bool {
+		if n == 2 {
+			e.forge.IssueErr = fault.New(fault.GitHubTokenInvalid, "", errors.New("GitHub rejected the token"))
+		}
+		return n < 5
+	})
+	code, out := e.fctl("backlog", "run", "--watch")
+	if code != 1 || strings.Count(out, "trying again in 5m") != 2 || !strings.Contains(out, "rejected the token") {
+		t.Fatalf("watch: %d\n%s", code, out)
+	}
+	// Without --watch any error ends the command.
+	e.forge.IssueErr = errors.New("connection reset")
+	if code, out := e.fctl("backlog", "run"); code != 1 || strings.Contains(out, "trying again") {
+		t.Fatalf("run: %d\n%s", code, out)
+	}
+}
+
+func TestBacklogWatchLimit(t *testing.T) {
+	e := newBacklogEnv(t)
+	onWait(t, func(n int) bool {
+		e.forge.AddIssue("acme", "widget", forge.Issue{Title: "Fix it", Labels: []string{"fctl"}})
+		return n < 5
+	})
+	code, out := e.fctl("backlog", "run", "--watch", "--interval", "10s", "--limit", "2")
+	if code != 0 || !slices.Contains(e.labels(2), "fctl:waiting") {
+		t.Fatalf("watch: %d\n%s", code, out)
+	}
+}
+
+func TestBacklogWatchUsage(t *testing.T) {
+	e := newBacklogEnv(t)
+	for _, args := range [][]string{{"--interval", "1m"}, {"--watch", "--interval", "9s"}} {
+		if code, out := e.fctl(append([]string{"backlog", "run"}, args...)...); code != 2 {
+			t.Errorf("%v: exit %d\n%s", args, code, out)
+		}
+	}
+}
+
+func TestBacklogBlocked(t *testing.T) {
+	e := newBacklogEnv(t)
+	e.forge.AddIssue("acme", "widget", forge.Issue{Title: "Fix it", Labels: []string{"fctl"}, BlockedBy: 1})
+
+	code, out := e.fctl("backlog", "list")
+	if code != 0 || !strings.Contains(out, "blocked") {
+		t.Fatalf("list: %d\n%s", code, out)
+	}
+	code, out = e.fctl("backlog", "run")
+	if code != 0 || !strings.Contains(out, "nothing to run") || !slices.Equal(e.labels(1), []string{"fctl"}) {
+		t.Fatalf("blocked: %d %v\n%s", code, e.labels(1), out)
+	}
+	e.forge.SetBlockedBy("acme", "widget", 1, 0)
+	code, out = e.fctl("backlog", "run")
+	if code != 0 || !slices.Contains(e.labels(1), "fctl:waiting") {
+		t.Fatalf("unblocked: %d %v\n%s", code, e.labels(1), out)
 	}
 }
 

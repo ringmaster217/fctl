@@ -41,6 +41,10 @@ The first release candidate. It holds everything from milestones M0 to M4.
   list` and `run` work the labelled issues of the factory's repositories:
   status labels, comments, `Closes` on the pull request, and gates answered
   with a `/fctl` comment ([docs/backlog.md](docs/backlog.md)).
+- `fctl backlog run --watch` keeps checking the backlog for ready issues and
+  gate replies, every `--interval` (default 5 minutes).
+- `fctl backlog run` leaves an issue alone while an open issue blocks it
+  (GitHub's **Blocked by** relationship).
 - `x-fctl.backlog.label` names the backlog's label (default `fctl`). The
   GitHub token needs **Issues: read and write** for these commands.
 - `fctl run` runs a task on the foreman or walks a blueprint stage by stage

@@ -11,7 +11,7 @@ func TestListIssues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(is) != 1 || is[0].Number != 3 || is[0].Author != "octo" || is[0].Labels[0] != "fctl" {
+	if len(is) != 1 || is[0].Number != 3 || is[0].Author != "octo" || is[0].Labels[0] != "fctl" || is[0].BlockedBy != 1 {
 		t.Errorf("got %+v", is)
 	}
 }

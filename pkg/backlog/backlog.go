@@ -89,9 +89,11 @@ func (r Ref) Resolve(repos []Repo) (Ref, error) {
 // Status is where an issue with the backlog's label stands.
 type Status string
 
-// The statuses. An issue with no status label is ready.
+// The statuses. An issue with no status label is ready, or blocked while an
+// open issue blocks it.
 const (
 	Ready   Status = "ready"
+	Blocked Status = "blocked" // never written as a label
 	Running Status = "running"
 	Waiting Status = "waiting"
 	Done    Status = "done"
@@ -143,7 +145,11 @@ func List(ctx context.Context, f forge.Issues, repos []Repo, label string) ([]It
 			return nil, err
 		}
 		for _, i := range is {
-			out = append(out, Item{Issue: i, Status: StatusOf(label, i.Labels)})
+			s := StatusOf(label, i.Labels)
+			if s == Ready && i.BlockedBy > 0 {
+				s = Blocked
+			}
+			out = append(out, Item{Issue: i, Status: s})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Item) int {

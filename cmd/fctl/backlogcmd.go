@@ -6,8 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"text/tabwriter"
+	"time"
 	"unicode"
 
 	"github.com/spf13/cobra"
@@ -140,7 +143,7 @@ func newBacklogListCmd(gf *globalFlags) *cobra.Command {
 	var all bool
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List the backlog's ready and waiting issues, oldest first",
+		Short: "List the backlog's ready, blocked and waiting issues, oldest first",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			b, err := backlogIn(cmd, gf)
@@ -153,7 +156,7 @@ func newBacklogListCmd(gf *globalFlags) *cobra.Command {
 			}
 			shown := []backlog.Item{}
 			for _, i := range items {
-				if all || i.Status == backlog.Ready || i.Status == backlog.Waiting {
+				if all || i.Status == backlog.Ready || i.Status == backlog.Blocked || i.Status == backlog.Waiting {
 					shown = append(shown, i)
 				}
 			}
@@ -180,36 +183,51 @@ func newBacklogListCmd(gf *globalFlags) *cobra.Command {
 	return cmd
 }
 
+// minPollInterval keeps fctl backlog run --watch from spending the token's
+// API rate limit.
+const minPollInterval = 10 * time.Second
+
 func newBacklogRunCmd(gf *globalFlags) *cobra.Command {
-	var limit int
-	var deliver string
+	var opts backlogRunOptions
 	cmd := &cobra.Command{
 		Use:   "run",
-		Short: "Resume answered runs and work ready issues one at a time, then exit",
+		Short: "Resume answered runs and work ready issues one at a time",
 		Long: `run first marks issues failed whose run on this machine died, then resumes the
 runs waiting at a gate that has a /fctl reply on its issue, then runs the ready
-issues, oldest first. It never asks a gate on the terminal: it posts the
-question on the issue. See fctl docs backlog.
+issues, oldest first. An issue that an open issue blocks is not ready. It never asks a gate on the terminal: it posts the
+question on the issue. Then it exits. See fctl docs backlog.
+
+With --watch it does not exit: it waits --interval and starts over, until
+Ctrl-C or until it has started --limit runs. A GitHub error while reading the
+backlog that may pass, such as a network failure, is tried again at the next
+check.
 
 A failed run does not stop it. A failed preflight, an invalid factory, a
-rejected token, a rate limit or Ctrl-C does.
+rejected token, a rate limit on a run or Ctrl-C does.
 
 Exit codes: 0 every run succeeded or is waiting at a gate, 1 a run failed, 2
 usage or internal error, 130 interrupted.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if limit < 0 {
+			switch {
+			case opts.limit < 0:
 				return errors.New("--limit must not be negative")
+			case !opts.watch && cmd.Flags().Changed("interval"):
+				return errors.New("--interval needs --watch")
+			case opts.interval < minPollInterval:
+				return fmt.Errorf("--interval must be at least %s", minPollInterval)
 			}
 			b, err := backlogIn(cmd, gf)
 			if err != nil {
 				return err
 			}
-			return b.work(cmd, gf, limit, deliver)
+			return b.work(cmd, gf, opts)
 		},
 	}
-	cmd.Flags().IntVar(&limit, "limit", 0, "start at most this many runs (0: no limit)")
-	cmd.Flags().StringVar(&deliver, "deliver", "", "delivery mode for new runs: report, local, draft-pr or pr")
+	cmd.Flags().IntVar(&opts.limit, "limit", 0, "start at most this many runs (0: no limit)")
+	cmd.Flags().StringVar(&opts.deliver, "deliver", "", "delivery mode for new runs: report, local, draft-pr or pr")
+	cmd.Flags().BoolVar(&opts.watch, "watch", false, "keep checking the backlog for ready issues and gate replies")
+	cmd.Flags().DurationVar(&opts.interval, "interval", 5*time.Minute, "with --watch, how long to wait between checks")
 	return cmd
 }
 
@@ -278,7 +296,7 @@ func (b *issueBacklog) sync(cmd *cobra.Command, gf *globalFlags, items []backlog
 					"", "Continue it with `fctl runs resume "+events.ShortID(r.ID)+"`."))
 			}
 			if err != nil {
-				return nil, failed(err)
+				return nil, errPoll{failed(err)}
 			}
 		case it.Status == backlog.Waiting && r.Status == store.StatusAwaitingGate:
 			evs, err := st.Events(ctx, r.ID, 0)
@@ -293,7 +311,7 @@ func (b *issueBacklog) sync(cmd *cobra.Command, gf *globalFlags, items []backlog
 			}
 			text, ok, err := backlog.Reply(ctx, b.forge, ref, r.ID, r.Gate, attempt)
 			if err != nil {
-				return nil, failed(err)
+				return nil, errPoll{failed(err)}
 			}
 			if ok {
 				out = append(out, waitingReply{run: r, text: text})
@@ -309,20 +327,116 @@ type errStop struct{ err error }
 func (e errStop) Error() string { return e.err.Error() }
 func (e errStop) Unwrap() error { return e.err }
 
+// errPoll is a failure to read the backlog from GitHub. --watch tries again
+// after one that carries no fault code.
+type errPoll struct{ err error }
+
+func (e errPoll) Error() string { return e.err.Error() }
+func (e errPoll) Unwrap() error { return e.err }
+
+// pollWait waits d between two checks of the backlog. It returns an error if
+// Ctrl-C or SIGTERM ends the wait. The signals are caught only while it
+// waits, so a run handles its own. Tests replace it.
+var pollWait = func(ctx context.Context, d time.Duration) error {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+// backlogRunOptions are the flags of fctl backlog run.
+type backlogRunOptions struct {
+	limit    int
+	deliver  string
+	watch    bool
+	interval time.Duration
+}
+
+// backlogWork is what one fctl backlog run keeps between its passes over the
+// backlog.
+type backlogWork struct {
+	backlogRunOptions
+	started   int
+	anyFailed bool
+	skipped   map[string]bool // waiting runs that cannot be resumed, by ID
+}
+
+func (w *backlogWork) full() bool { return w.limit > 0 && w.started >= w.limit }
+
 // work does fctl backlog run.
-func (b *issueBacklog) work(cmd *cobra.Command, gf *globalFlags, limit int, deliver string) error {
+func (b *issueBacklog) work(cmd *cobra.Command, gf *globalFlags, opts backlogRunOptions) error {
+	stderr := cmd.ErrOrStderr()
+	w := &backlogWork{backlogRunOptions: opts, skipped: map[string]bool{}}
+	every := shortDuration(w.interval)
+	idle := false // the waiting message is printed and nothing has run since
+	for {
+		before := w.started
+		err := b.pass(cmd, gf, w)
+		if w.started > before {
+			idle = false
+		}
+		var poll errPoll
+		var stop errStop
+		switch {
+		case errors.As(err, &stop):
+			return stop.err
+		case errors.As(err, &poll):
+			if _, classified := fault.Of(poll.err); !w.watch || classified {
+				return poll.err
+			}
+			_, _ = fmt.Fprintf(stderr, "fctl: warning: %s; trying again in %s\n", fault.Clean(poll.Error()), every)
+		case err != nil:
+			return err
+		}
+		if !w.watch || w.full() {
+			break
+		}
+		if err == nil && !idle {
+			_, _ = fmt.Fprintf(stderr, "fctl: waiting for issues (checking every %s)\n", every)
+			idle = true
+		}
+		if err := pollWait(cmd.Context(), w.interval); err != nil {
+			return exitStatus(exitInterrupted)
+		}
+	}
+	if w.started == 0 {
+		_, _ = fmt.Fprintln(stderr, "fctl: nothing to run")
+	}
+	if w.anyFailed {
+		return failed(errReported)
+	}
+	return nil
+}
+
+// shortDuration is d without its zero units: 5m, not 5m0s.
+func shortDuration(d time.Duration) string {
+	s := d.String()
+	if strings.HasSuffix(s, "m0s") {
+		s = strings.TrimSuffix(s, "0s")
+	}
+	if strings.HasSuffix(s, "h0m") {
+		s = strings.TrimSuffix(s, "0m")
+	}
+	return s
+}
+
+// pass reads the backlog once, resumes the runs that have a reply and runs
+// the ready issues.
+func (b *issueBacklog) pass(cmd *cobra.Command, gf *globalFlags, w *backlogWork) error {
 	ctx := cmd.Context()
 	items, err := backlog.List(ctx, b.forge, b.repos, b.label)
 	if err != nil {
-		return failed(err)
+		return errPoll{failed(err)}
 	}
 	replies, err := b.sync(cmd, gf, items)
 	if err != nil {
 		return err
 	}
 	stderr := cmd.ErrOrStderr()
-	started, anyFailed := 0, false
-	full := func() bool { return limit > 0 && started >= limit }
 
 	// one runs one run and judges whether to go on.
 	one := func(start func(context.Context, taskRunner) (*store.Run, error)) error {
@@ -334,7 +448,7 @@ func (b *issueBacklog) work(cmd *cobra.Command, gf *globalFlags, limit int, deli
 			_, _ = fmt.Fprintf(stderr, "fctl: skipped: %v\n", runErr)
 			return nil
 		}
-		started++
+		w.started++
 		res := runResult(gf, cmd.OutOrStdout(), stderr, rec, runErr)
 		switch {
 		case res == nil || (rec != nil && rec.Status == store.StatusAwaitingGate):
@@ -342,41 +456,42 @@ func (b *issueBacklog) work(cmd *cobra.Command, gf *globalFlags, limit int, deli
 		case rec == nil || rec.Status == store.StatusCancelled || rec.Reason == engine.ReasonAuth || rec.Reason == engine.ReasonRateLimit:
 			return errStop{res}
 		}
-		anyFailed = true
+		w.anyFailed = true
 		return nil
 	}
 
-	for _, w := range replies {
-		if full() {
+	for _, r := range replies {
+		if w.full() {
 			break
 		}
+		if w.skipped[r.run.ID] {
+			continue
+		}
 		if err := one(func(ctx context.Context, runner taskRunner) (*store.Run, error) {
-			return runner.Resume(ctx, w.run.ID, engine.ResumeOptions{Answer: &engine.Answer{Text: w.text, Source: events.AnswerIssue}})
+			rec, err := runner.Resume(ctx, r.run.ID, engine.ResumeOptions{Answer: &engine.Answer{Text: r.text, Source: events.AnswerIssue}})
+			if errors.Is(err, engine.ErrFactoryChanged) || errors.Is(err, engine.ErrNotResumable) {
+				w.skipped[r.run.ID] = true
+			}
+			return rec, err
 		}); err != nil {
-			return errors.Unwrap(err)
+			return err
 		}
 	}
 	for _, it := range items {
-		if full() {
+		if w.full() {
 			break
 		}
 		if it.Status != backlog.Ready {
 			continue
 		}
-		req := engine.TaskRequest{FactoryDir: b.dir, Deliver: deliver}
+		req := engine.TaskRequest{FactoryDir: b.dir, Deliver: w.deliver}
 		if err := b.task(ctx, it.Issue, &req); err != nil {
-			return failed(err)
+			return errPoll{failed(err)}
 		}
 		_, _ = fmt.Fprintf(stderr, "fctl: issue %s: %s\n", it.Ref(), oneLine(plain(it.Issue.Title), 80))
 		if err := one(func(ctx context.Context, runner taskRunner) (*store.Run, error) { return runner.Run(ctx, req) }); err != nil {
-			return errors.Unwrap(err)
+			return err
 		}
-	}
-	if started == 0 {
-		_, _ = fmt.Fprintln(stderr, "fctl: nothing to run")
-	}
-	if anyFailed {
-		return failed(errReported)
 	}
 	return nil
 }

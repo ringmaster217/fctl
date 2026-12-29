@@ -2,7 +2,7 @@
 
 # `fctl backlog list`
 
-List the backlog's ready and waiting issues, oldest first.
+List the backlog's ready, blocked and waiting issues, oldest first.
 
 ```text
 fctl backlog list [flags]
